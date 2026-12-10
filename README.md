@@ -1,0 +1,80 @@
+# Video Workbench
+
+面向内部团队的短视频创意与生产工作台。当前入口展示一个虚构商品项目和 API 连接状态。后续业务范围见 [MVP v0.3](docs/MVP.md)，初始化验收见 [启动报告](docs/bootstrap-report.md)。
+
+## 环境与版本
+
+| 用途 | 版本 |
+| --- | --- |
+| 前端 | Node.js 24.24.0 LTS、pnpm 11.25.0、Next.js 16.5.1、React 19.3.1、TypeScript 5.9.3、Ant Design 6.7.3 |
+| 后端 | Python 3.13.18、uv 0.13.14、FastAPI 0.166.0、Pydantic 2.14.4、SQLAlchemy 2.1.10、Alembic 1.20.1 |
+| 数据库与任务 | PostgreSQL 17.12、Celery 5.7.0、Redis Server 7.4.11 |
+| 媒体与文件 | Worker 镜像通过 Debian Trixie 安装 FFmpeg/FFprobe 7.1 系列，开发存储使用本地 StorageAdapter |
+| 部署 | Docker Engine 和支持 `up --wait` 的 Docker Compose。生产代理配置预留在 `infra/nginx/` |
+
+前端依赖由 `apps/web/pnpm-lock.yaml` 锁定。后端依赖由 `backend/uv.lock` 锁定，uv 在 `backend/.venv` 创建独立环境。
+
+## 用 Compose 启动
+
+同事接受仓库邀请后执行：
+
+```sh
+git clone https://github.com/Rita199841/video-workbench.git
+cd video-workbench
+cp .env.example .env
+docker compose --env-file .env -f infra/compose.yaml up -d --build --wait
+docker compose --env-file .env -f infra/compose.yaml exec -T api \
+  python -m app.smoke --api-url http://127.0.0.1:8000 --web-url http://web:3000
+```
+
+- 工作台 [http://localhost:3000](http://localhost:3000)
+- API 健康 [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health)
+- OpenAPI 文档 [http://localhost:8000/docs](http://localhost:8000/docs)
+
+Compose 先等待 PostgreSQL，再运行一次 Alembic 迁移，迁移成功后启动 API 和 Worker。数据库与本地素材使用命名卷。Redis 保存开发队列的临时消息和结果。用 `docker compose --env-file .env -f infra/compose.yaml down` 停止服务并保留命名卷。
+
+## 本地源码开发
+
+使用上表中的 Node.js、pnpm 和 uv。uv 会按 `backend/.python-version` 选择 Python。首次安装：
+
+```sh
+cp -n .env.example .env
+pnpm --dir apps/web install --frozen-lockfile
+uv sync --directory backend --locked
+./scripts/dev.sh infra
+./scripts/dev.sh migrate
+```
+
+分别在三个终端运行：
+
+```sh
+./scripts/dev.sh api
+./scripts/dev.sh worker
+./scripts/dev.sh web
+```
+
+访问地址与 Compose 相同。仓库根目录运行 `./scripts/smoke.sh`，依次检查 API、首页的服务端 API 调用、PostgreSQL 当前迁移、Redis 和真实 Celery 任务往返。执行样例无需模型密钥。
+
+已有本机 PostgreSQL 和 Redis 时，可以配置根目录 `.env`，然后从迁移步骤开始。默认地址为 `127.0.0.1:55432` 和 `127.0.0.1:56379`。开发阶段在本机直接执行媒体命令时，另装 FFmpeg 和 FFprobe。
+
+## 提交前检查
+
+```sh
+pnpm --dir apps/web typecheck
+pnpm --dir apps/web build
+uv run --directory backend --locked ruff check .
+uv run --directory backend --locked pytest
+uv run --directory backend --locked python -m app.export_openapi --check
+uv run --directory backend --locked alembic upgrade head --sql
+docker compose --env-file .env -f infra/compose.yaml config --quiet
+```
+
+API 契约、分支和评审规范见 [贡献指南](CONTRIBUTING.md)。
+
+## 常见问题
+
+- 页面显示 API 暂不可达时，先请求健康接口，再检查 API 进程。源码模式下由 Next.js 服务端读取 shell 中的 `API_BASE_URL`，默认访问 `127.0.0.1:8000`。容器内使用 `http://api:8000`。
+- 数据库连接失败时，核对 `POSTGRES_*`、已创建的账号和数据库。已有 PostgreSQL 卷的初始化密码不会因修改 `.env` 自动更新。
+- 队列超时时，检查 Redis、Worker 日志及 broker 和结果后端地址。运行源码模式和全容器模式时任选其一，避免端口冲突和多个 Worker 消费同一开发队列。
+- Compose 无法连接引擎时，启动本机 Docker Desktop 或兼容的 Docker Engine，并用 `docker compose version` 与 `docker info` 检查。
+- `.env.example` 中的值用于本地开发。真实凭据、业务媒体和数据库转储保存在受控环境。
