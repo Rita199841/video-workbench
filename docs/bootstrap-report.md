@@ -44,15 +44,15 @@
 | PostgreSQL 与 Alembic | 在本项目专用的 PostgreSQL 17.12 上完成 `SELECT 1`、`upgrade head → downgrade base → upgrade head`，最终版本为 `0001_baseline`。`alembic check` 无未迁移变更。基线建立迁移历史，业务表随 M1 增加 |
 | Redis 与 Celery | 通过。broker 和结果后端均收到 PING 响应。独立 Worker 消费 echo 任务并回传相同随机标识，任务编号 `e6a12003-13a2-4c3d-a09c-45acaf32598f` |
 | 媒体 | FFmpeg 生成 64×64 H.264 合成样片，FFprobe 读回编码和尺寸 |
-| Compose | 官方 Compose 5.8.1 的 `config --quiet` 和解析后服务检查通过。`ps` 连接本机 Docker socket 失败，容器构建和运行等待可用引擎 |
-| GitHub Actions | `Web checks`、`Backend checks` 和 `Compose smoke` 已定义。`actionlint 1.7.12` 检查通过，Actions 托管运行等待首次推送 |
+| Compose | 本机 Compose 5.8.1 的配置检查通过，运行需要本机 Docker 引擎。GitHub Runner 已构建并启动完整容器栈，验证 HTTP、PostgreSQL 迁移、Redis、Celery 任务往返和 Worker 中的 FFmpeg/FFprobe |
+| GitHub Actions | `actionlint 1.7.12` 检查通过。首次 `main` 推送的 `Web checks`、`Backend checks` 和 `Compose smoke` 均成功。[首次 CI 运行](https://github.com/Rita199841/video-workbench/actions/runs/48593761390) |
 | 凭据与数据 | 验证使用虚构数据与本机服务，未使用模型密钥。环境文件、依赖、构建产物、工具和样例媒体均由 Git 忽略 |
 
 ## 仓库与同事接入
 
-- 经 GitHub 连接器确认登录账号是 `Rita199841`。指定目标为 [Rita199841/video-workbench](https://github.com/Rita199841/video-workbench)，要求私有，默认分支为 `main`。
-- 本地 Git 使用已确认的仓库级 `Rita199841` 署名和 GitHub 隐私邮箱。首次提交编号可在本地用 `git rev-parse HEAD` 获取。
-- 连接器查询目标仓库返回 404，待可用于建仓的 GitHub CLI 身份授权后，再核对同名私有仓库及历史。远端建仓、推送、套餐和保护规则均待核实。
+- GitHub CLI 已授权为 `Rita199841`。已创建私有仓库 [Rita199841/video-workbench](https://github.com/Rita199841/video-workbench)，默认分支为 `main`，本地 `main` 跟踪 `origin/main`。
+- 已核对远端 `main` 的首次提交是 `665b1defc2882c16238cd28f0647d76ab7740cd4`。本地 Git 使用仓库级 `Rita199841` 署名和 GitHub 隐私邮箱。
+- GitHub 的分支保护和规则集接口均返回 HTTP 403，当前套餐不支持为该私有仓库强制要求 PR 或 CI。已核实当前仅仓库所有者有写权限。团队按贡献指南执行 PR 和评审流程，待套餐及评审成员到位后配置强制规则。[GitHub 分支保护文档](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
 - 成员邀请路径、PR 与评审约定见 [贡献指南](../CONTRIBUTING.md)。同事接受邀请后 clone，复制 `.env.example` 并执行 [README 启动命令](../README.md)。
 - 本机访问工作台 [http://localhost:3000](http://localhost:3000)、健康接口 [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health) 和 API 文档 [http://localhost:8000/docs](http://localhost:8000/docs)。
 
