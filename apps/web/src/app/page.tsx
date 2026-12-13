@@ -51,6 +51,13 @@ export default async function HomePage() {
             </dl>
           </Card>
         </section>
+        <section aria-labelledby="tools-title" style={{ marginTop: 32 }}>
+          <h2 id="tools-title">AI 视频工具（轨 B）</h2>
+          <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
+            <a href="/tools/viral-clone">爆款视频复刻 · Hypit →</a>
+            <a href="/tools/element-swap">镜头级元素替换 · Wan + Hypit →</a>
+          </div>
+        </section>
         {!online && (
           <p className="status-help">
             启动 FastAPI 后刷新页面。<a href="/">重新检查</a>
