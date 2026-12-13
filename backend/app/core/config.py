@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     postgres_db: str = "video_workbench"
     redis_url: str = "redis://127.0.0.1:56379/0"
     celery_result_backend: str = "redis://127.0.0.1:56379/1"
+    web_origin: str | None = None
     storage_root: Path = Path(".run/storage")
 
     @cached_property
