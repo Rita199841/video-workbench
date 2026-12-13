@@ -1,0 +1,148 @@
+import { products } from "./host-adapter";
+import type { Asset, Product, Project, UsageScope, VideoToolsHost, WorkspaceData } from "./types";
+
+interface ProjectRow {
+  id: string;
+  name: string;
+  role: Project["role"];
+  product: string;
+  claims: string[];
+  forbidden: string[];
+}
+
+interface AssetRow {
+  id: string;
+  project_id: string;
+  version_id: string;
+  name: string;
+  duration_ms: number;
+  reference_url: string | null;
+  scope: UsageScope;
+}
+
+export interface ChargeInput {
+  event_key: string;
+  tool: string;
+  evidence: string;
+  amount_cents: number | null;
+}
+
+export interface Charge extends ChargeInput {
+  id: string;
+  reported_cents: number | null;
+  revision: number;
+  billing_status: "confirmed" | "pending";
+}
+
+export interface Balance {
+  limit_cents: number;
+  available_cents: number;
+  confirmed_cents: number;
+  reserved_cents: number;
+  pending_count: number;
+}
+
+function asset(row: AssetRow): Asset {
+  return {
+    id: row.id, projectId: row.project_id, versionId: row.version_id,
+    name: row.name, referenceUrl: row.reference_url ?? undefined,
+    scope: row.scope, durationSec: row.duration_ms / 1000,
+  };
+}
+
+function json(method: string, value: unknown): RequestInit {
+  return { method, body: JSON.stringify(value), headers: { "Content-Type": "application/json" } };
+}
+
+async function request<T>(origin: string, path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(origin + "/api/v1" + path, {
+    ...init, cache: "no-store", redirect: "error", credentials: "omit",
+  });
+  if (!response.ok) {
+    const detail = (await response.json().catch(() => null))?.detail;
+    throw new Error(typeof detail === "string" ? detail : "请求未完成，请检查输入或重新登录。");
+  }
+  return response.status === 204 ? undefined as T : response.json();
+}
+
+async function unavailable(): Promise<never> {
+  throw new Error("当前仅接入项目、素材与预算，制作和返修尚未开放。");
+}
+
+export async function login(origin: string, username: string, password: string) {
+  const { access_token } = await request<{ access_token: string }>(
+    origin, "/auth/login", json("POST", { username, password }),
+  );
+  // The token lives only in this tools layout. Never pass it through the URL or storage.
+  const call = <T>(path: string, init?: RequestInit) => request<T>(origin, path, {
+    ...init, headers: { ...init?.headers, Authorization: "Bearer " + access_token },
+  });
+
+  async function upload(projectId: string, file: File, scope: UsageScope, url?: string) {
+    if (!/\.mp4$/i.test(file.name) || !file.size || file.size > 32 * 1024 * 1024) {
+      throw new Error("请选择不超过 32 MiB 的非空 MP4 文件。");
+    }
+    const ticket = await call<{ id: string }>("/uploads", json("POST", {
+      project_id: projectId, name: file.name, size_bytes: file.size, scope, reference_url: url,
+    }));
+    const path = "/uploads/" + ticket.id;
+    await call<void>(path + "/content", {
+      method: "PUT", body: file, headers: { "Content-Type": "video/mp4" },
+    });
+    return asset(await call<AssetRow>(path + "/complete", { method: "POST" }));
+  }
+
+  const summary = (id: string) => call<Balance>("/projects/" + id + "/cost-summary");
+  async function project(row: ProjectRow): Promise<Project> {
+    if (row.product !== "lamp" && row.product !== "cup") {
+      throw new Error("此原型仅支持台灯和随行杯商品，请检查项目商品。");
+    }
+    const [budget, rows] = await Promise.all([
+      summary(row.id), call<AssetRow[]>("/assets?project_id=" + row.id),
+    ]);
+    return {
+      ...row, product: row.product, scriptVersionId: "",
+      availableCents: budget.available_cents, assets: rows.map(asset),
+    };
+  }
+
+  const host: VideoToolsHost = {
+    async load(): Promise<WorkspaceData> {
+      const rows = await call<ProjectRow[]>("/projects");
+      return { projects: await Promise.all(rows.map(project)), runs: [] };
+    },
+    async createProject(name: string, product: Product) {
+      const { claims, forbidden } = products[product];
+      return project(await call<ProjectRow>("/projects",
+        json("POST", { name: name.trim(), product, claims, forbidden })));
+    },
+    bindReference: (projectId, url, file) => upload(projectId, file, "reference_only", url),
+    submit: unavailable, review: unavailable, revise: unavailable, getBundle: unavailable,
+  };
+
+  return {
+    host, summary, username,
+    entries: (id: string) => call<Charge[]>("/projects/" + id + "/cost-entries"),
+    register: (id: string, input: ChargeInput) =>
+      call<Charge>("/projects/" + id + "/cost-entries", json("POST", input)),
+    reconcile: (entry: Charge, amount: number, reason: string) =>
+      call<Charge>("/cost-entries/" + entry.id + "/reconcile", json("POST", {
+        expected_revision: entry.revision, request_key: entry.id + ":" + entry.revision,
+        amount_cents: amount, reason,
+      })),
+    async fetchVideo(versionId: string) {
+      const response = await fetch(origin + "/api/v1/asset-versions/" + versionId + "/content", {
+        headers: { Authorization: "Bearer " + access_token },
+        cache: "no-store", redirect: "error", credentials: "omit",
+      });
+      if (!response.ok) throw new Error("素材不可访问，请检查权限或重新登录。");
+      return response.blob();
+    },
+    logout: () => call<void>("/auth/logout", { method: "POST" }),
+    setLimit: (id: string, cents: number) =>
+      call<Balance>("/projects/" + id + "/cost-budget", json("PUT", { limit_cents: cents })),
+    uploadOriginal: (id: string, file: File) => upload(id, file, "internal_original"),
+  };
+}
+
+export type LiveSession = Awaited<ReturnType<typeof login>>;

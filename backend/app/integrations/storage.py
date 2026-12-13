@@ -9,6 +9,8 @@ class StorageAdapter(Protocol):
 
     def open(self, key: str) -> BinaryIO: ...
 
+    def delete(self, key: str) -> None: ...
+
 
 class LocalStorage:
     def __init__(self, root: Path) -> None:
@@ -40,3 +42,6 @@ class LocalStorage:
 
     def open(self, key: str) -> BinaryIO:
         return self._path(key).open("rb")
+
+    def delete(self, key: str) -> None:
+        self._path(key).unlink(missing_ok=True)

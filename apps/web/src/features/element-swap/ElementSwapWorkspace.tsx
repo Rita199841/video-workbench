@@ -41,9 +41,10 @@ export function ElementSwapWorkspace() {
 }
 
 function SwapForm() {
-  const { project, host, execute, busy, results, preview } = useVideoTools();
+  const { project, host, live, execute, busy, results, preview } = useVideoTools();
   const pool = authorizedAssets(project);
-  const [sourceId, setSourceId] = useState(pool[0]?.id);
+  const [choice, setSourceId] = useState<string>();
+  const sourceId = choice ?? pool[0]?.id;
   const [shots, setShots] = useState(sampleShots);
   const [activeIndex, setActiveIndex] = useState(1);
   const [skip, setSkip] = useState(false);
@@ -66,7 +67,7 @@ function SwapForm() {
   }
 
   async function submit(decision: SwapInput["decision"]) {
-    if (!allowed || !source || busy) return;
+    if (live || !allowed || !source || busy) return;
     const run = await execute(() => host.submit({
       projectId: project.id, scriptVersionId: project.scriptVersionId, tool: "element-swap",
       sourceVersionId: source.versionId, shots, skipPilot: decision === "force" && skip,
@@ -240,9 +241,9 @@ function SwapForm() {
             </div>
             {insufficient && <span className="vt-danger">本次预留预算不足，请调整方案或补足预算。</span>}
             {pilotOnly && <span className="vt-muted">当前余额足够先验预留，放行总装前需补足预算。</span>}
-            <Button size="large" type="primary" block disabled={!allowed || insufficient} loading={busy}
+            <Button size="large" type="primary" block disabled={live || !allowed || insufficient} loading={busy}
               onClick={() => plan.risky || skip ? setConfirming(true) : submit("standard")}>
-              {plan.pilot ? "提交关键镜头先验" : "提交并交 Hypit 总装"}
+              {live ? "制作尚未接入" : plan.pilot ? "提交关键镜头先验" : "提交并交 Hypit 总装"}
             </Button>
             {results.length > 0 && (
               <Button block onClick={() => preview(results[0])}>打开成片预览与返修</Button>

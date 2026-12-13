@@ -33,6 +33,21 @@ jobs:
     name: Backend checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      POSTGRES_DB: workbench_ci_test
+      POSTGRES_PORT: "5432"
+    services:
+      postgres:
+        image: postgres:17.12-bookworm
+        env:
+          POSTGRES_DB: workbench_ci_test
+          POSTGRES_USER: workbench
+          POSTGRES_PASSWORD: workbench-local
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U workbench -d workbench_ci_test"
+          --health-interval 3s --health-timeout 5s --health-retries 20
     defaults:
       run:
         working-directory: backend
@@ -43,7 +58,18 @@ jobs:
           version: "0.13.14"
       - run: uv sync --locked
       - run: uv run --locked ruff check .
+      - name: Ensure media checks can run
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffprobe -version
+          ffmpeg -version
       - run: uv run --locked pytest
+      - run: uv run --locked alembic upgrade head
+      - run: uv run --locked alembic check
+      - run: M1_TEST_POSTGRES=1 uv run --locked pytest
       - run: uv run --locked python -m app.export_openapi --check
       - run: uv run --locked alembic upgrade head --sql
 

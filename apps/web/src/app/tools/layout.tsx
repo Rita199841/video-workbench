@@ -22,5 +22,5 @@ async function checkHealth() {
 
 export default async function ToolsLayout({ children }: { children: ReactNode }) {
   await connection();
-  return <VideoToolsProvider online={await checkHealth()}>{children}</VideoToolsProvider>;
+  return <VideoToolsProvider online={await checkHealth()} apiOrigin={process.env.VIDEO_TOOLS_API_ORIGIN}>{children}</VideoToolsProvider>;
 }

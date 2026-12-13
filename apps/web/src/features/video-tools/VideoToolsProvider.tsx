@@ -6,6 +6,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { createMockHost, money } from "./host-adapter";
+import type { LiveSession } from "./live-host";
+import { ProjectAccess, SignIn } from "./ProjectAccess";
 import { QuickCreateProjectModal } from "./QuickCreateProjectModal";
 import { ResultPreviewDrawer } from "./ResultPreviewDrawer";
 import { Icon, Scene } from "./Scene";
@@ -14,6 +16,7 @@ import type { Project, Run, Tool, VideoToolsHost, WorkspaceData } from "./types"
 interface Context {
   project: Project;
   host: VideoToolsHost;
+  live: boolean;
   busy: boolean;
   pending?: Run;
   results: Run[];
@@ -34,9 +37,10 @@ const titles = {
   "element-swap": "元素替换",
 };
 const roles = { editor: "项目编辑", admin: "管理员", member: "项目成员" };
-type Props = { online: boolean; children: ReactNode };
+type Props = { online: boolean; apiOrigin?: string; children: ReactNode };
 
 export function VideoToolsProvider(props: Props) {
+  const [session, setSession] = useState<LiveSession>();
   return (
     <ConfigProvider
       theme={{
@@ -61,19 +65,24 @@ export function VideoToolsProvider(props: Props) {
     >
       <App>
         <Suspense fallback={<main className="vt-empty-wrap"><Skeleton active /></main>}>
-          <ToolsShell {...props} />
+          {props.apiOrigin && !session
+            ? <SignIn origin={props.apiOrigin} onLogin={setSession} />
+            : <ToolsShell {...props} session={session} clearSession={() => setSession(undefined)} />}
         </Suspense>
       </App>
     </ConfigProvider>
   );
 }
 
-function ToolsShell({ online, children }: Props) {
+function ToolsShell({ online, children, session, clearSession }: Props & {
+  session?: LiveSession; clearSession: () => void;
+}) {
   const pathname = usePathname();
   const params = useSearchParams();
   const tool: Tool = pathname.endsWith("/element-swap") ? "element-swap" : "viral-clone";
   const projectId = params.get("projectId");
-  const [host] = useState(createMockHost);
+  const [host] = useState(() => session?.host ?? createMockHost());
+  const [loadError, setLoadError] = useState(false);
   const [data, setData] = useState<WorkspaceData>();
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
@@ -81,7 +90,7 @@ function ToolsShell({ online, children }: Props) {
   const { message } = App.useApp();
 
   useEffect(() => {
-    host.load().then(setData).catch(() => message.error("无法加载项目，请刷新重试。"));
+    host.load().then(setData).catch(() => setLoadError(true));
   }, [host, message]);
 
   async function execute<T,>(operation: () => Promise<T>) {
@@ -90,7 +99,12 @@ function ToolsShell({ online, children }: Props) {
     setBusy(true);
     try {
       const result = await operation();
-      setData(await host.load());
+      try {
+        setData(await host.load());
+      } catch {
+        message.warning("操作已完成，列表刷新失败。请重新加载，避免重复提交。");
+        setLoadError(true);
+      }
       return result;
     } catch (error) {
       message.error(error instanceof Error ? error.message : "操作失败，请重试。");
@@ -136,7 +150,7 @@ function ToolsShell({ online, children }: Props) {
               onChange={choose}
               options={data?.projects.map(item => ({ value: item.id, label: item.name }))}
             />
-            <QuickCreateProjectModal busy={busy} compact create={async (name, product) => {
+            <QuickCreateProjectModal live={!!session} busy={busy} compact create={async (name, product) => {
               const created = await execute(() => host.createProject(name, product));
               if (created) choose(created.id);
               return Boolean(created);
@@ -145,6 +159,16 @@ function ToolsShell({ online, children }: Props) {
         </div>
 
         <div className="vt-studio-right vt-inline">
+          {session && <>
+            <span className="vt-pill">已登录 · {session.username}</span>
+            {project && <ProjectAccess key={project.id} project={project} session={session}
+              busy={busy} execute={execute} />}
+            <Button size="small" disabled={busy} onClick={async () => {
+              try { await session.logout(); }
+              catch { message.warning("已清除本机登录，服务端会话可能尚未失效。"); }
+              finally { clearSession(); }
+            }}>退出登录</Button>
+          </>}
           {project && (
             <>
               <span className="vt-pill">{roles[project.role]}</span>
@@ -162,11 +186,13 @@ function ToolsShell({ online, children }: Props) {
         </div>
       </header>
 
-      {!data ? (
+      {loadError ? (
+        <main className="vt-empty-wrap" role="alert">项目加载失败，请检查服务或重新登录。</main>
+      ) : !data ? (
         <main className="vt-empty-wrap"><Skeleton active /></main>
       ) : project ? (
         <ToolsContext.Provider key={tool + project.id} value={{
-          project, host, execute, busy, pending, results, preview: run => setPreviewId(run.id),
+          project, host, live: !!session, execute, busy, pending, results, preview: run => setPreviewId(run.id),
         }}>
           <main className="vt-workspace">{children}</main>
           {current && <ResultPreviewDrawer key={current.id} run={current} onClose={() => setPreviewId(undefined)} />}

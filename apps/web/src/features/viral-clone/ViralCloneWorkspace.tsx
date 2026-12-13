@@ -21,7 +21,7 @@ export function ViralCloneWorkspace() {
 }
 
 function CloneForm({ refId }: { refId: string | null }) {
-  const { project, host, busy, results, execute, preview } = useVideoTools();
+  const { project, host, live, busy, results, execute, preview } = useVideoTools();
   const references = project.assets.filter(asset => asset.projectId === project.id && asset.referenceUrl);
   const initial = refId === null ? references[0] : references.find(asset => asset.id === refId);
   const pool = authorizedAssets(project);
@@ -30,13 +30,14 @@ function CloneForm({ refId }: { refId: string | null }) {
   const [referenceId, setReferenceId] = useState(initial?.id);
   const [url, setUrl] = useState(initial?.referenceUrl ?? "");
   const [missing, setMissing] = useState(false);
-  const [selected, setSelected] = useState(() => pool.map(asset => asset.id));
+  // Track explicit opt-outs so newly authorized assets join the default selection.
+  const [excluded, setExcluded] = useState<string[]>([]);
   const [activeSlot, setActiveSlot] = useState(1);
   const upload = useRef<HTMLInputElement>(null);
 
   const reference = references.find(asset => asset.id === referenceId && asset.referenceUrl === url);
   const ready = !missing && reference && validUrl(url);
-  const clips = pool.filter(asset => selected.includes(asset.id));
+  const clips = pool.filter(asset => !excluded.includes(asset.id));
   const mapping = clips.length ? slots.map((_, index) => clips[index % clips.length]) : [];
   const insufficient = project.availableCents < cloneCents;
   const currentSlot = slots[activeSlot];
@@ -55,7 +56,7 @@ function CloneForm({ refId }: { refId: string | null }) {
   }
 
   async function submit() {
-    if (!ready || !mapping.length || insufficient) return;
+    if (live || !ready || !mapping.length || insufficient) return;
     const run = await execute(() => host.submit({
       tool: "viral-clone", projectId: project.id, scriptVersionId: project.scriptVersionId,
       referenceUrl: url, referenceVersionId: reference.versionId,
@@ -73,7 +74,7 @@ function CloneForm({ refId }: { refId: string | null }) {
             <div className="vt-row">
               <span className="vt-pane-title">1. 参考视频（MP4 校验）</span>
               <label className="vt-inline vt-muted">
-                <Switch size="small" checked={missing} onChange={setMissing} />缺 MP4
+                {live ? "32 MiB 内，最长 5 分钟" : <><Switch size="small" checked={missing} onChange={setMissing} />缺 MP4</>}
               </label>
             </div>
             <div>
@@ -123,9 +124,9 @@ function CloneForm({ refId }: { refId: string | null }) {
                   <div className="vt-thumb">
                     <Scene product={project.product} variant={index} />
                     <span>{asset.durationSec}s</span>
-                    <input type="checkbox" aria-label={asset.name} checked={selected.includes(asset.id)}
-                      onChange={event => setSelected(event.target.checked ?
-                        [...selected, asset.id] : selected.filter(id => id !== asset.id))} />
+                    <input type="checkbox" aria-label={asset.name} checked={!excluded.includes(asset.id)}
+                      onChange={event => setExcluded(event.target.checked ?
+                        excluded.filter(id => id !== asset.id) : [...excluded, asset.id])} />
                   </div>
                   <div className="vt-asset-name" title={asset.name}>{asset.name}</div>
                   <div className="vt-subtle">{scopes[asset.scope]}</div>
@@ -210,9 +211,9 @@ function CloneForm({ refId }: { refId: string | null }) {
               <b className="vt-money">{money(cloneCents)}</b>
             </div>
             {insufficient && <span className="vt-danger">项目预算不足</span>}
-            <Button type="primary" size="large" block disabled={!ready || !clips.length || insufficient}
+            <Button type="primary" size="large" block disabled={live || !ready || !clips.length || insufficient}
               loading={busy} onClick={submit}>
-              提交 Hypit 复刻任务（生成 v1）
+              {live ? "仅开放素材入库，制作尚未接入" : "提交 Hypit 复刻任务（生成 v1）"}
             </Button>
             {results.length > 0 && (
               <Button block onClick={() => preview(results[0])}>

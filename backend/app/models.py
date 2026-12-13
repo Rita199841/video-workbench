@@ -1,0 +1,128 @@
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
+
+from sqlalchemy import JSON, BigInteger, CheckConstraint, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.database import Base
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
+
+
+class Identity:
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+
+
+class User(Identity, Base):
+    __tablename__ = "users"
+    username: Mapped[str] = mapped_column(unique=True)
+    password_hash: Mapped[str]
+    active: Mapped[bool] = mapped_column(default=True)
+
+
+class LoginSession(Base):
+    __tablename__ = "sessions"
+    digest: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Project(Identity, Base):
+    __tablename__ = "projects"
+    name: Mapped[str]
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    product: Mapped[str]
+    claims: Mapped[list[str]] = mapped_column(JSON)
+    forbidden: Mapped[list[str]] = mapped_column(JSON)
+
+
+class Member(Base):
+    __tablename__ = "project_members"
+    __table_args__ = (CheckConstraint("role in ('member','editor','admin')"),)
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), primary_key=True, index=True)
+    role: Mapped[str]
+
+
+class Budget(Base):
+    __tablename__ = "cost_budgets"
+    __table_args__ = (CheckConstraint("limit_cents >= 0"),)
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), primary_key=True)
+    limit_cents: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class Reservation(Identity, Base):
+    __tablename__ = "cost_reservations"
+    __table_args__ = (
+        UniqueConstraint("project_id", "request_key"),
+        CheckConstraint("amount_cents > 0"),
+    )
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"))
+    request_key: Mapped[str]
+    amount_cents: Mapped[int] = mapped_column(BigInteger)
+    released: Mapped[bool] = mapped_column(default=False)
+
+
+class CostEntry(Identity, Base):
+    __tablename__ = "cost_entries"
+    __table_args__ = (
+        UniqueConstraint("project_id", "event_key"),
+        CheckConstraint("amount_cents IS NULL OR amount_cents >= 0"),
+    )
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"))
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    event_key: Mapped[str]
+    tool: Mapped[str]
+    evidence: Mapped[str]
+    reported_cents: Mapped[int | None] = mapped_column(BigInteger)
+    revision: Mapped[int] = mapped_column(default=0)
+    amount_cents: Mapped[int | None] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Upload(Identity, Base):
+    __tablename__ = "uploads"
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"))
+    creator_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    name: Mapped[str]
+    scope: Mapped[str]
+    reference_url: Mapped[str | None]
+    size_bytes: Mapped[int]
+    sha256: Mapped[str | None]
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Asset(Identity, Base):
+    __tablename__ = "assets"
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
+    name: Mapped[str]
+    creator_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    scope: Mapped[str]
+    reference_url: Mapped[str | None]
+
+
+class AssetVersion(Identity, Base):
+    __tablename__ = "asset_versions"
+    asset_id: Mapped[UUID] = mapped_column(ForeignKey("assets.id"), index=True)
+    upload_id: Mapped[UUID] = mapped_column(ForeignKey("uploads.id"), unique=True)
+    storage_key: Mapped[str] = mapped_column(unique=True)
+    sha256: Mapped[str]
+    size_bytes: Mapped[int]
+    duration_ms: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class AuditEvent(Identity, Base):
+    __tablename__ = "audit_events"
+    __table_args__ = (
+        UniqueConstraint("target_id", "action", "request_key", name="uq_review_event"),
+    )
+    request_key: Mapped[str | None]
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    action: Mapped[str]
+    target_id: Mapped[UUID]
+    details: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
