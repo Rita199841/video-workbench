@@ -59,7 +59,7 @@ export function ResultPreviewDrawer({ run, onClose }: { run: Run; onClose: () =>
               }}
             />
           )}
-          <span className="vt-pill success">同一 root_delivery_task_id · 只计 1 条合格成片</span>
+          <span className="vt-pill">待审核 · 暂未计入合格成片</span>
         </div>
         <Segmented options={run.versions.map((item, value) => ({ label: item.label, value }))}
           value={index} onChange={value => setIndex(Number(value))} />

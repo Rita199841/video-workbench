@@ -352,8 +352,8 @@ function PilotReview({ run }: { run: Run }) {
           </div>
 
           <div className="vt-transport-pill">
-            <span className="vt-pill success">✓ 外观/Logo 无畸变</span>
-            <span className="vt-pill success">✓ 手部与边缘无闪烁</span>
+            <span className="vt-pill">待检查 · 商品外观与 Logo 是否变形</span>
+            <span className="vt-pill">待检查 · 手部与边缘是否闪烁</span>
             <Button danger disabled={busy || remainingInsufficient} onClick={() => review("fallback")}>一键降级实拍</Button>
             <Button type="primary" disabled={remainingInsufficient} loading={busy} onClick={() => review("approve")}>放行并交 Hypit 总装</Button>
           </div>
