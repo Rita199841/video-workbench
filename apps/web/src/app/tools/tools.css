@@ -1,0 +1,727 @@
+.vt, .vt-drawer {
+  --vw-bg-canvas: #0b0d12;
+  --vw-bg-surface: #13161f;
+  --vw-bg-elevated: #1a1f2c;
+  --vw-bg-hover: #232a3b;
+  --vw-border-subtle: #242a38;
+  --vw-border-strong: #343d52;
+  --vw-text-primary: #f3f5f9;
+  --vw-text-secondary: #9ca3b5;
+  --vw-text-muted: #646e85;
+  --vw-brand-primary: #3b82f6;
+  --vw-brand-primary-soft: #172540;
+  --vw-brand-violet: #8b5cf6;
+  --vw-status-success: #22c55e;
+  --vw-status-success-bg: #0f2a1d;
+  --vw-status-warning: #f59e0b;
+  --vw-status-warning-bg: #2d220d;
+  --vw-status-danger: #ef4444;
+  --vw-status-danger-bg: #2f1418;
+  color: var(--vw-text-primary);
+  font: 13px/1.5 system-ui, "PingFang SC", "Noto Sans SC", sans-serif;
+}
+
+.vt {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--vw-bg-canvas);
+}
+
+.vt :is(h1, h2, h3, p), .vt-drawer :is(h3, p) {
+  margin: 0;
+}
+
+/* ==================== 56px 极简 Studio 顶栏 ==================== */
+.vt-studio-header {
+  min-height: 56px;
+  background: var(--vw-bg-surface);
+  border-bottom: 1px solid var(--vw-border-subtle);
+  padding: 8px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.vt-studio-left, .vt-studio-right, .vt-inline, .vt-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vt-inline, .vt-row {
+  flex-wrap: wrap;
+}
+
+.vt-row {
+  justify-content: space-between;
+}
+
+.vt-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--vw-bg-elevated);
+  border: 1px solid var(--vw-border-strong);
+  color: var(--vw-text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color .18s, background .18s;
+}
+
+.vt-back-btn:hover {
+  border-color: var(--vw-brand-primary);
+  background: var(--vw-bg-hover);
+  color: var(--vw-text-primary);
+}
+
+.vt-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--vw-bg-canvas);
+  border: 1px solid var(--vw-border-subtle);
+}
+
+.vt-seg a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  color: var(--vw-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color .18s, background .18s;
+}
+
+.vt-seg a:hover {
+  color: var(--vw-text-primary);
+}
+
+.vt-seg a[aria-current="page"] {
+  background: var(--vw-brand-primary);
+  color: var(--vw-text-primary);
+  font-weight: 600;
+}
+
+.vt-project-select {
+  width: 224px;
+}
+
+.vt-money {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--vw-text-primary);
+}
+
+.vt-muted {
+  color: var(--vw-text-secondary);
+  font-size: 12px;
+}
+
+.vt-subtle {
+  color: var(--vw-text-muted);
+  font-size: 12px;
+}
+
+.vt-danger {
+  color: var(--vw-status-danger);
+  font-size: 12px;
+}
+
+.vt-link {
+  color: var(--vw-brand-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.vt-link:hover {
+  text-decoration: underline;
+}
+
+/* ==================== 语义胶囊 ==================== */
+.vt-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--vw-bg-elevated);
+  border: 1px solid var(--vw-border-subtle);
+  color: var(--vw-text-secondary);
+  white-space: nowrap;
+}
+
+.vt-pill.primary {
+  background: var(--vw-brand-primary-soft);
+  border-color: var(--vw-brand-primary);
+  color: var(--vw-brand-primary);
+}
+
+.vt-pill.success {
+  background: var(--vw-status-success-bg);
+  border-color: var(--vw-status-success);
+  color: var(--vw-status-success);
+}
+
+.vt-pill.warning {
+  background: var(--vw-status-warning-bg);
+  border-color: var(--vw-status-warning);
+  color: var(--vw-status-warning);
+}
+
+.vt-pill.danger {
+  background: var(--vw-status-danger-bg);
+  border-color: var(--vw-status-danger);
+  color: var(--vw-status-danger);
+}
+
+.vt-pill.violet {
+  background: color-mix(in srgb, var(--vw-brand-violet) 14%, var(--vw-bg-canvas));
+  border-color: var(--vw-brand-violet);
+  color: var(--vw-brand-violet);
+}
+
+/* ==================== 推荐融合版：NLE 三栏 + 底部卡片轨 ==================== */
+.vt-workspace {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.vt-studio-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) 340px;
+  min-height: 600px;
+}
+
+.vt-pane-left, .vt-pane-right {
+  background: var(--vw-bg-surface);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.vt-pane-left {
+  border-right: 1px solid var(--vw-border-subtle);
+}
+
+.vt-pane-right {
+  border-left: 1px solid var(--vw-border-subtle);
+}
+
+.vt-pane-title {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--vw-text-primary);
+}
+
+.vt-box {
+  background: var(--vw-bg-elevated);
+  border: 1px solid var(--vw-border-subtle);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.vt-box.dark {
+  background: var(--vw-bg-canvas);
+}
+
+.vt-box.accent {
+  background: var(--vw-brand-primary-soft);
+  border-color: var(--vw-brand-primary);
+}
+
+.vt-box.success {
+  background: var(--vw-status-success-bg);
+  border-color: var(--vw-status-success);
+}
+
+.vt-box.warning {
+  background: var(--vw-status-warning-bg);
+  border-color: var(--vw-status-warning);
+}
+
+.vt-box.danger {
+  background: var(--vw-status-danger-bg);
+  border-color: var(--vw-status-danger);
+}
+
+.vt-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--vw-text-secondary);
+  margin-bottom: 5px;
+}
+
+/* 左抽屉 2×2 素材竖卡 */
+.vt-assets-2x2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.vt-asset-tile {
+  cursor: pointer;
+  background: var(--vw-bg-elevated);
+  border: 1px solid var(--vw-border-subtle);
+  border-radius: 10px;
+  padding: 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  transition: border-color .18s, background .18s;
+}
+
+.vt-asset-tile:has(:checked) {
+  background: var(--vw-brand-primary-soft);
+  border-color: var(--vw-brand-primary);
+}
+
+.vt-thumb {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  aspect-ratio: 16 / 10;
+  background: var(--vw-bg-canvas);
+}
+
+.vt-scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.vt-thumb > span {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--vw-text-primary);
+  background: #0b0d12cc;
+}
+
+.vt-thumb input[type="checkbox"] {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--vw-brand-primary);
+  cursor: pointer;
+}
+
+.vt-asset-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--vw-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 视觉资产锁列表 */
+.vt-lock-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--vw-bg-elevated);
+  border: 1px solid var(--vw-border-subtle);
+  min-width: 0;
+}
+
+.vt-lock-item.active {
+  border-color: var(--vw-brand-primary);
+}
+
+.vt-lock-thumb {
+  width: 44px;
+  height: 36px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1px solid var(--vw-border-strong);
+}
+
+/* ==================== 中央 C 位舞台 ==================== */
+.vt-stage-canvas {
+  background: var(--vw-bg-canvas);
+  padding: 16px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+}
+
+.vt-stage-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--vw-bg-surface);
+  border: 1px solid var(--vw-border-subtle);
+  font-size: 12px;
+}
+
+.vt-phone-stage {
+  width: min(100%, 262px);
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--vw-bg-surface);
+  border: 2px solid var(--vw-brand-primary);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vt-portrait {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  aspect-ratio: 9 / 15;
+  background: var(--vw-bg-canvas);
+}
+
+.vt-sub-overlay {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--vw-bg-canvas);
+  border: 1px solid var(--vw-brand-primary);
+  text-align: center;
+}
+
+.vt-sub-line1 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--vw-text-primary);
+}
+
+.vt-sub-line2 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--vw-brand-primary);
+}
+
+/* 双屏并排对比舞台（元素替换） */
+.vt-dual-stage {
+  width: 100%;
+  max-width: 780px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.vt-cinema-card {
+  background: var(--vw-bg-surface);
+  border: 1px solid var(--vw-border-subtle);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vt-cinema-card.after {
+  border-color: var(--vw-brand-primary);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+}
+
+.vt-cinema-frame {
+  border-radius: 10px;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  background: var(--vw-bg-canvas);
+  border: 1px solid var(--vw-border-subtle);
+}
+
+.vt-transport-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--vw-bg-surface);
+  border: 1px solid var(--vw-border-strong);
+  font-size: 12px;
+}
+
+/* ==================== 底部镜头槽位 / 策略卡片轨 ==================== */
+.vt-dock {
+  background: var(--vw-bg-surface);
+  border-top: 1px solid var(--vw-border-strong);
+  padding: 14px 24px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vt-strip {
+  display: grid;
+  gap: 12px;
+}
+
+.vt-strip.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.vt-strip.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.vt-strip-card {
+  cursor: pointer;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--vw-bg-elevated);
+  border: 1px solid var(--vw-border-subtle);
+  color: var(--vw-text-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  transition: border-color .18s, background .18s, transform .15s;
+}
+
+.vt-strip-card:hover {
+  border-color: var(--vw-border-strong);
+  background: var(--vw-bg-hover);
+}
+
+.vt-strip-card.active {
+  background: var(--vw-brand-primary-soft);
+  border: 1.5px solid var(--vw-brand-primary);
+}
+
+.vt-strip-card.warn {
+  background: var(--vw-status-warning-bg);
+  border-color: var(--vw-status-warning);
+}
+
+.vt-strip-card.violet {
+  border-color: var(--vw-brand-violet);
+}
+
+.vt-strip-card.success {
+  background: var(--vw-status-success-bg);
+  border-color: var(--vw-status-success);
+}
+
+/* ==================== 异步 4 阶段条 ==================== */
+.vt-stages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.vt-stage-step {
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  text-align: center;
+  background: var(--vw-bg-canvas);
+  border: 1px solid var(--vw-border-subtle);
+  color: var(--vw-text-secondary);
+}
+
+.vt-stage-step.done {
+  background: var(--vw-status-success-bg);
+  border-color: var(--vw-status-success);
+  color: var(--vw-status-success);
+}
+
+.vt-stage-step.waiting {
+  background: var(--vw-status-warning-bg);
+  border-color: var(--vw-status-warning);
+  color: var(--vw-status-warning);
+}
+
+/* ==================== 空态项目选择页 ==================== */
+.vt-empty-wrap {
+  width: min(1040px, 100% - 48px);
+  margin: 40px auto 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.vt-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.vt-choice {
+  cursor: pointer;
+  text-align: left;
+  padding: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--vw-bg-surface);
+  border: 1px solid var(--vw-border-subtle);
+  color: var(--vw-text-primary);
+  transition: border-color .2s, transform .18s;
+}
+
+.vt-choice:hover {
+  border-color: var(--vw-brand-primary);
+  transform: translateY(-2px);
+}
+
+.vt-choice-body {
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vt-cover {
+  aspect-ratio: 1.9;
+}
+
+/* ==================== 预览与返修抽屉 ==================== */
+.vt-preview {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 22px;
+  margin-top: 18px;
+}
+
+.vt-timeline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 12px 0 6px;
+  padding-left: 20%;
+  border-top: 3px solid var(--vw-border-strong);
+  font: 12px ui-monospace, monospace;
+}
+
+.vt-timeline button {
+  cursor: pointer;
+  position: relative;
+  border: 1px solid var(--vw-brand-primary);
+  border-radius: 6px;
+  background: var(--vw-brand-primary-soft);
+  color: var(--vw-brand-primary);
+  padding: 4px 10px;
+  margin-top: 8px;
+}
+
+.vt-timeline button[aria-pressed="true"], .vt-timeline button:hover {
+  background: var(--vw-brand-primary);
+  color: var(--vw-text-primary);
+}
+
+.vt-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vt-quick-chip {
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--vw-bg-elevated);
+  border: 1px solid var(--vw-border-strong);
+  color: var(--vw-text-primary);
+}
+
+.vt-quick-chip:hover {
+  border-color: var(--vw-brand-primary);
+  color: var(--vw-brand-primary);
+}
+
+.vt-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.vt-divider {
+  border-top: 1px solid var(--vw-border-subtle);
+  padding-top: 14px;
+}
+
+.vt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.vt-log {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  color: var(--vw-text-secondary);
+  font-size: 12px;
+}
+
+@media (max-width: 1120px) {
+  .vt-studio-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vt-pane-left {
+    border-right: 0;
+    border-bottom: 1px solid var(--vw-border-subtle);
+  }
+  .vt-pane-right {
+    border-left: 0;
+    border-top: 1px solid var(--vw-border-subtle);
+  }
+  .vt-strip.cols-3, .vt-strip.cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .vt-dual-stage, .vt-choices, .vt-preview, .vt-strip.cols-3, .vt-strip.cols-4 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vt-project-select {
+    width: 100%;
+  }
+}
