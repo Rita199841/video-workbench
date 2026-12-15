@@ -1,3 +1,4 @@
+import { fetchAssetVideo } from "./asset-video";
 import { products } from "./host-adapter";
 import type { Asset, Product, Project, UsageScope, VideoToolsHost, WorkspaceData } from "./types";
 
@@ -167,14 +168,7 @@ export async function login(origin: string, username: string, password: string) 
         expected_revision: entry.revision, request_key: entry.id + ":" + entry.revision,
         amount_cents: amount, reason,
       })),
-    async fetchVideo(versionId: string) {
-      const response = await fetch(origin + "/api/v1/asset-versions/" + versionId + "/content", {
-        headers: { Authorization: "Bearer " + access_token },
-        cache: "no-store", redirect: "error", credentials: "omit",
-      });
-      if (!response.ok) throw new Error("素材不可访问，请检查权限或重新登录。");
-      return response.blob();
-    },
+    fetchVideo: (versionId: string) => fetchAssetVideo(origin, versionId, access_token),
     logout: () => call<void>("/auth/logout", { method: "POST" }),
     setLimit: (id: string, cents: number) =>
       call<Balance>("/projects/" + id + "/cost-budget", json("PUT", { limit_cents: cents })),

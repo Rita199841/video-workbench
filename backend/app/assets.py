@@ -5,13 +5,11 @@ import json
 import math
 import subprocess
 from datetime import timedelta
-from functools import partial
 from tempfile import NamedTemporaryFile, SpooledTemporaryFile
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, ValidationError
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
@@ -19,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from app.auth import DB, Account, active_session, log_event, membership, require_editor
 from app.core.config import get_settings
 from app.integrations.storage import LocalStorage
+from app.media_response import PRIVATE
 from app.models import Asset, AssetVersion, Member, Upload, now
 from app.research import Source, register_source
 
@@ -113,6 +112,10 @@ def owned_ticket(upload_id: UUID, db: DB, account: Account) -> tuple[Upload, Mem
 def ensure_open(db: DB, upload: Upload) -> None:
     if not db.scalar(select(Upload.id).where(Upload.id == upload.id, Upload.expires_at > now())):
         raise HTTPException(410, "上传已过期。")
+
+
+def original_key(asset: Asset, version_id: UUID) -> str:
+    return f"projects/{asset.project_id}/assets/{asset.id}/versions/{version_id}/original.mp4"
 
 
 def staging(upload: Upload) -> str:
@@ -252,7 +255,7 @@ def complete(
             reference = Source(source_url=asset.reference_url, asset_version_id=version_id)
         except ValidationError as exc:
             raise HTTPException(422, "参考来源无效。请检查链接后重新申请上传。") from exc
-    key = f"projects/{asset.project_id}/assets/{asset.id}/versions/{version_id}/original.mp4"
+    key = original_key(asset, version_id)
     with NamedTemporaryFile(suffix=".mp4") as temp:
         try:
             with store.open(staging(upload)) as source:
@@ -320,25 +323,38 @@ def detail(asset_id: UUID, db: DB, account: Account) -> AssetView:
     return asset_view(asset, version)
 
 
-@router.get("/asset-versions/{version_id}/content", response_class=StreamingResponse)
-def content(version_id: UUID, db: DB, account: Account, store: Store) -> StreamingResponse:
+def preview_denied() -> HTTPException:
+    return HTTPException(404, "素材版本不可访问。", headers=PRIVATE)
+
+
+def preview_version(db: DB, version_id: UUID) -> tuple[Asset, AssetVersion]:
     version = db.get(AssetVersion, version_id)
-    if not version:
-        raise HTTPException(404, "素材版本不可访问。")
-    asset = db.get_one(Asset, version.asset_id)
+    if not version or not 0 < version.size_bytes <= MAX_BYTES:
+        raise preview_denied()
+    asset = db.get(Asset, version.asset_id)
+    if not asset or version.storage_key != original_key(asset, version.id):
+        raise preview_denied()
+    return asset, version
+
+
+def read_original(store: Store, version: AssetVersion) -> bytes:
+    # Return the very bytes that passed validation, including on a partial read.
+    try:
+        with store.open(version.storage_key) as source:
+            data = source.read(version.size_bytes + 1)
+    except (OSError, ValueError, RuntimeError):
+        raise preview_denied() from None
+    if len(data) != version.size_bytes or hashlib.sha256(data).hexdigest() != version.sha256:
+        raise preview_denied()
+    return data
+
+
+@router.get("/asset-versions/{version_id}/content", response_class=Response)
+def content(version_id: UUID, db: DB, account: Account, store: Store) -> Response:
+    asset, version = preview_version(db, version_id)
     membership(asset.project_id, db, account)
-    key = version.storage_key
-
-    def chunks():
-        with store.open(key) as stream:
-            yield from iter(partial(stream.read, 256 * 1024), b"")
-
-    return StreamingResponse(
-        chunks(),
+    return Response(
+        read_original(store, version),
         media_type="video/mp4",
-        headers={
-            "Cache-Control": "private, no-store",
-            "Content-Disposition": "attachment",
-            "Content-Length": str(version.size_bytes),
-        },
+        headers={**PRIVATE, "Content-Disposition": "attachment"},
     )
