@@ -17,6 +17,7 @@ interface Context {
   project: Project;
   host: VideoToolsHost;
   live: boolean;
+  session?: LiveSession;
   busy: boolean;
   pending?: Run;
   results: Run[];
@@ -192,7 +193,7 @@ function ToolsShell({ online, children, session, clearSession }: Props & {
         <main className="vt-empty-wrap"><Skeleton active /></main>
       ) : project ? (
         <ToolsContext.Provider key={tool + project.id} value={{
-          project, host, live: !!session, execute, busy, pending, results, preview: run => setPreviewId(run.id),
+          project, host, live: !!session, session, execute, busy, pending, results, preview: run => setPreviewId(run.id),
         }}>
           <main className="vt-workspace">{children}</main>
           {current && <ResultPreviewDrawer key={current.id} run={current} onClose={() => setPreviewId(undefined)} />}

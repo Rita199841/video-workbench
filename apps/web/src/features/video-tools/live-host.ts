@@ -20,6 +20,32 @@ interface AssetRow {
   scope: UsageScope;
 }
 
+export interface Source {
+  id: string;
+  project_id: string;
+  source_url: string;
+  asset_version_id: string | null;
+  status: "waiting_input" | "ready_for_annotation";
+}
+
+export interface Observation {
+  start_ms: number;
+  end_ms: number;
+  observation: string;
+  hypothesis?: string | null;
+  uncertain: boolean;
+}
+
+export interface Evidence {
+  id: string;
+  item_id: string;
+  asset_version_id: string;
+  actor_id: string;
+  created_at: string;
+  version: number;
+  segments: Observation[];
+}
+
 export interface ChargeInput {
   event_key: string;
   tool: string;
@@ -66,7 +92,7 @@ async function request<T>(origin: string, path: string, init?: RequestInit): Pro
 }
 
 async function unavailable(): Promise<never> {
-  throw new Error("当前仅接入项目、素材与预算，制作和返修尚未开放。");
+  throw new Error("制作和返修尚未开放。");
 }
 
 export async function login(origin: string, username: string, password: string) {
@@ -122,6 +148,17 @@ export async function login(origin: string, username: string, password: string) 
 
   return {
     host, summary, username,
+    waitingSources: (id: string, offset: number, limit: number) =>
+      call<Source[]>("/projects/" + id + "/research-items?waiting_only=true&offset=" + offset + "&limit=" + limit),
+    registerSource: (id: string, url: string, versionId?: string) =>
+      call<Source>("/projects/" + id + "/research-items",
+        json("POST", { source_url: url, asset_version_id: versionId })),
+    versions: (id: string, before?: number) =>
+      call<Evidence[]>("/research-items/" + id + "/versions" + (before ? "?before_version=" + before : "")),
+    saveEvidence: (id: string, previous: number, key: string, segments: Observation[]) =>
+      call<Evidence>("/research-items/" + id + "/versions", json("POST", {
+        previous_version: previous, request_key: key, segments,
+      })),
     entries: (id: string) => call<Charge[]>("/projects/" + id + "/cost-entries"),
     register: (id: string, input: ChargeInput) =>
       call<Charge>("/projects/" + id + "/cost-entries", json("POST", input)),

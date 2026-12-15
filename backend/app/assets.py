@@ -20,6 +20,7 @@ from app.auth import DB, Account, active_session, log_event, membership, require
 from app.core.config import get_settings
 from app.integrations.storage import LocalStorage
 from app.models import Asset, AssetVersion, Member, Upload, now
+from app.research import Source, register_source
 
 router = APIRouter(tags=["assets"])
 MAX_BYTES = 32 * 1024 * 1024
@@ -277,6 +278,11 @@ def complete(
     db.add(asset)
     db.flush()
     db.add(version)
+    if asset.scope == "reference_only" and asset.reference_url:
+        db.flush()
+        register_source(
+            Source(source_url=asset.reference_url, asset_version_id=version.id), db, member
+        )
     log_event(db, member, "asset.stored", version.id, scope=asset.scope)
     background.add_task(store.delete, staging(upload))
     return asset_view(asset, version)
