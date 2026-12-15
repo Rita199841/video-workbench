@@ -345,7 +345,7 @@
           },
           "source_url": {
             "format": "uri",
-            "maxLength": 2083,
+            "maxLength": 24996,
             "minLength": 1,
             "title": "Source Url",
             "type": "string"
@@ -669,7 +669,7 @@
           },
           "source_url": {
             "format": "uri",
-            "maxLength": 2083,
+            "maxLength": 24996,
             "minLength": 1,
             "title": "Source Url",
             "type": "string"

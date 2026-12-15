@@ -21,7 +21,7 @@ interface Context {
   busy: boolean;
   pending?: Run;
   results: Run[];
-  execute: <T>(operation: () => Promise<T>) => Promise<T | undefined>;
+  execute: <T>(operation: () => Promise<T>, options?: { refreshProject?: boolean }) => Promise<T | undefined>;
   preview: (run: Run) => void;
 }
 
@@ -94,12 +94,13 @@ function ToolsShell({ online, children, session, clearSession }: Props & {
     host.load().then(setData).catch(() => setLoadError(true));
   }, [host, message]);
 
-  async function execute<T,>(operation: () => Promise<T>) {
+  async function execute<T,>(operation: () => Promise<T>, { refreshProject = true } = {}) {
     if (locked.current) return;
     locked.current = true;
     setBusy(true);
     try {
       const result = await operation();
+      if (!refreshProject) return result;
       try {
         setData(await host.load());
       } catch {

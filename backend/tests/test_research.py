@@ -44,7 +44,7 @@ def upload(workspace, tmp_path):
         pytest.skip("Install FFmpeg and FFprobe for MP4 acceptance")
     c, owner, _, _, pid, _ = workspace
 
-    def send(color="green", *, user=owner, scope="reference_only"):
+    def send(color="green", *, user=owner, scope="reference_only", url=URL):
         media = tmp_path / f"{color}.mp4"
         subprocess.run(
             [
@@ -64,7 +64,7 @@ def upload(workspace, tmp_path):
         clip = media.read_bytes()
         data = {
             "project_id": pid,
-            "reference_url": URL,
+            "reference_url": url,
             "scope": scope,
             "name": media.name,
             "size_bytes": len(clip),
@@ -78,6 +78,23 @@ def upload(workspace, tmp_path):
         return asset
 
     return send
+
+
+def test_long_encoded_reference_round_trip(workspace, upload):
+    c, owner, _, _, pid, _ = workspace
+    path = f"projects/{pid}/research-items"
+    url = "https://example.org/" + "录" * 240
+    # A waiting source must be reusable verbatim in an M1 upload ticket.
+    assert c.post(path, headers=owner, json={"source_url": url}).status_code == 422
+    assert c.get(path, headers=owner).json() == []
+    # Existing M1 uploads may already have a longer percent-encoded URL.
+    asset = upload(url=url)
+    assert len(asset["reference_url"]) > 2083
+    item = c.get(path, headers=owner).json()[0]
+    assert item["asset_version_id"] == asset["version_id"]
+    for value in (url, asset["reference_url"]):
+        data = {"source_url": value, "asset_version_id": asset["version_id"]}
+        assert c.post(path, headers=owner, json=data).json() == item
 
 
 def test_binding_is_project_source_and_scope_specific(workspace, upload):

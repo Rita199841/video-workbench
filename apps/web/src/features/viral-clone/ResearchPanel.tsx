@@ -43,7 +43,10 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
   }, [session, project.id, reference?.versionId, refresh, message]);
 
   async function moreWaiting() {
-    const page = await execute(() => session.waitingSources(project.id, waiting.length, pageSize + 1));
+    const page = await execute(
+      () => session.waitingSources(project.id, waiting.length, pageSize + 1),
+      { refreshProject: false },
+    );
     if (!page) return;
     const seen = new Set(waiting.map(row => row.id));
     setWaiting([...waiting, ...page.slice(0, pageSize).filter(row => !seen.has(row.id))]);
@@ -51,19 +54,19 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
   }
 
   async function register() {
-    const item = await execute(async () => {
+    const result = await execute(async () => {
       const row = await session.registerSource(project.id, url, reference?.versionId);
-      if (reference) {
-        const [video, versions] = await Promise.all([
-          session.fetchVideo(reference.versionId), session.versions(row.id),
-        ]);
-        setSheet({ id: row.id, asset: reference, video, versions });
-      }
-      return row;
-    });
-    if (!item || reference) return;
-    setRefresh(n => n + 1);
-    if (item.asset_version_id) {
+      setRefresh(n => n + 1);
+      if (!reference) return { row };
+      const [video, versions] = await Promise.all([
+        session.fetchVideo(reference.versionId), session.versions(row.id),
+      ]);
+      return { row, sheet: { id: row.id, asset: reference, video, versions } };
+    }, { refreshProject: false });
+    if (!result) return;
+    if (result.sheet) {
+      setSheet(result.sheet);
+    } else if (result.row.asset_version_id) {
       message.info("该链接已有参考文件，请从项目选择对应的 MP4。");
     } else {
       message.success("已保存来源链接，等待补充 MP4。");
@@ -91,6 +94,7 @@ function EvidenceEditor({ sheet, session, close }: {
   const { message, modal } = App.useApp();
   const player = useRef<HTMLVideoElement>(null);
   const [clipUrl, setClipUrl] = useState<string>();
+  const [playback, setPlayback] = useState<"loading" | "ready" | "failed">("loading");
   const [form] = Form.useForm<{ segments: Observation[] }>();
   const [history, setHistory] = useState(sheet.versions);
   const [selected, setSelected] = useState<number>();
@@ -173,7 +177,12 @@ function EvidenceEditor({ sheet, session, close }: {
       <Col xs={24} md={10}>
         <div className="vt-stack">
           <video ref={player} src={clipUrl} controls aria-label="参考原片"
+            onLoadedData={() => setPlayback("ready")} onError={() => setPlayback("failed")}
             style={{ width: "100%", maxHeight: "46vh", borderRadius: 10, background: "#090b10" }} />
+          {playback === "failed" && <div role="alert">
+            浏览器无法播放该原片。请<a href={clipUrl} download={sheet.asset.name}>下载参考 MP4</a>
+            后用本机播放器核对时间与内容。仅供项目内分析。
+          </div>}
           <div style={{ overflowWrap: "anywhere" }}>
             <strong>{sheet.asset.name}</strong>
             <div>原片 {sheet.asset.versionId.slice(0, 8)} · {duration} ms · 仅供参考</div>
@@ -206,7 +215,7 @@ function EvidenceEditor({ sheet, session, close }: {
                       rules={[{ required: true, message: "请输入时间" }]}>
                       <InputNumber precision={0} min={0} max={duration} />
                     </Form.Item>)}
-                    <Button disabled={busy} onClick={() => {
+                    <Button disabled={busy || playback !== "ready"} onClick={() => {
                       if (player.current) player.current.currentTime =
                         (form.getFieldValue(["segments", name, "start_ms"]) ?? 0) / 1000;
                     }}>定位回看</Button>

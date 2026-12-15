@@ -1,11 +1,21 @@
 """Manual evidence tied to an exact project video. No network retrieval or inference."""
 
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, field_validator
+from pydantic import (
+    AnyHttpUrl,
+    BaseModel,
+    ConfigDict,
+    Field,
+    HttpUrl,
+    StringConstraints,
+    UrlConstraints,
+    field_validator,
+    model_validator,
+)
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -23,8 +33,18 @@ class StrictInput(BaseModel):
 
 
 class Source(StrictInput):
-    source_url: HttpUrl
+    # M1 stores HttpUrl in ASCII. One Unicode character may expand to 12 bytes of escapes.
+    source_url: Annotated[AnyHttpUrl, UrlConstraints(max_length=2083 * 12)]
     asset_version_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def check_source(self) -> Self:
+        if self.source_url.username or self.source_url.password:
+            raise ValueError("参考链接不能包含登录凭据。")
+        if self.asset_version_id is None:
+            # A saved link must still fit M1's upload form when picked again.
+            HttpUrl(str(self.source_url))
+        return self
 
 
 class ItemView(Source):
@@ -63,8 +83,6 @@ def register(data: Source, db: DB, member: Access) -> ItemView:
 
 def register_source(data: Source, db: Session, member: Member) -> ItemView:
     url = str(data.source_url)
-    if data.source_url.username or data.source_url.password:
-        raise HTTPException(422, "参考链接不能包含登录凭据。")
     pid = member.project_id
     # Serialize registration per project without upgrading concurrent upload FK locks.
     project = select(Project.id).where(Project.id == pid)
