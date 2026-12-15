@@ -450,6 +450,41 @@
         "title": "MemberChange",
         "type": "object"
       },
+      "PreviewAccess": {
+        "properties": {
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "url",
+          "expires_in",
+          "sha256",
+          "size_bytes"
+        ],
+        "title": "PreviewAccess",
+        "type": "object"
+      },
       "Profile": {
         "properties": {
           "id": {
@@ -848,6 +883,55 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/asset-versions/{version_id}/access": {
+      "get": {
+        "description": "Return a same-API preview path, or null for legacy authenticated downloads.",
+        "operationId": "issue_preview_api_v1_asset_versions__version_id__access_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewAccess"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Issue Preview",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
     "/api/v1/asset-versions/{version_id}/content": {
       "get": {
         "operationId": "content_api_v1_asset_versions__version_id__content_get",

@@ -1,3 +1,5 @@
+import os
+import stat
 from pathlib import Path
 from shutil import copyfileobj
 from tempfile import NamedTemporaryFile
@@ -25,6 +27,8 @@ class LocalStorage:
         path = (self.root / key).resolve()
         if not path.is_relative_to(self.root):
             raise ValueError("Storage key resolves outside the storage directory")
+        if path != self.root / key:
+            raise ValueError("Storage keys cannot traverse symbolic links")
         return path
 
     def put(self, key: str, source: BinaryIO) -> None:
@@ -41,7 +45,15 @@ class LocalStorage:
                 temp_path.unlink(missing_ok=True)
 
     def open(self, key: str) -> BinaryIO:
-        return self._path(key).open("rb")
+        # A replaced FIFO must not block an API worker. Never follow a swapped final link.
+        fd = os.open(self._path(key), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise ValueError("Storage object must be a regular file")
+            return os.fdopen(fd, "rb")
+        except BaseException:
+            os.close(fd)
+            raise
 
     def delete(self, key: str) -> None:
         self._path(key).unlink(missing_ok=True)
