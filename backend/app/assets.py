@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, ValidationError
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
@@ -20,6 +20,7 @@ from app.auth import DB, Account, active_session, log_event, membership, require
 from app.core.config import get_settings
 from app.integrations.storage import LocalStorage
 from app.models import Asset, AssetVersion, Member, Upload, now
+from app.research import Source, register_source
 
 router = APIRouter(tags=["assets"])
 MAX_BYTES = 32 * 1024 * 1024
@@ -245,6 +246,12 @@ def complete(
         reference_url=upload.reference_url,
     )
     version_id = uuid4()
+    reference = None
+    if asset.scope == "reference_only":
+        try:
+            reference = Source(source_url=asset.reference_url, asset_version_id=version_id)
+        except ValidationError as exc:
+            raise HTTPException(422, "参考来源无效。请检查链接后重新申请上传。") from exc
     key = f"projects/{asset.project_id}/assets/{asset.id}/versions/{version_id}/original.mp4"
     with NamedTemporaryFile(suffix=".mp4") as temp:
         try:
@@ -277,6 +284,9 @@ def complete(
     db.add(asset)
     db.flush()
     db.add(version)
+    if reference:
+        db.flush()
+        register_source(reference, db, member)
     log_event(db, member, "asset.stored", version.id, scope=asset.scope)
     background.add_task(store.delete, staging(upload))
     return asset_view(asset, version)

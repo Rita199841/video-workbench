@@ -114,6 +114,33 @@ class AssetVersion(Identity, Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class ResearchItem(Identity, Base):
+    __tablename__ = "research_items"
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    source_url: Mapped[str]
+    asset_version_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("asset_versions.id"), unique=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class ResearchVersion(Identity, Base):
+    __tablename__ = "research_versions"
+    __table_args__ = (
+        UniqueConstraint("item_id", "version"),
+        UniqueConstraint("item_id", "request_key"),
+        CheckConstraint("version > 0"),
+    )
+    item_id: Mapped[UUID] = mapped_column(ForeignKey("research_items.id"))
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    asset_version_id: Mapped[UUID] = mapped_column(ForeignKey("asset_versions.id"))
+    version: Mapped[int]
+    request_key: Mapped[UUID]
+    segments: Mapped[list[dict]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class AuditEvent(Identity, Base):
     __tablename__ = "audit_events"
     __table_args__ = (

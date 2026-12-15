@@ -8,6 +8,7 @@ import { authorizedAssets, cloneCents, money, scopes, validUrl } from "../video-
 import { Icon, Scene } from "../video-tools/Scene";
 import type { Asset } from "../video-tools/types";
 import { useVideoTools } from "../video-tools/VideoToolsProvider";
+import { ResearchPanel } from "./ResearchPanel";
 
 const slots = [
   { time: "00:00", range: "00:00–00:03", label: "开场钩子", sub: "痛点场景切入 · 吸引停留" },
@@ -21,13 +22,14 @@ export function ViralCloneWorkspace() {
 }
 
 function CloneForm({ refId }: { refId: string | null }) {
-  const { project, host, live, busy, results, execute, preview } = useVideoTools();
-  const references = project.assets.filter(asset => asset.projectId === project.id && asset.referenceUrl);
+  const { project, host, live, session, busy, results, execute, preview } = useVideoTools();
+  const references = project.assets.filter(asset => asset.projectId === project.id &&
+    asset.referenceUrl && (!live || asset.scope === "reference_only"));
   const initial = refId === null ? references[0] : references.find(asset => asset.id === refId);
   const pool = authorizedAssets(project);
   const hiddenCount = project.assets.filter(asset => asset.scope === "reference_only").length;
 
-  const [referenceId, setReferenceId] = useState(initial?.id);
+  const [referenceVersion, setReferenceVersion] = useState(initial?.versionId);
   const [url, setUrl] = useState(initial?.referenceUrl ?? "");
   const [missing, setMissing] = useState(false);
   // Track explicit opt-outs so newly authorized assets join the default selection.
@@ -35,7 +37,7 @@ function CloneForm({ refId }: { refId: string | null }) {
   const [activeSlot, setActiveSlot] = useState(1);
   const upload = useRef<HTMLInputElement>(null);
 
-  const reference = references.find(asset => asset.id === referenceId && asset.referenceUrl === url);
+  const reference = references.find(asset => asset.versionId === referenceVersion && asset.referenceUrl === url);
   const ready = !missing && reference && validUrl(url);
   const clips = pool.filter(asset => !excluded.includes(asset.id));
   const mapping = clips.length ? slots.map((_, index) => clips[index % clips.length]) : [];
@@ -45,7 +47,7 @@ function CloneForm({ refId }: { refId: string | null }) {
   const caption = project.claims[activeSlot % project.claims.length] ?? currentSlot.label;
 
   function bind(asset: Asset) {
-    setReferenceId(asset.id);
+    setReferenceVersion(asset.versionId);
     setUrl(asset.referenceUrl ?? "");
     setMissing(false);
   }
@@ -83,19 +85,20 @@ function CloneForm({ refId }: { refId: string | null }) {
                 status={url && !validUrl(url) ? "error" : undefined}
                 onChange={event => {
                   setUrl(event.target.value.trim());
-                  setReferenceId(undefined);
+                  setReferenceVersion(undefined);
                 }} />
             </div>
             <div>
               <label className="vt-label" htmlFor="vt-reference">绑定参考 MP4</label>
               <div className="vt-stack" style={{ gap: 8 }}>
                 <Select id="vt-reference" placeholder="从项目选择参考文件"
-                  allowClear value={missing ? undefined : reference?.id} disabled={missing || busy}
-                  options={references.map(asset => ({ value: asset.id, label: asset.name }))}
+                  allowClear value={missing ? undefined : reference?.versionId} disabled={missing || busy}
+                  options={references.map(asset => ({ value: asset.versionId,
+                    label: live ? asset.name + " · " + asset.versionId.slice(0, 8) : asset.name }))}
                   onChange={value => {
-                    const asset = references.find(item => item.id === value);
+                    const asset = references.find(item => item.versionId === value);
                     if (asset) bind(asset);
-                    else setReferenceId(undefined);
+                    else setReferenceVersion(undefined);
                   }} />
                 <input ref={upload} type="file" hidden accept=".mp4,video/mp4" onChange={event => {
                   const file = event.target.files?.[0];
@@ -106,10 +109,12 @@ function CloneForm({ refId }: { refId: string | null }) {
                   disabled={missing || !validUrl(url) || busy}>手动上传 MP4</Button>
               </div>
             </div>
+            {session && <ResearchPanel session={session} url={url} reference={ready ? reference : undefined}
+              onSelect={value => { setUrl(value); setReferenceVersion(undefined); }} />}
             {!ready && (
               <Alert type="warning" showIcon title="waiting_input · 等待参考 MP4"
                 description={refId !== null && !initial ? "参考素材无效或不属于本项目，请重新绑定。" :
-                  "需上传可用 MP4 后才可启动 Hypit 复刻。"} />
+                  live ? "链接仅记录来源。上传可用 MP4 后可人工拆解。" : "需上传可用 MP4 后才可启动 Hypit 复刻。"} />
             )}
           </div>
 
@@ -213,7 +218,7 @@ function CloneForm({ refId }: { refId: string | null }) {
             {insufficient && <span className="vt-danger">项目预算不足</span>}
             <Button type="primary" size="large" block disabled={live || !ready || !clips.length || insufficient}
               loading={busy} onClick={submit}>
-              {live ? "仅开放素材入库，制作尚未接入" : "提交 Hypit 复刻任务（生成 v1）"}
+              {live ? "已开放人工拆解，制作尚未接入" : "提交 Hypit 复刻任务（生成 v1）"}
             </Button>
             {results.length > 0 && (
               <Button block onClick={() => preview(results[0])}>

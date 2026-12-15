@@ -1,0 +1,252 @@
+"use client";
+
+import { App, Button, Checkbox, Col, Form, Input, InputNumber, Modal, Row, Select } from "antd";
+import { useEffect, useRef, useState } from "react";
+
+import { canEdit, validUrl } from "../video-tools/host-adapter";
+import type { Evidence, LiveSession, Observation, Source } from "../video-tools/live-host";
+import type { Asset } from "../video-tools/types";
+import { useVideoTools } from "../video-tools/VideoToolsProvider";
+
+const pageSize = 50;
+
+interface Props {
+  session: LiveSession;
+  url: string;
+  reference?: Asset;
+  onSelect: (url: string) => void;
+}
+
+interface Sheet {
+  id: string;
+  video: Blob;
+  asset: Asset;
+  versions: Evidence[];
+}
+
+export function ResearchPanel({ session, url, reference, onSelect }: Props) {
+  const { project, busy, execute } = useVideoTools();
+  const { message } = App.useApp();
+  const [waiting, setWaiting] = useState<Source[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [sheet, setSheet] = useState<Sheet>();
+  const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    session.waitingSources(project.id, 0, pageSize + 1).then(rows => {
+      if (!active) return;
+      setWaiting(rows.slice(0, pageSize));
+      setHasMore(rows.length > pageSize);
+    }).catch(() => { if (active) message.warning("待补充列表暂不可用。"); });
+    return () => { active = false; };
+  }, [session, project.id, reference?.versionId, refresh, message]);
+
+  async function moreWaiting() {
+    const page = await execute(
+      () => session.waitingSources(project.id, waiting.length, pageSize + 1),
+      { refreshProject: false },
+    );
+    if (!page) return;
+    const seen = new Set(waiting.map(row => row.id));
+    setWaiting([...waiting, ...page.slice(0, pageSize).filter(row => !seen.has(row.id))]);
+    setHasMore(page.length > pageSize);
+  }
+
+  async function register() {
+    const result = await execute(async () => {
+      const row = await session.registerSource(project.id, url, reference?.versionId);
+      setRefresh(n => n + 1);
+      if (!reference) return { row };
+      const [video, versions] = await Promise.all([
+        session.fetchVideo(reference.versionId), session.versions(row.id),
+      ]);
+      return { row, sheet: { id: row.id, asset: reference, video, versions } };
+    }, { refreshProject: false });
+    if (!result) return;
+    if (result.sheet) {
+      setSheet(result.sheet);
+    } else if (result.row.asset_version_id) {
+      message.info("该链接已有参考文件，请从项目选择对应的 MP4。");
+    } else {
+      message.success("已保存来源链接，等待补充 MP4。");
+    }
+  }
+
+  return <>
+    <Button block type={reference ? "primary" : "default"} disabled={busy || !validUrl(url)}
+      onClick={register}>
+      {reference ? "打开逐镜拆解" : "保存参考链接"}
+    </Button>
+    {waiting.length > 0 && <Select showSearch={{ optionFilterProp: "label" }}
+      aria-label="待补充 MP4 的来源" placeholder={"待补充 MP4（" + waiting.length + "）"}
+      disabled={busy} value={null} onChange={value => { if (value) onSelect(value); }}
+      options={waiting.map(item => ({ value: item.source_url, label: item.source_url }))} />}
+    {hasMore && <Button type="link" disabled={busy} onClick={moreWaiting}>加载更多待补充来源</Button>}
+    {sheet && <EvidenceEditor sheet={sheet} session={session} close={() => setSheet(undefined)} />}
+  </>;
+}
+
+function EvidenceEditor({ sheet, session, close }: {
+  sheet: Sheet; session: LiveSession; close: () => void;
+}) {
+  const { project } = useVideoTools();
+  const { message, modal } = App.useApp();
+  const player = useRef<HTMLVideoElement>(null);
+  const [clipUrl, setClipUrl] = useState<string>();
+  const [playback, setPlayback] = useState<"loading" | "ready" | "failed">("loading");
+  const [form] = Form.useForm<{ segments: Observation[] }>();
+  const [history, setHistory] = useState(sheet.versions);
+  const [selected, setSelected] = useState<number>();
+  const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const key = useRef<string | undefined>(undefined);
+  const latest = history[0]?.version ?? 0;
+  const current = selected ?? latest;
+  const editable = canEdit(project.role) && current === latest;
+  const duration = Math.round(sheet.asset.durationSec * 1000);
+
+  useEffect(() => {
+    const url = URL.createObjectURL(sheet.video);
+    setClipUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [sheet.video]);
+
+  function leave(action: () => void) {
+    if (busy) return;
+    if (!dirty) return action();
+    modal.confirm({
+      title: "拆解尚未保存，放弃这次修改？",
+      okText: "放弃修改", cancelText: "继续编辑", onOk: action,
+    });
+  }
+
+  function selectVersion(version: number) {
+    leave(() => {
+      setSelected(version);
+      form.setFieldsValue({ segments: history.find(item => item.version === version)!.segments });
+      setDirty(false);
+      key.current = undefined;
+    });
+  }
+
+  async function earlier() {
+    setBusy(true);
+    try {
+      const rows = await session.versions(sheet.id, history.at(-1)?.version);
+      setHistory([...history, ...rows]);
+    } catch {
+      message.error("无法加载更早版本，请检查访问权限。");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save({ segments }: { segments: Observation[] }) {
+    if (busy || !editable || !segments.length) return;
+    const invalid = segments.findIndex((s, i) =>
+      s.start_ms < (segments[i - 1]?.end_ms ?? 0) || s.start_ms >= s.end_ms || s.end_ms > duration);
+    if (invalid !== -1) {
+      message.error("请检查镜头 " + (invalid + 1) + " 的起止时间，镜头应按顺序排列且不重叠。");
+      return;
+    }
+    const rows = segments.map(item => ({
+      ...item, observation: item.observation.trim(), hypothesis: item.hypothesis?.trim() || null,
+      uncertain: !!item.uncertain,
+    }));
+    setBusy(true);
+    try {
+      const requestKey = (key.current ??= crypto.randomUUID());
+      const saved = await session.saveEvidence(sheet.id, latest, requestKey, rows);
+      setHistory([saved, ...history]);
+      setSelected(undefined);
+      form.setFieldsValue({ segments: saved.segments });
+      key.current = undefined;
+      setDirty(false);
+      message.success("已保存人工拆解 v" + saved.version);
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : "保存失败，请重试。");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <Modal open width={920} title="人工逐镜拆解" footer={null}
+    onCancel={() => leave(close)} closable={!busy} keyboard={!busy} mask={{ closable: false }}>
+    <Row gutter={[20, 16]}>
+      <Col xs={24} md={10}>
+        <div className="vt-stack">
+          <video ref={player} src={clipUrl} controls aria-label="参考原片"
+            onLoadedData={() => setPlayback("ready")} onError={() => setPlayback("failed")}
+            style={{ width: "100%", maxHeight: "46vh", borderRadius: 10, background: "#090b10" }} />
+          {playback === "failed" && <div role="alert">
+            浏览器无法播放该原片。请<a href={clipUrl} download={sheet.asset.name}>下载参考 MP4</a>
+            后用本机播放器核对时间与内容。仅供项目内分析。
+          </div>}
+          <div style={{ overflowWrap: "anywhere" }}>
+            <strong>{sheet.asset.name}</strong>
+            <div>原片 {sheet.asset.versionId.slice(0, 8)} · {duration} ms · 仅供参考</div>
+          </div>
+          {latest > 0 ? <Select aria-label="拆解版本" disabled={busy} value={current}
+            options={history.map(item => ({ value: item.version,
+              label: "v" + item.version + (item.version === latest ? " · 最新" : " · 只读") +
+                " · " + new Date(item.created_at).toLocaleString("zh-CN") }))}
+            onChange={selectVersion} /> : <span>暂无人工拆解记录</span>}
+          {(history.at(-1)?.version ?? 0) > 1 &&
+            <Button disabled={busy} onClick={earlier}>加载更早版本</Button>}
+          <span>{editable ? "每次保存都会创建新版本。人工记录仍需审核。" : "只读模式 · 人工记录未经审核"}</span>
+        </div>
+      </Col>
+      <Col xs={24} md={14}>
+        {(editable || latest > 0) && <Form form={form} layout="vertical" disabled={busy || !editable}
+          onFinish={save} onValuesChange={() => { setDirty(true); key.current = undefined; }}
+          initialValues={{ segments: history[0]?.segments ?? [
+            { start_ms: 0, end_ms: Math.min(duration, 3000), uncertain: false },
+          ] }}>
+          <Form.List name="segments">
+            {(fields, { add, remove }) => <>
+              <div className="vt-stack" style={{ maxHeight: "57vh", overflowY: "auto", paddingRight: 4 }}>
+                {fields.map(({ name, key: fieldKey }) => <fieldset key={fieldKey}
+                  style={{ border: "1px solid #343D52", borderRadius: 10, padding: 14, minWidth: 0 }}>
+                  <legend>镜头 {name + 1}</legend>
+                  <div className="vt-inline">
+                    {(["start_ms", "end_ms"] as const).map(field => <Form.Item key={field}
+                      name={[name, field]} label={field === "start_ms" ? "开始（ms）" : "结束（ms）"}
+                      rules={[{ required: true, message: "请输入时间" }]}>
+                      <InputNumber precision={0} min={0} max={duration} />
+                    </Form.Item>)}
+                    <Button disabled={busy || playback !== "ready"} onClick={() => {
+                      if (player.current) player.current.currentTime =
+                        (form.getFieldValue(["segments", name, "start_ms"]) ?? 0) / 1000;
+                    }}>定位回看</Button>
+                    {editable && fields.length > 1 && <Button onClick={() => remove(name)}>移除</Button>}
+                  </div>
+                  <Form.Item label="观察事实（画面、台词、字幕或转场）" name={[name, "observation"]}
+                    rules={[{ required: true, whitespace: true, message: "请填写可回看核对的事实" }]}>
+                    <Input.TextArea maxLength={1000} autoSize={{ minRows: 2 }} />
+                  </Form.Item>
+                  <Form.Item label="创意假设（可选）" name={[name, "hypothesis"]}>
+                    <Input.TextArea maxLength={1000} autoSize />
+                  </Form.Item>
+                  <Form.Item name={[name, "uncertain"]} valuePropName="checked" noStyle>
+                    <Checkbox>存在不确定内容，需复核</Checkbox>
+                  </Form.Item>
+                </fieldset>)}
+              </div>
+              {editable && <div className="vt-actions">
+                <Button disabled={busy || fields.length >= 100} onClick={() => {
+                  const start = form.getFieldValue(["segments", fields.length - 1, "end_ms"]);
+                  if (start == null || start >= duration) return message.info("请先调整上一段结束时间。");
+                  add({ start_ms: start, end_ms: Math.min(duration, start + 3000), uncertain: false });
+                }}>添加镜头</Button>
+                <Button type="primary" htmlType="submit" loading={busy} disabled={!dirty || busy}>
+                  保存拆解 v{latest + 1}
+                </Button>
+              </div>}
+            </>}
+          </Form.List>
+        </Form>}
+      </Col>
+    </Row>
+  </Modal>;
+}

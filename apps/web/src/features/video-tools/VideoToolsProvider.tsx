@@ -17,10 +17,11 @@ interface Context {
   project: Project;
   host: VideoToolsHost;
   live: boolean;
+  session?: LiveSession;
   busy: boolean;
   pending?: Run;
   results: Run[];
-  execute: <T>(operation: () => Promise<T>) => Promise<T | undefined>;
+  execute: <T>(operation: () => Promise<T>, options?: { refreshProject?: boolean }) => Promise<T | undefined>;
   preview: (run: Run) => void;
 }
 
@@ -93,12 +94,13 @@ function ToolsShell({ online, children, session, clearSession }: Props & {
     host.load().then(setData).catch(() => setLoadError(true));
   }, [host, message]);
 
-  async function execute<T,>(operation: () => Promise<T>) {
+  async function execute<T,>(operation: () => Promise<T>, { refreshProject = true } = {}) {
     if (locked.current) return;
     locked.current = true;
     setBusy(true);
     try {
       const result = await operation();
+      if (!refreshProject) return result;
       try {
         setData(await host.load());
       } catch {
@@ -192,7 +194,7 @@ function ToolsShell({ online, children, session, clearSession }: Props & {
         <main className="vt-empty-wrap"><Skeleton active /></main>
       ) : project ? (
         <ToolsContext.Provider key={tool + project.id} value={{
-          project, host, live: !!session, execute, busy, pending, results, preview: run => setPreviewId(run.id),
+          project, host, live: !!session, session, execute, busy, pending, results, preview: run => setPreviewId(run.id),
         }}>
           <main className="vt-workspace">{children}</main>
           {current && <ResultPreviewDrawer key={current.id} run={current} onClose={() => setPreviewId(undefined)} />}
