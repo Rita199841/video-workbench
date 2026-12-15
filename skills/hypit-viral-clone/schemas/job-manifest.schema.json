@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JobManifest",
+  "description": "hypit-viral-clone 0.1.0 的服务端执行清单。引用路径由 Harness 分配，权限、素材归属、锁稿与预算另验。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id", "project_id", "engine_mode", "base_svml_asset_version_id",
+    "reference_video", "product_facts", "allowed_assets", "constraints"
+  ],
+  "properties": {
+    "run_id": { "$ref": "#/$defs/id" },
+    "project_id": { "$ref": "#/$defs/id" },
+    "engine_mode": { "const": "hypit_clone" },
+    "base_svml_asset_version_id": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/id" }] },
+    "reference_video": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asset_version_id", "usage_scope", "local_path"],
+      "properties": {
+        "asset_version_id": { "$ref": "#/$defs/id" },
+        "usage_scope": { "enum": ["reference_only", "internal_original", "licensed_editable"] },
+        "local_path": { "type": "string", "pattern": "^/work/[A-Za-z0-9_-]+/inputs/[A-Za-z0-9_-]+\\.mp4$" }
+      }
+    },
+    "product_facts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["product_id", "key_claims", "forbidden_words"],
+      "properties": {
+        "product_id": { "$ref": "#/$defs/id" },
+        "key_claims": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/text" } },
+        "forbidden_words": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/text" } }
+      }
+    },
+    "allowed_assets": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["asset_version_id", "shot_type", "subject", "duration_sec", "usage_scope", "local_path"],
+        "properties": {
+          "asset_version_id": { "$ref": "#/$defs/id" },
+          "shot_type": { "$ref": "#/$defs/text" },
+          "subject": { "$ref": "#/$defs/text" },
+          "duration_sec": { "type": "number", "exclusiveMinimum": 0 },
+          "usage_scope": { "enum": ["internal_original", "licensed_editable"] },
+          "local_path": { "type": "string", "pattern": "^/work/[A-Za-z0-9_-]+/assets/[A-Za-z0-9_-]+\\.mp4$" }
+        }
+      }
+    },
+    "feedback_patch": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["target_timestamp_sec", "target_shot_id", "instruction"],
+      "properties": {
+        "target_timestamp_sec": { "type": "number", "minimum": 0 },
+        "target_shot_id": { "$ref": "#/$defs/id" },
+        "instruction": { "$ref": "#/$defs/text" }
+      }
+    },
+    "constraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_chromium_concurrency", "allow_external_video_gen", "reuse_cached_audio"],
+      "properties": {
+        "max_chromium_concurrency": { "const": 1 },
+        "allow_external_video_gen": { "const": false },
+        "reuse_cached_audio": { "type": "boolean" }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$" },
+    "text": { "type": "string", "pattern": "\\S" },
+    "ready": {
+      "$ref": "#",
+      "description": "执行前的第二道检查。首版没有补丁，返修须绑定父工程。",
+      "oneOf": [
+        {
+          "properties": {
+            "base_svml_asset_version_id": { "type": "null" },
+            "feedback_patch": { "type": "null" }
+          },
+          "required": ["base_svml_asset_version_id"]
+        },
+        {
+          "properties": {
+            "base_svml_asset_version_id": { "$ref": "#/$defs/id" },
+            "feedback_patch": { "type": "object" }
+          },
+          "required": ["base_svml_asset_version_id", "feedback_patch"]
+        }
+      ]
+    }
+  }
+}

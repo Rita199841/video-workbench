@@ -1,0 +1,104 @@
+<?svml using="@hypit/markup@1"?>
+<svml>
+  <import as="audio" from="@hypit/audio-track@1"/>
+  <import as="visual" from="@hypit/visual-track@1"/>
+  <import as="asset" from="@hypit/media@1"/>
+  <import as="op" from="@hypit/media-operations@1"/>
+  <import as="space" from="@hypit/spatial@1"/>
+  <import as="time" from="@hypit/timeline-author@1"/>
+  <import as="film" from="@hypit/film@1"/>
+  <import as="html" from="@hypit/html-video@1"/>
+  <import as="look" source="./look.svs"/>
+  <space:Canvas id="canvas" width="720" height="1280"/>
+  <space:Frame id="full" within={canvas.bounds} left="0%" top="0%" right="100%" bottom="100%"/>
+  <space:Extent id="caption-size" width="720" height="1280"/>
+  <time:Clock id="clock" frame-rate="30"/>
+  <asset:Video id="shot-0" src="./assets/shot-0.mp4"/>
+  <op:Normalize id="clip-0" source={shot-0} clock={clock} video="primary-moving" audio="none" span-authority="video"/>
+  <asset:Video id="shot-1" src="./assets/shot-1.mp4"/>
+  <op:Normalize id="clip-1" source={shot-1} clock={clock} video="primary-moving" audio="none" span-authority="video"/>
+  <asset:Video id="shot-2" src="./assets/shot-2.mp4"/>
+  <op:Normalize id="clip-2" source={shot-2} clock={clock} video="primary-moving" audio="none" span-authority="video"/>
+  <asset:Video id="shot-3" src="./assets/shot-3.mp4"/>
+  <op:Normalize id="clip-3" source={shot-3} clock={clock} video="primary-moving" audio="none" span-authority="video"/>
+  <asset:Video id="shot-4" src="./assets/shot-4.mp4"/>
+  <op:Normalize id="clip-4" source={shot-4} clock={clock} video="primary-moving" audio="none" span-authority="video"/>
+  <asset:Audio id="narration" src="./assets/narration.wav"/>
+  <op:Normalize id="narration-media" source={narration} clock={clock} video="none" audio="default" span-authority="audio"/>
+  <asset:Audio id="score" src="./assets/score.wav"/>
+  <op:Normalize id="score-media" source={score} clock={clock} video="none" audio="default" span-authority="audio"/>
+  <asset:Image id="word-0-0" src="./assets/word-0-0.png"/>
+  <asset:Image id="word-0-1" src="./assets/word-0-1.png"/>
+  <asset:Image id="word-0-2" src="./assets/word-0-2.png"/>
+  <asset:Image id="word-1-0" src="./assets/word-1-0.png"/>
+  <asset:Image id="word-1-1" src="./assets/word-1-1.png"/>
+  <asset:Image id="word-1-2" src="./assets/word-1-2.png"/>
+  <asset:Image id="word-2-0" src="./assets/word-2-0.png"/>
+  <asset:Image id="word-2-1" src="./assets/word-2-1.png"/>
+  <asset:Image id="word-2-2" src="./assets/word-2-2.png"/>
+  <asset:Image id="word-2-3" src="./assets/word-2-3.png"/>
+  <asset:Image id="word-3-0" src="./assets/word-3-0.png"/>
+  <asset:Image id="word-3-1" src="./assets/word-3-1.png"/>
+  <asset:Image id="word-4-0" src="./assets/word-4-0.png"/>
+  <asset:Image id="word-4-1" src="./assets/word-4-1.png"/>
+  <asset:Image id="word-4-2" src="./assets/word-4-2.png"/>
+  <time:Timeline id="edit" clock={clock} end="15s">
+    <time:Window id="scene-0" from="0f" until="90f"/>
+    <time:Window id="scene-1" from="90f" until="180f"/>
+    <time:Window id="scene-2" from="180f" until="270f"/>
+    <time:Window id="scene-3" from="270f" until="360f"/>
+    <time:Window id="scene-4" from="360f" until="450f"/>
+    <time:Window id="word-0-0" from="7f" until="33f"/>
+    <time:Window id="word-0-1" from="33f" until="49f"/>
+    <time:Window id="word-0-2" from="49f" until="66f"/>
+    <time:Window id="word-1-0" from="97f" until="112f"/>
+    <time:Window id="word-1-1" from="112f" until="134f"/>
+    <time:Window id="word-1-2" from="134f" until="163f"/>
+    <time:Window id="word-2-0" from="187f" until="201f"/>
+    <time:Window id="word-2-1" from="201f" until="221f"/>
+    <time:Window id="word-2-2" from="221f" until="237f"/>
+    <time:Window id="word-2-3" from="237f" until="259f"/>
+    <time:Window id="word-3-0" from="277f" until="301f"/>
+    <time:Window id="word-3-1" from="301f" until="327f"/>
+    <time:Window id="word-4-0" from="367f" until="377f"/>
+    <time:Window id="word-4-1" from="377f" until="400f"/>
+    <time:Window id="word-4-2" from="400f" until="426f"/>
+  </time:Timeline>
+  <visual:Track id="picture" timeline={edit.timeline}>
+    <visual:Clip id="angle-0" media={clip-0.media} during={edit.scene-0} frame={full} z="10" fit="cover"/>
+    <visual:Clip id="angle-1" media={clip-1.media} during={edit.scene-1} frame={full} z="10" fit="cover"/>
+    <visual:Clip id="angle-2" media={clip-2.media} during={edit.scene-2} frame={full} z="10" fit="cover"/>
+    <visual:Clip id="angle-3" media={clip-3.media} during={edit.scene-3} frame={full} z="10" fit="cover"/>
+    <visual:Clip id="angle-4" media={clip-4.media} during={edit.scene-4} frame={full} z="10" fit="cover"/>
+  </visual:Track>
+  <visual:Track id="subtitles" timeline={edit.timeline}>
+    <visual:Clip id="word-0-0" image={word-0-0} extent={caption-size} during={edit.word-0-0} frame={full} z="20" fit="contain"/>
+    <visual:Clip id="word-0-1" image={word-0-1} extent={caption-size} during={edit.word-0-1} frame={full} z="20" fit="contain"/>
+    <visual:Clip id="word-0-2" image={word-0-2} extent={caption-size} during={edit.word-0-2} frame={full} z="20" fit="contain"/>
+    <visual:Clip id="word-1-0" image={word-1-0} extent={caption-size} during={edit.word-1-0} frame={full} z="20" fit="contain"/>
+    <visual:Clip id="word-1-1" image={word-1-1} extent={caption-size} during={edit.word-1-1} frame={full} z="20" fit="contain"/>
+    <visual:Clip id="word-1-2" image={word-1-2} extent={caption-size} during={edit.word-1-2} frame={full} z="20" fit="contain"/>
+    <visual:Clip id="word-2-0" image={word-2-0} extent={caption-size} during={edit.word-2-0} frame={full} z="20" fit="contain"/>
+    <visual:Clip id="word-2-1" image={word-2-1} extent={caption-size} during={edit.word-2-1} frame={full} z="20" fit="contain"/>
+    <visual:Clip id="word-2-2" image={word-2-2} extent={caption-size} during={edit.word-2-2} frame={full} z="20" fit="contain"/>
+    <visual:Clip id="word-2-3" image={word-2-3} extent={caption-size} during={edit.word-2-3} frame={full} z="20" fit="contain"/>
+    <visual:Clip id="word-3-0" image={word-3-0} extent={caption-size} during={edit.word-3-0} frame={full} z="20" fit="contain"/>
+    <visual:Clip id="word-3-1" image={word-3-1} extent={caption-size} during={edit.word-3-1} frame={full} z="20" fit="contain"/>
+    <visual:Clip id="word-4-0" image={word-4-0} extent={caption-size} during={edit.word-4-0} frame={full} z="20" fit="contain"/>
+    <visual:Clip id="word-4-1" image={word-4-1} extent={caption-size} during={edit.word-4-1} frame={full} z="20" fit="contain"/>
+    <visual:Clip id="word-4-2" image={word-4-2} extent={caption-size} during={edit.word-4-2} frame={full} z="20" fit="contain"/>
+  </visual:Track>
+  <audio:Track id="narration-track" timeline={edit.timeline}>
+    <audio:Clip id="narration-clip" source={narration-media.media} during={edit.window}/>
+  </audio:Track>
+  <audio:Track id="score-track" timeline={edit.timeline}>
+    <audio:Clip id="score-clip" source={score-media.media} during={edit.window}/>
+  </audio:Track>
+  <film:Film id="main" canvas={canvas.canvas} timeline={edit.timeline} appearance={look.film.main}>
+    <film:Track source={picture.visual}/>
+    <film:Track source={subtitles.visual}/>
+    <film:Track source={narration-track.audio}/>
+    <film:Track source={score-track.audio}/>
+  </film:Film>
+  <html:Video id="final" composition={main.composition} timeline={edit.timeline}/>
+</svml>
