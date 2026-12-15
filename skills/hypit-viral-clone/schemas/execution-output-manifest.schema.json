@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ExecutionOutputManifest",
+  "description": "hypit-viral-clone 0.1.0 的适配器结果。运行身份由同一 Harness 上下文携带，成功只表示完成制作。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "used_asset_version_ids", "cache_reused", "usage_events"],
+  "properties": {
+    "status": { "enum": ["succeeded", "failed"] },
+    "outputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rendered_video_path", "svml_bundle_path"],
+      "properties": {
+        "rendered_video_path": { "type": "string", "pattern": "^/work/[A-Za-z0-9_-]+/outputs/[A-Za-z0-9_-]+\\.mp4$" },
+        "svml_bundle_path": { "type": "string", "pattern": "^/work/[A-Za-z0-9_-]+/outputs/[A-Za-z0-9_-]+\\.(zip|tar\\.gz)$" }
+      }
+    },
+    "used_asset_version_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$" }
+    },
+    "cache_reused": { "type": "boolean" },
+    "usage_events": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["idempotency_key", "provider", "usage_quantity", "usage_unit", "billing_status"],
+        "properties": {
+          "idempotency_key": { "$ref": "#/$defs/text" },
+          "provider": { "$ref": "#/$defs/text" },
+          "usage_quantity": { "type": ["number", "null"], "minimum": 0 },
+          "usage_unit": { "$ref": "#/$defs/text" },
+          "billing_status": { "enum": ["estimated", "pending", "confirmed"] }
+        },
+        "if": { "properties": { "usage_quantity": { "type": "null" } } },
+        "then": { "properties": { "billing_status": { "const": "pending" } } }
+      }
+    },
+    "failure_reason": { "$ref": "#/$defs/text" }
+  },
+  "if": { "properties": { "status": { "const": "succeeded" } } },
+  "then": {
+    "required": ["outputs"],
+    "properties": { "used_asset_version_ids": { "minItems": 1 }, "failure_reason": false }
+  },
+  "else": {
+    "required": ["failure_reason"],
+    "properties": { "outputs": false }
+  },
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" }
+  }
+}
