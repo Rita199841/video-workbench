@@ -81,13 +81,46 @@ export interface Mix extends Pick<RenderRun, "id" | "project_id" | "status" | "e
   "output_version_id" | "frame_count" | "mp4_size" | "mp4_sha256"> {
   run_id: string;
   version: number;
+  review_decision: "approved" | "changes_requested" | null;
+  parent_mix_id: string | null;
   shots: (MixRequest["shots"][number] & { frames: number; category_code: string })[];
   actual_frames: number[];
   audio_version_id: string | null;
   audio_rights: string | null;
 }
 
-export interface MixPage {
+interface MixSelection {
+  selected_output_version_id: string | null;
+  selected_version: number | null;
+}
+
+export type MixChecks = Record<"opening" | "product" | "semantics" | "text" | "continuity" | "audio" | "overall", true>;
+
+export interface MixEvent extends Omit<ReviewEvent, "carried_from_id"> {
+  source_version: number;
+  end_ms: number | null;
+  checks: MixChecks | null;
+}
+
+export interface MixSheet extends MixSelection {
+  mix: Mix;
+  events: MixEvent[];
+  parent_events: MixEvent[];
+  parent_version: number | null;
+  child_mix_id: string | null;
+  read_only: boolean;
+  technical_ok: boolean;
+  warnings: string[];
+}
+
+export type MixReviewInput = { request_key: string; output_version_id: string; message: string } & (
+  | { action: "comment"; at_ms: number; end_ms: number; severity: Severity }
+  | { action: "approved"; checks: MixChecks; reviewed_comment_ids: string[];
+      exception_reason?: string; exception_comment_ids?: string[] }
+  | { action: "changes_requested" }
+);
+
+export interface MixPage extends MixSelection {
   segments: { slot: number; frames: number; candidates: string[]; category_code: string }[];
   items: Mix[];
   latest_id: string | null;
@@ -480,6 +513,17 @@ export async function login(origin: string, username: string, password: string) 
       call<MixPage>("/track-a/" + run + "/mixes?offset=" + offset, { signal }),
     startMix: (run: string, input: MixRequest) =>
       call<Mix>("/track-a/" + run + "/mixes", {
+        ...json("POST", input), signal: AbortSignal.timeout(60000),
+      }),
+    mixReview: (id: string, signal: AbortSignal) =>
+      call<MixSheet>("/track-a/mixes/" + id + "/review", { signal }),
+    reviewMix: (id: string, input: MixReviewInput) =>
+      call<MixSheet>("/track-a/mixes/" + id + "/review", json("POST", input)),
+    selectMix: (id: string, input: { request_key: string; output_version_id: string;
+      previous_selected_output_version_id: string | null; confirmed: true }) =>
+      call<MixSheet>("/track-a/mixes/" + id + "/select", json("POST", input)),
+    reviseMix: (id: string, input: MixRequest & { output_version_id: string }) =>
+      call<Mix>("/track-a/mixes/" + id + "/revisions", {
         ...json("POST", input), signal: AbortSignal.timeout(60000),
       }),
     videoAnalysis: (item: string, offset: number, limit: number) =>

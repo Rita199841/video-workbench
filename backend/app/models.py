@@ -1,7 +1,17 @@
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import JSON, BigInteger, CheckConstraint, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -172,12 +182,32 @@ class TrackAMix(Identity, Base):
     __tablename__ = "track_a_mixes"
     __table_args__ = (
         UniqueConstraint("run_id", "version"),
+        UniqueConstraint("id", "output_version_id", name="uq_mix_output_pair"),
+        Index(
+            "uq_mix_selected",
+            "run_id",
+            unique=True,
+            postgresql_where=text("selected"),
+            sqlite_where=text("selected"),
+        ),
+        CheckConstraint(
+            "review_decision IS NULL OR (output_version_id IS NOT NULL AND "
+            "review_decision IN ('approved','changes_requested'))",
+            name="ck_mix_decision",
+        ),
+        CheckConstraint(
+            "NOT selected OR (review_decision IS NOT NULL AND review_decision = 'approved')",
+            name="ck_mix_selected",
+        ),
         UniqueConstraint("run_id", "request_key"),
         CheckConstraint("version > 0 AND frame_count > 0"),
         CheckConstraint("status IN ('queued', 'running', 'waiting_review', 'failed')"),
         CheckConstraint("(status = 'waiting_review') = (output_version_id IS NOT NULL)"),
     )
     run_id: Mapped[UUID] = mapped_column(ForeignKey("track_a_runs.id"))
+    parent_mix_id: Mapped[UUID | None] = mapped_column(ForeignKey("track_a_mixes.id"), index=True)
+    review_decision: Mapped[str | None]
+    selected: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
     actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     version: Mapped[int]
@@ -290,6 +320,7 @@ class RenderRun(Identity, Base):
 
     __tablename__ = "render_runs"
     __table_args__ = (
+        UniqueConstraint("id", "output_version_id", name="uq_render_output_pair"),
         UniqueConstraint("storyboard_id", "request_key"),
         CheckConstraint(
             "(parent_render_id IS NULL AND root_delivery_task_id = id AND delivery_version = 1) OR "
@@ -337,10 +368,25 @@ class RenderReview(Identity, Base):
     __tablename__ = "render_reviews"
     __table_args__ = (
         UniqueConstraint("render_id", "request_key"),
+        UniqueConstraint("mix_id", "request_key", name="uq_mix_review_request"),
+        CheckConstraint("(render_id IS NULL) <> (mix_id IS NULL)", name="ck_review_one_source"),
+        ForeignKeyConstraint(
+            ["render_id", "output_version_id"],
+            ["render_runs.id", "render_runs.output_version_id"],
+            name="fk_review_render_output",
+        ),
+        ForeignKeyConstraint(
+            ["mix_id", "output_version_id"],
+            ["track_a_mixes.id", "track_a_mixes.output_version_id"],
+            name="fk_review_mix_output",
+        ),
         CheckConstraint("action IN ('comment','approved','changes_requested')"),
     )
-    render_id: Mapped[UUID] = mapped_column(ForeignKey("render_runs.id"))
-    output_version_id: Mapped[UUID] = mapped_column(ForeignKey("render_runs.output_version_id"))
+    render_id: Mapped[UUID | None] = mapped_column(ForeignKey("render_runs.id"))
+    mix_id: Mapped[UUID | None]
+    output_version_id: Mapped[UUID]
+    end_ms: Mapped[int | None]
+    review_context: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     request_key: Mapped[UUID]
     action: Mapped[str]
