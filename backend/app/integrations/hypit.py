@@ -1,4 +1,4 @@
-"""Compile an approved real-clip plan to a silent local Hypit 0.3.8 review cut."""
+"""Compile an approved real-clip plan to a local Hypit 0.3.8 review cut."""
 
 import json
 import os
@@ -7,12 +7,14 @@ import subprocess
 import sys
 import unicodedata
 from decimal import Decimal, InvalidOperation
+from math import isfinite
 from pathlib import Path
-from tempfile import gettempdir
+from tempfile import TemporaryDirectory, gettempdir
 from uuid import UUID
 from zipfile import ZipFile
 
-FPS = 30
+from app.integrations.hypit_audio import FPS, RATE, AudioPlan, frame_at, prepare, verify_mix
+
 DEFAULT_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 
@@ -180,10 +182,14 @@ def _require_video_span(directory: Path, ffprobe: str, path: str, required_ms: i
 
 
 def _compile(
-    directory: Path, shots: list[dict], clips: dict[str, Path], ffmpeg: str, ffprobe: str
+    directory: Path,
+    shots: list[dict],
+    clips: dict[str, Path],
+    ffmpeg: str,
+    ffprobe: str,
+    audio: AudioPlan | None = None,
 ) -> int:
     """Turn fixed, cumulative boundaries into a frame-accurate, reopenable project."""
-    (directory / "assets").mkdir()
     media, windows, picture, captions = [], [], [], []
     # All shots start at the beginning of their source. Check the longest use once.
     required_ms: dict[str, int] = {}
@@ -206,7 +212,7 @@ def _compile(
                 'video="primary-moving" audio="none" span-authority="video"/>'
             )
         elapsed_ms += shot["duration_ms"]
-        end = (elapsed_ms * FPS + 500) // 1000
+        end = frame_at(elapsed_ms)
         windows.append(f'<time:Window id="s{i}" from="{frame}f" until="{end}f"/>')
         frame = end
         picture.append(
@@ -215,12 +221,41 @@ def _compile(
             '<visual:Map rate="1" wrap-from="start" wrap-until="end"/></visual:Clip>'
         )
         title = shot["subtitle"].strip()
-        if title:
+        if title and not audio:
             _caption(directory, ffmpeg, i, title)
             media.append(f'<asset:Image id="title-{i}" src="./assets/title-{i}.png"/>')
             captions.append(
                 f'<visual:Clip id="sub-{i}" image={{title-{i}}} extent={{size}} '
                 f'during={{edit.s{i}}} frame={{full}} z="20" fit="contain"/>'
+            )
+
+    audio_tracks, film_audio = [], []
+    if audio:
+        for name in ("narration", "score"):
+            media.append(
+                f'<asset:Audio id="{name}" src="./assets/{name}.wav"/>\n'
+                f'<op:Normalize id="{name}-media" source={{{name}}} clock={{clock}} '
+                'video="none" audio="default" span-authority="audio"/>'
+            )
+            audio_tracks.extend(
+                [
+                    f'<audio:Track id="{name}-track" timeline={{edit.timeline}}>',
+                    f'<audio:Clip id="{name}-clip" source={{{name}-media.media}} '
+                    "during={edit.window}/>",
+                    "</audio:Track>",
+                ]
+            )
+            film_audio.append(f"<film:Track source={{{name}-track.audio}}/>")
+        for i, cue in enumerate(audio.words):
+            _caption(directory, ffmpeg, i, cue.text)
+            media.append(f'<asset:Image id="title-{i}" src="./assets/title-{i}.png"/>')
+            windows.append(
+                f'<time:Window id="word-{i}" from="{frame_at(cue.start_ms)}f" '
+                f'until="{frame_at(cue.end_ms)}f"/>'
+            )
+            captions.append(
+                f'<visual:Clip id="sub-{i}" image={{title-{i}}} extent={{size}} '
+                f'during={{edit.word-{i}}} frame={{full}} z="20" fit="contain"/>'
             )
 
     lines = [
@@ -233,6 +268,7 @@ def _compile(
         '<import as="visual" from="@hypit/visual-track@1"/>',
         '<import as="film" from="@hypit/film@1"/>',
         '<import as="html" from="@hypit/html-video@1"/>',
+        *(['<import as="audio" from="@hypit/audio-track@1"/>'] if audio else []),
         '<import as="look" source="./look.svs"/>',
         '<space:Canvas id="canvas" width="720" height="1280"/>',
         '<space:Frame id="full" within={canvas.bounds} left="0%" top="0%" '
@@ -253,10 +289,12 @@ def _compile(
         )
     lines.extend(
         [
+            *audio_tracks,
             '<film:Film id="main" canvas={canvas.canvas} timeline={edit.timeline} '
             "appearance={look.film.main}>",
             "<film:Track source={picture.visual}/>",
             "<film:Track source={captions.visual}/>" if captions else "",
+            *film_audio,
             "</film:Film>",
             '<html:Video id="final" composition={main.composition} timeline={edit.timeline}/>',
             "</svml>",
@@ -339,7 +377,9 @@ def _build(directory: Path, cli: str, chrome: str, ffmpeg: str, ffprobe: str) ->
     return count
 
 
-def _verify(directory: Path, ffmpeg: str, ffprobe: str, frames: int) -> None:
+def _verify(
+    directory: Path, ffmpeg: str, ffprobe: str, frames: int, *, voiced: bool = False
+) -> None:
     info = json.loads(
         _run(
             directory,
@@ -347,7 +387,7 @@ def _verify(directory: Path, ffmpeg: str, ffprobe: str, frames: int) -> None:
             "-v",
             "error",
             "-show_entries",
-            "stream=codec_type,codec_name,width,height,avg_frame_rate,nb_frames",
+            "stream=codec_type,codec_name,width,height,avg_frame_rate,nb_frames,duration,start_time",
             "-of",
             "json",
             "final.mp4",
@@ -355,7 +395,7 @@ def _verify(directory: Path, ffmpeg: str, ffprobe: str, frames: int) -> None:
     )
     streams = info["streams"]
     if (
-        len(streams) != 1
+        len(streams) != (2 if voiced else 1)
         or streams[0].get("codec_type") != "video"
         or streams[0].get("codec_name") != "h264"
         or streams[0].get("width") != 720
@@ -364,8 +404,30 @@ def _verify(directory: Path, ffmpeg: str, ffprobe: str, frames: int) -> None:
         or streams[0].get("nb_frames") != str(frames)
     ):
         raise RuntimeError("输出视频规格或帧数不符合已确认的分镜。")
-    _run(
-        directory,
+    if voiced:
+        sound = streams[1]
+        try:
+            starts = (0.0, float(streams[0]["start_time"]), float(sound["start_time"]))
+            durations = (frames / FPS, float(streams[0]["duration"]), float(sound["duration"]))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise RuntimeError("无法校验画面与混音的时长和起始偏移。") from exc
+        # Compare both streams with each other and the planned cut. Decoded PCM
+        # has no timestamps, and equal durations alone do not guarantee alignment.
+        ends = tuple(start + length for start, length in zip(starts, durations, strict=True))
+        if (
+            sound.get("codec_type") != "audio"
+            or sound.get("codec_name") != "aac"
+            or any(
+                not all(map(isfinite, times)) or max(times) - min(times) > 1 / FPS + 1e-6
+                for times in (starts, durations, ends)
+            )
+        ):
+            raise RuntimeError("请检查画面与混音的时长和起止偏移。")
+    _decode(directory, ffmpeg, frames, voiced=voiced)
+
+
+def _decode(directory: Path, ffmpeg: str, frames: int, *, voiced: bool) -> None:
+    decode = (
         ffmpeg,
         "-v",
         "error",
@@ -382,13 +444,37 @@ def _verify(directory: Path, ffmpeg: str, ffprobe: str, frames: int) -> None:
         "null",
         "-",
     )
+    if not voiced:
+        _run(directory, *decode)
+        return
+    # A valid, full-length AAC stream can still contain only silence.
+    with TemporaryDirectory(dir=directory) as tmp:
+        pcm = Path(tmp) / "mix.pcm"
+        _run(
+            directory,
+            *decode,
+            "-map",
+            "0:a:0",
+            "-t",
+            "61",
+            "-ac",
+            "1",
+            "-ar",
+            str(RATE),
+            "-f",
+            "s16le",
+            str(pcm),
+        )
+        verify_mix(pcm, frames)
 
 
-def _package(directory: Path, shots: list[dict]) -> None:
+def _package(directory: Path, shots: list[dict], audio: AudioPlan | None) -> None:
     names = ["main.svml", "main.svrun", "look.svs", "package.json", "shots.json"]
     count = len({str(s["asset_version_id"]) for s in shots})
     names.extend(f"assets/video-{i}.mp4" for i in range(count))
-    names.extend(f"assets/title-{i}.png" for i in range(len(shots)))
+    if audio:
+        names.extend(["audio.json", "assets/narration.wav", "assets/score.wav"])
+    names.extend(f"assets/title-{i}.png" for i in range(len(audio.words if audio else shots)))
     with ZipFile(directory / "project.zip", "x") as bundle:
         for name in names:
             file = directory / name
@@ -397,7 +483,13 @@ def _package(directory: Path, shots: list[dict]) -> None:
             bundle.write(file, name)
 
 
-def render(directory: Path, shots: list[dict], clips: dict[str, Path]) -> tuple[Path, Path]:
+def render(
+    directory: Path,
+    shots: list[dict],
+    clips: dict[str, Path],
+    *,
+    soundtrack: tuple[AudioPlan, Path, Path] | None = None,
+) -> tuple[Path, Path]:
     """Use a fresh job directory and already authorized, private source copies."""
     cli, chrome, ffmpeg, ffprobe = _tools()
     import fcntl
@@ -426,12 +518,21 @@ def render(directory: Path, shots: list[dict], clips: dict[str, Path]) -> tuple[
         fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if any(directory.iterdir()):
             raise ValueError("请为每次渲染提供新的空目录。")
-        frames = _compile(directory, shots, clips, ffmpeg, ffprobe)
+        (directory / "assets").mkdir()
+        audio = soundtrack[0] if soundtrack else None
+        if soundtrack:
+            prepare(directory, shots, *soundtrack)
+        frames = _compile(directory, shots, clips, ffmpeg, ffprobe, audio)
         count = _build(directory, cli, chrome, ffmpeg, ffprobe)
-        # Hypit may emit a silent AAC channel. Review cuts must have no audio stream.
-        _mute(directory, ffmpeg, directory / "render.mp4", "final.mp4")
-        _verify(directory, ffmpeg, ffprobe, frames)
-        _package(directory, shots)
+        if audio:
+            (directory / "render.mp4").rename(directory / "final.mp4")
+        else:
+            # Hypit may emit a silent AAC channel. Silent cuts must have no audio stream.
+            _mute(directory, ffmpeg, directory / "render.mp4", "final.mp4")
+        _verify(directory, ffmpeg, ffprobe, frames, voiced=bool(audio))
+        _package(directory, shots, audio)
         receipt = {"local_requests": count, "provider_requests": 0, "frame_count": frames}
+        if audio:
+            receipt.update(spec="hypit-voiced@1", word_count=len(audio.words))
         (directory / "delivery.json").write_text(json.dumps(receipt), encoding="utf-8")
     return directory / "final.mp4", directory / "main.svml"

@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from app import assets, research
 from app.auth import DB, Account, log_event, membership, require_editor
 from app.core.config import PROJECT_ROOT
-from app.harness import paid, storyboard
+from app.harness import paid, render_audio, storyboard
 from app.harness.analysis_schema import Approval, Input, Timestamp
 from app.harness.story_schema import Plan
 from app.integrations import hypit
@@ -53,6 +53,7 @@ class RenderStart(Input):
     request_key: UUID
     script_version_id: UUID
     confirmed: Approval
+    soundtrack: render_audio.Soundtrack | None = None
 
 
 class RenderView(BaseModel):
@@ -66,6 +67,8 @@ class RenderView(BaseModel):
     status: Literal["queued", "running", "waiting_review", "failed"]
     error: str | None
     duration_ms: int
+    audio_mode: Literal["silent", "voiced"] = "silent"
+    word_count: int = 0
     frame_count: int
     output_version_id: UUID | None
     parent_render_id: UUID | None
@@ -87,6 +90,9 @@ class RenderPage(BaseModel):
 
 def view(db: Session, row: RenderRun) -> RenderView:
     view = RenderView.model_validate(row)
+    if track := row.inputs.get("soundtrack"):
+        view.audio_mode = "voiced"
+        view.word_count = len(track["words"])
     root = db.get_one(RenderRun, row.root_delivery_task_id)
     view.selected_output_version_id = root.selected_output_version_id
     if row.artifacts:
@@ -109,6 +115,7 @@ def _snapshot(
     version: UUID,
     base: RenderRun | None = None,
     patch: dict | None = None,
+    soundtrack: dict | None = None,
 ) -> dict:
     fixed = storyboard.locked_version(db, parent, version)
     shots = fixed.shots
@@ -137,6 +144,9 @@ def _snapshot(
             shots[idx], subtitle=patch["subtitle"], asset_version_id=patch["asset_version_id"]
         )
         original = shots[idx]
+        if soundtrack and original["subtitle"] != changed["subtitle"]:
+            # A voiced revision explicitly replaces this shot's spoken line as well.
+            changed["voiceover"] = changed["subtitle"]
         shots[idx] = changed
         analysis, pool = storyboard._inputs(db, parent)
         try:
@@ -158,7 +168,8 @@ def _snapshot(
     ):
         raise HTTPException(422, "字幕及画面素材未发生实质变化。")
     return {
-        "spec": "hypit-silent@1",
+        "spec": "hypit-voiced@1" if soundtrack else "hypit-silent@1",
+        **({"soundtrack": soundtrack} if soundtrack else {}),
         "analysis_id": str(parent.analysis_id),
         "shots": shots,
         **(
@@ -201,11 +212,16 @@ def enqueue(render_id: UUID) -> None:
 
 @router.post(PATH, status_code=202)
 def start(
-    run_id: UUID, data: RenderStart, background: BackgroundTasks, db: DB, account: Account
+    run_id: UUID,
+    data: RenderStart,
+    background: BackgroundTasks,
+    db: DB,
+    account: Account,
+    store: assets.Store,
 ) -> RenderView:
     parent = _parent(db, run_id, lock=True)
     member = membership(parent.project_id, db, account)
-    return submit(db, member, parent, data, background)
+    return submit(db, member, parent, data, background, store)
 
 
 def submit(
@@ -214,13 +230,17 @@ def submit(
     parent: StoryboardRun,
     data: RenderStart,
     background: BackgroundTasks,
+    store: StorageAdapter,
     base: RenderRun | None = None,
     patch: dict | None = None,
 ) -> RenderView:
     run_id = parent.id
     require_editor(member)
     if not data.confirmed:
-        raise HTTPException(422, "请确认生成静音字幕审核片。")
+        raise HTTPException(422, "请确认生成审核片。")
+    audio = data.soundtrack.model_dump(mode="json") if data.soundtrack else None
+    if base and base.inputs.get("soundtrack") and not audio:
+        raise HTTPException(422, "有声成片返修需重新确认配音、商用音乐和逐词时间码。")
     rows = select(RenderRun).where(RenderRun.storyboard_id == run_id)
     prior = db.scalar(rows.where(RenderRun.request_key == data.request_key))
     if prior:
@@ -229,6 +249,7 @@ def submit(
             or prior.script_version_id != data.script_version_id
             or prior.parent_render_id != (base.id if base else None)
             or prior.inputs.get("patch") != patch
+            or prior.inputs.get("soundtrack") != audio
         ):
             raise HTTPException(409, "请求编号已用于其他制作请求。")
         return view(db, prior)
@@ -238,7 +259,17 @@ def submit(
         raise HTTPException(409, "该分镜已有制作任务。请刷新查看。")
     if base and child(db, base.id):
         raise HTTPException(409, "此版本已有返修任务。")
-    snapshot = _snapshot(db, parent, data.script_version_id, base, patch)
+    snapshot = _snapshot(db, parent, data.script_version_id, base, patch, audio)
+    if data.soundtrack:
+        render_audio.preflight(
+            store,
+            member.project_id,
+            data.script_version_id,
+            member.user_id,
+            data.soundtrack,
+            snapshot["shots"],
+            base,
+        )
     paid.lock_editor(db, member.project_id, member.user_id)
     duration = sum(s["duration_ms"] for s in snapshot["shots"])
     key = uuid4()
@@ -265,6 +296,7 @@ def submit(
         job.id,
         script_version_id=str(job.script_version_id),
         spec=snapshot["spec"],
+        word_count=len(data.soundtrack.words) if data.soundtrack else 0,
         root_delivery_task_id=str(job.root_delivery_task_id),
         parent_render_id=str(base.id) if base else None,
         comment_id=patch["comment_id"] if patch else None,
@@ -319,7 +351,15 @@ def _verify(db: Session, job: RenderRun) -> None:
                 or base.delivery_version + 1 != job.delivery_version
             )
         )
-        or _snapshot(db, parent, job.script_version_id, base, job.inputs.get("patch")) != job.inputs
+        or _snapshot(
+            db,
+            parent,
+            job.script_version_id,
+            base,
+            job.inputs.get("patch"),
+            job.inputs.get("soundtrack"),
+        )
+        != job.inputs
     ):
         raise HTTPException(409, "分镜或素材已发生变化。")
 
@@ -328,10 +368,16 @@ def _key(project: UUID, output: UUID, kind: str) -> str:
     return f"projects/{project}/deliveries/{output}/{FILES[kind][0]}"
 
 
-def _archive(store: StorageAdapter, folder: Path, project: UUID, output: UUID, frames: int) -> dict:
+def _archive(
+    store: StorageAdapter, folder: Path, project: UUID, output: UUID, frames: int, word_count: int
+) -> dict:
     checks = json.loads((folder / "delivery.json").read_text())
     if checks["provider_requests"] != 0 or checks["frame_count"] != frames:
         raise ValueError("Unexpected delivery")
+    if word_count and (
+        checks.get("spec") != "hypit-voiced@1" or checks.get("word_count") != word_count
+    ):
+        raise ValueError("Missing voiced render receipt")
     result = {"local_requests": checks["local_requests"], "provider_requests": 0}
     for kind, (name, limit) in FILES.items():
         path = folder / name
@@ -403,6 +449,8 @@ def execute(db: Session, store: StorageAdapter, render_id: UUID) -> None:
         return
 
     project, shots, frames = job.project_id, job.inputs["shots"], job.frame_count
+    script_version_id, actor_id = job.script_version_id, job.actor_id
+    audio = job.inputs.get("soundtrack")
     job.status, job.started_at = "running", now()
     log_event(db, _actor(job), "render.started", job.id)
     db.commit()
@@ -419,9 +467,29 @@ def execute(db: Session, store: StorageAdapter, render_id: UUID) -> None:
             reason = "本地编译或渲染失败。请检查 Hypit、Chrome、字体和媒体工具。"
             folder = Path(tmp) / "edit"
             folder.mkdir()
-            hypit.render(folder, shots, paths)
+            if audio:
+                reason = "音轨读取或校验失败。请重新上传授权音频。"
+                soundtrack = render_audio.local_copy(
+                    Path(tmp),
+                    store,
+                    project,
+                    script_version_id,
+                    actor_id,
+                    render_audio.Soundtrack.model_validate(audio),
+                )
+                reason = "有声渲染失败。请检查配音、音乐、逐词字幕和本地 Hypit 环境。"
+                hypit.render(folder, shots, paths, soundtrack=soundtrack)
+            else:
+                hypit.render(folder, shots, paths)
             reason = "成片校验或存储失败。请检查存储空间和导出规格。"
-            artifacts = _archive(store, folder, project, output, frames)
+            artifacts = _archive(
+                store,
+                folder,
+                project,
+                output,
+                frames,
+                len(audio["words"]) if audio else 0,
+            )
         elapsed = round((monotonic() - start_time) * 1000)
         reason = "任务已失效或项目权限已变更。"
         job = _lock(db, render_id, "running")

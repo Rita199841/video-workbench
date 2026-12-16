@@ -169,3 +169,114 @@
     gap: 6px;
   }
 }
+
+.vt-sound {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: min(72vh, calc(100dvh - 170px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding: 4px;
+}
+
+.vt-sound section {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 12px;
+  border: 1px solid var(--vw-border-strong);
+  border-radius: 10px;
+  background: var(--vw-bg-canvas);
+}
+
+.vt-sound-mode,
+.vt-sound-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.vt-sound-mode label,
+.vt-sound-rights {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.vt-sound-mode label {
+  padding: 9px;
+  border-radius: 8px;
+  border: 1px solid var(--vw-border-strong);
+  font-weight: 600;
+  color: var(--vw-text-secondary);
+}
+
+.vt-sound-mode label:has(:checked) {
+  border-color: var(--vw-brand-primary);
+  color: var(--vw-text-primary);
+  background: var(--vw-brand-primary-soft);
+}
+
+.vt-sound-mode label:has(:disabled) {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.vt-sound input {
+  margin: 0;
+  accent-color: var(--vw-brand-primary);
+}
+
+.vt-sound input[type=file],
+.vt-sound audio {
+  width: 100%;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--vw-text-secondary);
+}
+
+.vt-sound audio {
+  height: 36px;
+  color-scheme: dark;
+}
+
+.vt-sound input::file-selector-button {
+  color: var(--vw-text-primary);
+  background: var(--vw-bg-elevated);
+  border: 1px solid var(--vw-border-strong);
+  border-radius: 6px;
+  padding: 5px 9px;
+  margin-right: 8px;
+  cursor: pointer;
+}
+
+.vt-sound details {
+  color: var(--vw-text-secondary);
+  font-size: 13px;
+}
+
+.vt-sound summary {
+  cursor: pointer;
+  color: #a6c9ff;
+}
+
+.vt-sound code {
+  display: block;
+  margin: 6px 0;
+}
+
+@media (max-width: 560px) {
+  .vt-sound-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vt-sound-mode label {
+    font-size: 12px;
+    padding: 7px;
+    gap: 4px;
+  }
+}
