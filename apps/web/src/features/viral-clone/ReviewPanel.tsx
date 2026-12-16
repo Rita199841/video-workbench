@@ -1,14 +1,15 @@
 "use client";
 
 import { Button, Input, Modal, Select, Spin } from "antd";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { canEdit } from "../video-tools/host-adapter";
 import { sameSource } from "../video-tools/live-host";
 import type {
-  LiveSession, RenderReview, RenderRun, ReviewEvent, ReviewInput, RevisionInput, Severity, StoryRun,
+  LiveSession, RenderReview, RenderRun, ReviewEvent, ReviewInput, RevisionInput, Severity, Soundtrack, StoryRun,
 } from "../video-tools/live-host";
 import { useVideoTools } from "../video-tools/VideoToolsProvider";
+import { SoundtrackFields } from "./SoundtrackFields";
 
 const levels = { note: "建议", change: "需修改", blocker: "阻断" };
 type Decision = "approved" | "changes_requested";
@@ -106,6 +107,14 @@ export function ReviewPanel({ session, story, run, video, title, canRevise, upda
   const anchor = review?.shots.find(s => s.start_ms <= at && at < s.end_ms);
   const blocked = saving || loading || busy || badMedia;
   const next = run.delivery_version + 1;
+  const voiced = run.audio_mode === "voiced";
+  const revisedShots = useMemo(() => {
+    if (!review || !story.latest || typeof confirm !== "object") return [];
+    return review.shots.map((s, i) => ({
+      duration_ms: story.latest!.shots[i].duration_ms,
+      subtitle: s.number === shot?.number ? confirm.subtitle : s.subtitle,
+    }));
+  }, [review, story.latest, confirm, shot]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -141,16 +150,16 @@ export function ReviewPanel({ session, story, run, video, title, canRevise, upda
     input.current?.focus();
   }
 
-  async function submit(data: Payload<ReviewInput> | Edit) {
+  async function submit(data: Payload<ReviewInput> | Edit, soundtrack?: Soundtrack) {
     if (blocked || !run.output_version_id) return;
-    const signature = JSON.stringify(data);
+    const signature = JSON.stringify({ data, soundtrack });
     if (retry.current?.signature !== signature) retry.current = { signature, key: crypto.randomUUID() };
     const identifiers = { output_version_id: run.output_version_id, request_key: retry.current.key };
     setSaving(true);
     setError("");
     try {
       if ("comment_id" in data) {
-        const child = await session.reviseRender(run.id, { ...identifiers, ...data, confirmed: true });
+        const child = await session.reviseRender(run.id, { ...identifiers, ...data, confirmed: true, soundtrack });
         if (child.parent_render_id !== run.id || child.project_id !== project.id ||
             child.root_delivery_task_id !== run.root_delivery_task_id) throw new Error("返修任务版本不一致，请刷新核对。");
         selectRun(child.id);
@@ -169,15 +178,15 @@ export function ReviewPanel({ session, story, run, video, title, canRevise, upda
       retry.current = null;
       setConfirm(undefined);
     } catch (e) {
-      setError(e instanceof Error && !(e instanceof TypeError) ? e.message : "网络异常，请刷新核对记录。");
+      setError(e instanceof Error && !(e instanceof TypeError || e instanceof DOMException)
+        ? e.message : "网络异常，请刷新核对记录。相同请求可重试。");
     } finally {
       setSaving(false);
     }
   }
 
   function decide() {
-    if (!confirm) return;
-    if (typeof confirm === "object") return void submit(confirm);
+    if (typeof confirm !== "string") return;
     void submit({
       action: confirm, message: reason.trim(),
       ...(needsException ? { exception_reason: exception.trim(), exception_comment_ids: openIssues.map(c => c.id) } : {}),
@@ -191,7 +200,7 @@ export function ReviewPanel({ session, story, run, video, title, canRevise, upda
     <div className="vt-drawer vt-review">
       <section className="vt-review-stage">
         <video id="vt-render-player" className="vt-render-player" controls playsInline src={video}
-          ref={player} aria-label="Hypit 静音字幕审核片"
+          ref={player} aria-label={voiced ? "Hypit 有声逐词审核片" : "Hypit 静音字幕审核片"}
           onTimeUpdate={() => setPlayhead(position())} onError={() => setBadMedia(true)} />
         <div className="vt-row">
           <span className="vt-review-clock">{time(playhead)}</span>
@@ -200,6 +209,7 @@ export function ReviewPanel({ session, story, run, video, title, canRevise, upda
           {waiting && <Button size="small" id="vt-review-now" disabled={blocked}
             onClick={() => mark(position())}>批注当前帧</Button>}
         </div>
+        {voiced && <small className="vt-muted">请核对配音与 {run.word_count} 词字幕同步、背景音乐音量和切镜衔接。</small>}
         {badMedia && <span className="vt-danger" role="alert">当前浏览器无法播放，请下载 MP4 核验。</span>}
       </section>
 
@@ -279,37 +289,39 @@ export function ReviewPanel({ session, story, run, video, title, canRevise, upda
       </section>
     </div>
 
-    {confirm && <Modal open centered width={460}
-      title={typeof confirm === "object" ? "确认生成返修版 v" + next + "？" : decisionLabel + " · 成片 v" + run.delivery_version}
-      okText={typeof confirm === "object" ? "确认生成" : "确认" + decisionLabel}
-      okButtonProps={{ id: "vt-review-confirm", disabled: blocked || (typeof confirm === "string"
-        ? !reason.trim() || (needsException && !exception.trim()) : !canRevise) }}
+    {typeof confirm === "object" && <SoundtrackFields title={"生成返修版 v" + next}
+      revision requireAudio={voiced} shots={revisedShots} session={session} story={story.id}
+      version={run.script_version_id} disabled={blocked || !canRevise} error={error}
+      submit={audio => submit(confirm, audio)} cancel={() => { setError(""); setConfirm(undefined); }}>
+      <strong>返修镜头 {shot?.number} · {time(target.at_ms)}，保留原版</strong>
+      <p>字幕　{confirm.subtitle}</p>
+      <p>素材　{project.assets.find(a => a.versionId === confirm.asset_version_id)?.name}</p>
+    </SoundtrackFields>}
+
+    {typeof confirm === "string" && <Modal open centered width={460}
+      title={decisionLabel + " · 成片 v" + run.delivery_version}
+      okText={"确认" + decisionLabel}
+      okButtonProps={{ id: "vt-review-confirm", disabled: blocked ||
+        !reason.trim() || (needsException && !exception.trim()) }}
       cancelText="取消" confirmLoading={saving} closable={!saving} keyboard={!saving}
       onOk={decide} onCancel={() => {
         if (saving) return;
         setReason(""); setException(""); setError(""); setConfirm(undefined);
       }}>
       <div className="vt-drawer vt-review-confirm">
-        {typeof confirm === "object" ? <>
-          <strong>只修改镜头 {shot?.number} · {time(target.at_ms)}</strong>
-          <p>字幕　{confirm.subtitle}</p>
-          <p>素材　{project.assets.find(a => a.versionId === confirm.asset_version_id)?.name}</p>
-          <p className="vt-muted">保留原版，本地重新合成静音审核片。新版须重新审核，不产生模型费用。</p>
-        </> : <>
-          <p>{confirm === "approved" ? "本版将被选定为交付版本，不会自动发布。" :
-            "退回后本版审核记录只读。请再选择一条批注并确认返修内容。"}</p>
-          <label htmlFor="vt-review-reason">审核说明</label>
-          <Input.TextArea id="vt-review-reason" value={reason} rows={3} maxLength={500}
-            onChange={event => setReason(event.target.value)} disabled={saving} />
-          {needsException && <>
-            <strong>请逐项复核以下 {openIssues.length} 条意见</strong>
-            <div className="vt-review-notes">
-              {openIssues.map(c => <p key={c.id}>{time(c.at_ms)} · {levels[c.severity]} · {c.message}</p>)}
-            </div>
-            <label htmlFor="vt-review-exception">例外通过理由（必填）</label>
-            <Input.TextArea id="vt-review-exception" value={exception} rows={3} maxLength={500}
-              disabled={saving} onChange={event => setException(event.target.value)} />
-          </>}
+        <p>{confirm === "approved" ? "本版将被选定为交付版本，不会自动发布。" :
+          "退回后本版审核记录只读。请再选择一条批注并确认返修内容。"}</p>
+        <label htmlFor="vt-review-reason">审核说明</label>
+        <Input.TextArea id="vt-review-reason" value={reason} rows={3} maxLength={500}
+          onChange={event => setReason(event.target.value)} disabled={saving} />
+        {needsException && <>
+          <strong>请逐项复核以下 {openIssues.length} 条意见</strong>
+          <div className="vt-review-notes">
+            {openIssues.map(c => <p key={c.id}>{time(c.at_ms)} · {levels[c.severity]} · {c.message}</p>)}
+          </div>
+          <label htmlFor="vt-review-exception">例外通过理由（必填）</label>
+          <Input.TextArea id="vt-review-exception" value={exception} rows={3} maxLength={500}
+            disabled={saving} onChange={event => setException(event.target.value)} />
         </>}
         {failure}
       </div>

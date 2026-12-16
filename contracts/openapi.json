@@ -87,6 +87,29 @@
         "title": "AssetView",
         "type": "object"
       },
+      "AudioSource": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f]+$",
+            "title": "Evidence",
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sha256",
+          "evidence"
+        ],
+        "title": "AudioSource",
+        "type": "object"
+      },
       "Brief": {
         "additionalProperties": false,
         "properties": {
@@ -813,6 +836,16 @@
             "title": "Request Key",
             "type": "string"
           },
+          "soundtrack": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Soundtrack"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "subtitle": {
             "maxLength": 128,
             "minLength": 1,
@@ -848,6 +881,16 @@
             "format": "uuid",
             "title": "Script Version Id",
             "type": "string"
+          },
+          "soundtrack": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Soundtrack"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -863,6 +906,15 @@
           "actor_id": {
             "format": "uuid",
             "title": "Actor Id",
+            "type": "string"
+          },
+          "audio_mode": {
+            "default": "silent",
+            "enum": [
+              "silent",
+              "voiced"
+            ],
+            "title": "Audio Mode",
             "type": "string"
           },
           "created_at": {
@@ -1029,6 +1081,11 @@
             "format": "uuid",
             "title": "Storyboard Id",
             "type": "string"
+          },
+          "word_count": {
+            "default": 0,
+            "title": "Word Count",
+            "type": "integer"
           }
         },
         "required": [
@@ -1750,6 +1807,38 @@
         "title": "Shot",
         "type": "object"
       },
+      "Soundtrack": {
+        "additionalProperties": false,
+        "properties": {
+          "narration": {
+            "$ref": "#/components/schemas/AudioSource"
+          },
+          "rights_confirmed": {
+            "title": "Rights Confirmed",
+            "type": "boolean"
+          },
+          "score": {
+            "$ref": "#/components/schemas/AudioSource"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/Word"
+            },
+            "maxItems": 300,
+            "minItems": 1,
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "narration",
+          "score",
+          "words",
+          "rights_confirmed"
+        ],
+        "title": "Soundtrack",
+        "type": "object"
+      },
       "Source": {
         "additionalProperties": false,
         "properties": {
@@ -2373,6 +2462,44 @@
           "issues"
         ],
         "title": "VersionView",
+        "type": "object"
+      },
+      "Word": {
+        "additionalProperties": false,
+        "properties": {
+          "end_ms": {
+            "maximum": 60000.0,
+            "minimum": 1.0,
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "shot_number": {
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Shot Number",
+            "type": "integer"
+          },
+          "start_ms": {
+            "exclusiveMaximum": 60000.0,
+            "minimum": 0.0,
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\s\\x00]+$",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shot_number",
+          "text",
+          "start_ms",
+          "end_ms"
+        ],
+        "title": "Word",
         "type": "object"
       }
     },
@@ -4024,6 +4151,102 @@
         "summary": "Review",
         "tags": [
           "render-reviews"
+        ]
+      }
+    },
+    "/api/v1/storyboards/{run_id}/audio/{kind}": {
+      "post": {
+        "operationId": "upload_api_v1_storyboards__run_id__audio__kind__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "narration",
+                "score"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "script_version_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Script Version Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sha256",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Sha256",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "audio/wav": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Upload Api V1 Storyboards  Run Id  Audio  Kind  Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload",
+        "tags": [
+          "hypit-render"
         ]
       }
     },

@@ -166,7 +166,28 @@ export interface StoryPage extends Omit<AnalysisPage, "runs"> {
   runs: StoryRun[];
 }
 
+export interface WordCue {
+  text: string;
+  shot_number: number;
+  start_ms: number;
+  end_ms: number;
+}
+
+interface Stem {
+  sha256: string;
+  evidence: string;
+}
+
+export interface Soundtrack {
+  narration: Stem;
+  score: Stem;
+  words: WordCue[];
+  rights_confirmed: true;
+}
+
 export interface RenderRun {
+  audio_mode: "silent" | "voiced";
+  word_count: number;
   id: string;
   project_id: string;
   storyboard_id: string;
@@ -231,6 +252,7 @@ export type ReviewInput = { request_key: string; output_version_id: string; mess
 );
 
 export interface RevisionInput {
+  soundtrack?: Soundtrack;
   request_key: string;
   output_version_id: string;
   comment_id: string;
@@ -403,10 +425,19 @@ export async function login(origin: string, username: string, password: string) 
       call<StoryRun>("/storyboards/" + run + "/confirm", json("POST", { version_id: version, confirmed: true })),
     renders: (story: string, offset: number, limit: number, signal: AbortSignal) =>
       call<RenderPage>("/storyboards/" + story + "/renders?offset=" + offset + "&limit=" + limit, { signal }),
-    startRender: (story: string, version: string, key: string) =>
-      call<RenderRun>("/storyboards/" + story + "/renders", json("POST", {
-        request_key: key, script_version_id: version, confirmed: true,
-      })),
+    uploadAudio: async (story: string, version: string, kind: "narration" | "score",
+      file: File, sha256: string, signal: AbortSignal) => {
+      const params = new URLSearchParams({ script_version_id: version, sha256 });
+      const receipt = await call<{ sha256: string }>("/storyboards/" + story + "/audio/" + kind + "?" + params, {
+        method: "POST", body: file, headers: { "Content-Type": "audio/wav" }, signal,
+      });
+      if (receipt.sha256 !== sha256) throw new Error("音轨上传校验失败，请重新选择文件。");
+    },
+    startRender: (story: string, version: string, key: string, soundtrack?: Soundtrack) =>
+      call<RenderRun>("/storyboards/" + story + "/renders", {
+        ...json("POST", { request_key: key, script_version_id: version, confirmed: true, soundtrack }),
+        signal: AbortSignal.timeout(60000),
+      }),
     renderFile,
     renderReview: (id: string, signal: AbortSignal) =>
       call<RenderReview>("/renders/" + id + "/review", { signal }),
@@ -416,7 +447,9 @@ export async function login(origin: string, username: string, password: string) 
         json("POST", input),
       ),
     reviseRender: (id: string, input: RevisionInput) =>
-      call<RenderRun>("/renders/" + id + "/revisions", json("POST", input)),
+      call<RenderRun>("/renders/" + id + "/revisions", {
+        ...json("POST", input), signal: AbortSignal.timeout(60000),
+      }),
     entries: (id: string) => call<Charge[]>("/projects/" + id + "/cost-entries"),
     register: (id: string, input: ChargeInput) =>
       call<Charge>("/projects/" + id + "/cost-entries", json("POST", input)),

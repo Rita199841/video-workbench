@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app import assets
 from app.auth import DB, Account, log_event, membership, require_editor
-from app.harness import renders
+from app.harness import render_audio, renders
 from app.harness.analysis_schema import Approval, Input, Timestamp
 from app.harness.story_schema import Short
 from app.media_response import PRIVATE
@@ -59,6 +59,7 @@ class RenderRevision(Input):
     subtitle: Short
     asset_version_id: UUID
     confirmed: Approval
+    soundtrack: render_audio.Soundtrack | None = None
 
 
 class ReviewEvent(ReviewInput):
@@ -222,7 +223,12 @@ def review(
 
 @router.post("/renders/{rid}/revisions", status_code=202)
 def revise(
-    rid: UUID, data: RenderRevision, db: DB, account: Account, background: BackgroundTasks
+    rid: UUID,
+    data: RenderRevision,
+    db: DB,
+    account: Account,
+    background: BackgroundTasks,
+    store: assets.Store,
 ) -> renders.RenderView:
     row, member = _load(db, account, rid, True)
     require_editor(member)
@@ -235,7 +241,10 @@ def revise(
         raise HTTPException(409, "请从已退回的版本发起返修。")
     parent = renders._parent(db, row.storyboard_id, lock=True)
     request = renders.RenderStart(
-        request_key=data.request_key, script_version_id=row.script_version_id, confirmed=True
+        request_key=data.request_key,
+        script_version_id=row.script_version_id,
+        confirmed=True,
+        soundtrack=data.soundtrack,
     )
-    patch = data.model_dump(mode="json", exclude={"request_key", "confirmed"})
-    return renders.submit(db, member, parent, request, background, row, patch)
+    patch = data.model_dump(mode="json", exclude={"request_key", "confirmed", "soundtrack"})
+    return renders.submit(db, member, parent, request, background, store, row, patch)

@@ -1,12 +1,13 @@
 "use client";
 
-import { Button, Modal, Select, Spin } from "antd";
+import { Button, Select, Spin } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { canEdit } from "../video-tools/host-adapter";
-import type { LiveSession, RenderFile, RenderPage, RenderRun, StoryRun, StoryVersion } from "../video-tools/live-host";
+import type { LiveSession, RenderFile, RenderPage, RenderRun, Soundtrack, StoryRun, StoryVersion } from "../video-tools/live-host";
 import { useVideoTools } from "../video-tools/VideoToolsProvider";
 import { ReviewPanel } from "./ReviewPanel";
+import { SoundtrackFields } from "./SoundtrackFields";
 import "./hypit-render.css";
 
 const pageSize = 10;
@@ -16,7 +17,8 @@ const labels = {
 };
 
 function title(run: RenderRun) {
-  return "成片 v" + run.delivery_version + " · " + labels[run.review_status ?? run.status];
+  return "成片 v" + run.delivery_version + " · " + labels[run.review_status ?? run.status] +
+    (run.audio_mode === "voiced" ? " · 有声 " + run.word_count + " 词" : " · 静音");
 }
 const extensions = { video: "mp4", project: "zip", svml: "svml" };
 
@@ -111,7 +113,8 @@ export function HypitRender({ session, story, script }: Props) {
   const [selected, setSelected] = useState<string>();
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
-  const key = useRef<string | undefined>(undefined);
+  const [submissionError, setSubmissionError] = useState("");
+  const key = useRef<{ value: string; signature: string } | undefined>(undefined);
   const locate = useRef<string | undefined>(undefined);
   const runs = page?.runs ?? [];
   const run = runs.find(r => r.id === selected) ?? runs[0];
@@ -140,9 +143,11 @@ export function HypitRender({ session, story, script }: Props) {
         }
         locate.current = undefined;
         // A timed-out POST may already have created a task. Match it before offering a retry.
-        const found = next.runs.find(r => r.request_key === key.current);
+        const found = next.runs.find(r => r.request_key === key.current?.value);
         if (found) {
           key.current = undefined;
+          setConfirm(false);
+          setSubmissionError("");
           setSelected(found.id);
         }
         setPage(next);
@@ -177,12 +182,22 @@ export function HypitRender({ session, story, script }: Props) {
     setRefresh(n => n + 1);
   }
 
-  async function start() {
+  async function start(soundtrack?: Soundtrack) {
     if (!confirm || !allowed) return;
-    setConfirm(false);
-    const result = await execute(() => session.startRender(
-      story.id, script.id, key.current ??= crypto.randomUUID(),
-    ), { refreshProject: false });
+    const signature = JSON.stringify(soundtrack ?? null);
+    if (key.current?.signature !== signature) key.current = { value: crypto.randomUUID(), signature };
+    const requestKey = key.current.value;
+    setSubmissionError("");
+    const result = await execute(async () => {
+      try {
+        return await session.startRender(story.id, script.id, requestKey, soundtrack);
+      } catch (e) {
+        setSubmissionError(e instanceof Error && !(e instanceof TypeError || e instanceof DOMException)
+          ? e.message : "网络异常，正在核对制作记录。若无新任务可重试。");
+        throw e;
+      }
+    }, { refreshProject: false });
+    if (result) setConfirm(false);
     reload(0, result?.id);
   }
 
@@ -194,9 +209,9 @@ export function HypitRender({ session, story, script }: Props) {
       <Button id="vt-render-refresh" size="small" disabled={busy || (!page && !error)}
         onClick={() => reload(offset, run?.id)}>刷新</Button>
       {editor && <Button id="vt-render-start" type="primary" size="small" disabled={!allowed}
-        onClick={() => setConfirm(true)}>生成审核片</Button>}
+        onClick={() => { setSubmissionError(""); setConfirm(true); }}>生成审核片</Button>}
     </div>
-    <small>9:16 · 720 × 1280 · 30 fps · 静音字幕 · 本机单任务渲染 · 模型费 ¥0</small>
+    <small>9:16 · 720 × 1280 · 30 fps · 静音或配音与音乐 · 本机单任务渲染 · 模型费 ¥0</small>
     {!page && !error && <Spin size="small" />}
     {error && <span className="vt-danger" role="alert">{error}</span>}
     {page && !page.enabled && <span>本机渲染未启用，已有审核片仍可查看。</span>}
@@ -225,11 +240,10 @@ export function HypitRender({ session, story, script }: Props) {
       <Artifacts key={run.id} session={session} run={run} editor={editor}
         story={story} canRevise={editor && !!page?.enabled && !active} selectRun={selectRun} update={update} />
     </>}
-    {confirm && <Modal open title={"生成分镜 v" + script.version + " 的审核片？"}
-      okText="确认生成" cancelText="取消" okButtonProps={{ id: "vt-render-confirm", disabled: !allowed }}
-      onOk={start} onCancel={() => setConfirm(false)}>
-      <p>使用已锁定的 {script.shots.length} 镜分镜和授权实拍素材，在本机编译 SVML 并渲染 {story.brief.duration_sec} 秒竖屏审核片。</p>
-      <p>仅保留画面与字幕，无原声、配音或背景音乐。一次只制作一条，不调用付费模型，不自动发布。</p>
-    </Modal>}
+    {confirm && <SoundtrackFields title={"生成分镜 v" + script.version + " 的审核片"}
+      shots={script.shots} session={session} story={story.id} version={script.id} disabled={!allowed}
+      error={submissionError} submit={start} cancel={() => setConfirm(false)}>
+      <p>使用已锁定的 {script.shots.length} 镜分镜和授权实拍素材，生成 {story.brief.duration_sec} 秒竖屏审核片。</p>
+    </SoundtrackFields>}
   </section>;
 }

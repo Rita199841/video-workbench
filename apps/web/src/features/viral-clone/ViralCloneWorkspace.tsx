@@ -197,7 +197,7 @@ function CloneForm({ refId }: { refId: string | null }) {
             <span className="vt-pane-title">声画与编译护栏</span>
             <span className="vt-pill success">✓ 不沿用原人声 / BGM</span>
             <span className="vt-pill">✓ 仅使用已授权素材填槽</span>
-            <span className="vt-pill">{live ? "Hypit 静音审核片 · 单任务渲染" : "HyperFrames 队列并发 = 1"}</span>
+            <span className="vt-pill">{live ? "Hypit 审核片 · 单任务渲染" : "HyperFrames 队列并发 = 1"}</span>
           </div>
 
           <div className="vt-box dark">
@@ -242,7 +242,7 @@ function CloneForm({ refId }: { refId: string | null }) {
       <section className="vt-dock" aria-label="SVML 镜头槽位卡片轨">
         <div className="vt-row">
           <span className="vt-pane-title">SVML 镜头槽位卡片轨（点击卡片直接切换中央 9:16 舞台与右侧属性）</span>
-          <span className="vt-pill success">{live ? "示意时间线 · 审核片仅保留画面与字幕" : "TTS 新配音 + 商用 BGM · 不复用原爆款音轨"}</span>
+          <span className="vt-pill success">{live ? "示意时间线 · 锁稿后可选择静音或有声制作" : "TTS 新配音 + 商用 BGM · 不复用原爆款音轨"}</span>
         </div>
         <div className="vt-strip cols-3">
           {slots.map((slot, index) => {
