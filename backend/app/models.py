@@ -153,3 +153,38 @@ class AuditEvent(Identity, Base):
     target_id: Mapped[UUID]
     details: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class AnalysisRun(Identity, Base):
+    """One permission to send one exact video. Keep received and approved reports separate."""
+
+    __tablename__ = "video_analysis_runs"
+    __table_args__ = (
+        UniqueConstraint("project_id", "request_key"),
+        CheckConstraint("reserve_cents > 0"),
+        CheckConstraint(
+            "status IN ('queued','running','waiting_review','confirmed',"
+            "'failed','needs_reconciliation')"
+        ),
+    )
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"))
+    item_id: Mapped[UUID] = mapped_column(ForeignKey("research_items.id"), index=True)
+    asset_version_id: Mapped[UUID] = mapped_column(ForeignKey("asset_versions.id"))
+    asset_sha256: Mapped[str]
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    request_key: Mapped[UUID]
+    skill_version: Mapped[str]
+    provider: Mapped[str]
+    model: Mapped[str]
+    reserve_cents: Mapped[int] = mapped_column(BigInteger)
+    reservation_id: Mapped[UUID] = mapped_column(ForeignKey("cost_reservations.id"), unique=True)
+    charge_id: Mapped[UUID | None] = mapped_column(ForeignKey("cost_entries.id"), unique=True)
+    status: Mapped[str] = mapped_column(index=True)
+    error: Mapped[str | None]
+    usage: Mapped[dict] = mapped_column(JSON, default=dict)
+    report: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    confirmed_report: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    confirmed_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

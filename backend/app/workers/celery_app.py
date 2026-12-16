@@ -16,6 +16,12 @@ celery_app.conf.update(
     accept_content=["json"],
     result_expires=300,
     task_default_queue="video-workbench",
+    beat_schedule={
+        "recover-video-analysis": {
+            "task": "video_workbench.video_analysis.recover",
+            "schedule": 60.0,
+        },
+    },
     redis_socket_connect_timeout=5,
     redis_socket_timeout=5,
     broker_transport_options={"socket_connect_timeout": 5, "socket_timeout": 5},

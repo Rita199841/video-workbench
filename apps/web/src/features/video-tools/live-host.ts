@@ -69,6 +69,53 @@ export interface Balance {
   pending_count: number;
 }
 
+export interface AnalysisShot {
+  start_ms: number;
+  end_ms: number;
+  visual: string;
+  dialogue: string;
+  subtitle: string;
+  transition: string;
+  audio: string;
+  rhythm: string;
+  purpose: string;
+  hypothesis: string;
+  uncertain: boolean;
+}
+
+export interface AnalysisReport {
+  hook: string;
+  summary: string;
+  adaptation: string;
+  shots: AnalysisShot[];
+}
+
+export interface AnalysisRun {
+  id: string;
+  item_id: string;
+  asset_version_id: string;
+  status: "queued" | "running" | "waiting_review" | "confirmed" | "failed" | "needs_reconciliation";
+  provider: string;
+  model: string;
+  reserve_cents: number;
+  charge_id: string | null;
+  usage: Record<string, unknown>;
+  report: AnalysisReport | null;
+  confirmed_report: AnalysisReport | null;
+  error: string | null;
+  created_at: string;
+  confirmed_at: string | null;
+}
+
+export interface AnalysisPage {
+  configured: boolean;
+  provider: string;
+  model: string;
+  reserve_cents: number;
+  budget: Balance;
+  runs: AnalysisRun[];
+}
+
 function asset(row: AssetRow): Asset {
   return {
     id: row.id, projectId: row.project_id, versionId: row.version_id,
@@ -160,6 +207,16 @@ export async function login(origin: string, username: string, password: string) 
       call<Evidence>("/research-items/" + id + "/versions", json("POST", {
         previous_version: previous, request_key: key, segments,
       })),
+    videoAnalysis: (item: string, offset: number, limit: number) =>
+      call<AnalysisPage>("/research-items/" + item + "/video-analysis?offset=" + offset + "&limit=" + limit),
+    startVideoAnalysis: (item: string, version: string, key: string, quote: AnalysisPage) =>
+      call<AnalysisRun>("/research-items/" + item + "/video-analysis", json("POST", {
+        request_key: key, asset_version_id: version, allow_external: true,
+        approved_provider: quote.provider, approved_model: quote.model,
+        approved_reserve_cents: quote.reserve_cents,
+      })),
+    confirmVideoAnalysis: (id: string, report: AnalysisReport) =>
+      call<AnalysisRun>("/video-analysis/" + id + "/confirm", json("POST", { report, confirmed: true })),
     entries: (id: string) => call<Charge[]>("/projects/" + id + "/cost-entries"),
     register: (id: string, input: ChargeInput) =>
       call<Charge>("/projects/" + id + "/cost-entries", json("POST", input)),

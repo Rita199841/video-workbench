@@ -8,7 +8,16 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.auth import DB, Access, Account, Username, log_event, membership, require_editor
-from app.models import AuditEvent, Budget, CostEntry, Member, Project, Reservation, User
+from app.models import (
+    AnalysisRun,
+    AuditEvent,
+    Budget,
+    CostEntry,
+    Member,
+    Project,
+    Reservation,
+    User,
+)
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 cost_reviews = APIRouter(prefix="/cost-entries", tags=["costs"])
@@ -264,6 +273,8 @@ def entries(db: DB, member: Access) -> list[EntryView]:
 @router.post("/{project_id}/cost-entries")
 def register_charge(data: ManualEntry, db: DB, member: Access) -> EntryView:
     require_editor(member)
+    if data.event_key.startswith("analysis:"):
+        raise HTTPException(409, "自动拆解的费用请在原记录上核实。")
     budget_row(db, member.project_id)
     previous = db.scalar(
         select(CostEntry).where(
@@ -343,4 +354,23 @@ def reconcile(entry_id: UUID, data: ReviewCharge, db: DB, account: Account) -> E
     )
     entry.amount_cents = data.amount_cents
     entry.revision += 1
+    if before is None:
+        run = db.scalar(
+            select(AnalysisRun)
+            .where(AnalysisRun.project_id == pid, AnalysisRun.charge_id == entry.id)
+            .with_for_update()
+        )
+        if run:
+            db.get_one(Reservation, run.reservation_id).released = True
+            if run.status == "needs_reconciliation":
+                run.status = "failed"
+                run.error = "本次请求未获得可用结果。费用已核实。"
+            log_event(
+                db,
+                member,
+                "budget.released",
+                run.reservation_id,
+                charge_id=str(entry.id),
+                amount_cents=entry.amount_cents,
+            )
     return entry_view(entry)

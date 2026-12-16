@@ -114,7 +114,7 @@ function CloneForm({ refId }: { refId: string | null }) {
             {!ready && (
               <Alert type="warning" showIcon title="waiting_input · 等待参考 MP4"
                 description={refId !== null && !initial ? "参考素材无效或不属于本项目，请重新绑定。" :
-                  live ? "链接仅记录来源。上传可用 MP4 后可人工拆解。" : "需上传可用 MP4 后才可启动 Hypit 复刻。"} />
+                  live ? "链接仅记录来源。绑定可用 MP4 后可选择人工拆解或 AI 智能拆解。" : "需上传可用 MP4 后才可启动 Hypit 复刻。"} />
             )}
           </div>
 
@@ -218,7 +218,7 @@ function CloneForm({ refId }: { refId: string | null }) {
             {insufficient && <span className="vt-danger">项目预算不足</span>}
             <Button type="primary" size="large" block disabled={live || !ready || !clips.length || insufficient}
               loading={busy} onClick={submit}>
-              {live ? "已开放人工拆解，制作尚未接入" : "提交 Hypit 复刻任务（生成 v1）"}
+              {live ? "人工与 AI 拆解 · 制作尚未接入" : "提交 Hypit 复刻任务（生成 v1）"}
             </Button>
             {results.length > 0 && (
               <Button block onClick={() => preview(results[0])}>

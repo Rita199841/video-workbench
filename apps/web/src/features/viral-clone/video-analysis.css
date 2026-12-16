@@ -1,0 +1,84 @@
+.vt-analysis {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(0, 1.75fr);
+  gap: 22px;
+  overflow-wrap: anywhere;
+}
+
+.vt-analysis video {
+  background: #090b10;
+  width: 100%;
+  height: clamp(210px, 39vh, 430px);
+  object-fit: contain;
+  border-radius: 12px;
+}
+
+.vt-analysis-fields {
+  max-height: 52vh;
+  padding-right: 6px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  scrollbar-color: var(--vw-border-strong) transparent;
+}
+
+.vt-analysis-fields label > span:first-child:not(.ant-checkbox) {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 4px;
+  color: var(--vw-text-secondary);
+}
+
+.vt-analysis-fields nav {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 1px 0 5px;
+}
+
+.vt-analysis-fields nav button {
+  text-align: left;
+  white-space: nowrap;
+  background-color: var(--vw-bg-surface);
+  border: 1px solid var(--vw-border-strong);
+  color: inherit;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.vt-analysis-fields nav em {
+  color: var(--vw-status-warning);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.vt-analysis-fields nav button[aria-current="true"] {
+  border-color: var(--vw-brand-primary);
+  background-color: var(--vw-brand-primary-soft);
+}
+
+.vt-analysis-fields small {
+  display: block;
+  font-size: 12px;
+  color: var(--vw-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.vt-analysis-shot {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 760px) {
+  .vt-analysis,
+  .vt-analysis-shot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vt-analysis video {
+    height: 30vh;
+  }
+}
