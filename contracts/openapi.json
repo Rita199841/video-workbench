@@ -1377,6 +1377,10 @@
           "subtitle": {
             "title": "Subtitle",
             "type": "string"
+          },
+          "voiceover": {
+            "title": "Voiceover",
+            "type": "string"
           }
         },
         "required": [
@@ -1384,6 +1388,7 @@
           "start_ms",
           "end_ms",
           "subtitle",
+          "voiceover",
           "asset_version_id"
         ],
         "title": "ReviewShot",

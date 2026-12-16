@@ -1,7 +1,7 @@
 """Offline, approved mono stems and absolute word cues for a single locked cut."""
 
 import hashlib
-import io
+import struct
 import sys
 import unicodedata
 import wave
@@ -48,7 +48,8 @@ def _matches(text: str, tokens: list[str]) -> bool:
             if remaining.startswith(" "):
                 remaining = remaining[1:]
             elif not all(
-                unicodedata.east_asian_width(c) in "WF" for c in (tokens[i - 1][-1], token[0])
+                unicodedata.category(c) != "Cn" and unicodedata.east_asian_width(c) in "WF"
+                for c in (tokens[i - 1][-1], token[0])
             ):
                 return False
         if not remaining.startswith(token):
@@ -124,18 +125,54 @@ def decode_pcm(data: bytes | bytearray, digest: str, ms: int) -> array:
     if len(data) > MAX_BYTES or hashlib.sha256(data).hexdigest() != digest:
         raise ValueError("音频指纹与授权记录不符。")
     expected = ms * SAMPLES_PER_MS
-    try:
-        with wave.open(io.BytesIO(data)) as track:
-            if (
-                track.getnchannels() != 1
-                or track.getframerate() != RATE
-                or track.getsampwidth() != 2
-                or track.getnframes() != expected
-            ):
-                raise ValueError("请提供与分镜等长的 48 kHz 单声道 16 位 PCM WAV。")
-            samples = array("h", track.readframes(expected))
-    except (EOFError, RuntimeError, wave.Error) as exc:
-        raise ValueError("音频文件无法解码。") from exc
+    # wave.getsampwidth rounds bits up to bytes and getnframes truncates partial frames.
+    # Parse the bounded RIFF container directly so both tracks have one unambiguous layout.
+    if (
+        data[:4] != b"RIFF"
+        or data[8:12] != b"WAVE"
+        or int.from_bytes(data[4:8], "little") + 8 != len(data)
+    ):
+        raise ValueError("WAV 容器长度或文件头无效。")
+    offset, pcm, samples = 12, False, None
+    while offset < len(data):
+        if offset + 8 > len(data):
+            raise ValueError("WAV 数据块不完整。")
+        tag, size = struct.unpack_from("<4sI", data, offset)
+        start = offset + 8
+        offset = start + size + size % 2
+        if offset > len(data):
+            raise ValueError("WAV 数据块越界。")
+        if tag == b"fmt ":
+            if pcm or size < 16:
+                raise ValueError("WAV 格式块重复或不完整。")
+            kind, channels, rate, bandwidth, align, bits = struct.unpack_from(
+                "<HHIIHH", data, start
+            )
+            plain = kind == 1 and (
+                size == 16 or (size == 18 and data[start + 16 : start + 18] == bytes(2))
+            )
+            extended = (
+                kind == 0xFFFE
+                and size == 40
+                and struct.unpack_from("<HH", data, start + 16) == (22, 16)
+                and data[start + 24 : start + 40]
+                == bytes.fromhex("0100000000001000800000aa00389b71")
+            )
+            pcm = (plain or extended) and (channels, rate, bandwidth, align, bits) == (
+                1,
+                RATE,
+                RATE * 2,
+                2,
+                16,
+            )
+            if not pcm:
+                raise ValueError("请提供 48 kHz 单声道 16 位 PCM WAV。")
+        elif tag == b"data":
+            if not pcm or samples is not None or size != expected * 2 or not size:
+                raise ValueError("请提供唯一且与分镜等长的 PCM 音轨。")
+            samples = array("h", data[start : start + size])
+    if samples is None:
+        raise ValueError("WAV 缺少音频数据。")
     if sys.byteorder != "little":
         samples.byteswap()
     if len(samples) != expected or max(samples) - min(samples) < 64:

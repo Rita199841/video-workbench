@@ -53,6 +53,11 @@ def test_upload_requires_locked_script_and_editor(workspace, draft):
     assert _send(c, owner, draft, raw).status_code == 409
 
 
+def _with_metadata(wav):
+    junk = b"JUNK" + struct.pack("<I", 8) + b"metadata"
+    return b"RIFF" + struct.pack("<I", len(wav) - 8 + len(junk)) + wav[8:] + junk
+
+
 def test_upload_checks_version_digest_and_wav_limits(workspace, draft, locked):
     c, owner, *_ = workspace
     wav = _wav(48)
@@ -62,6 +67,23 @@ def test_upload_checks_version_digest_and_wav_limits(workspace, draft, locked):
     broken = b"RIFF" + struct.pack("<I", 12) + b"WAVEJUNK" + struct.pack("<I", 65536)
     assert _send(c, owner, draft, broken).status_code == 422
     assert _send(c, owner, draft, b"x" * 6_000_001).status_code == 413
+    for offset, fmt, value in [(34, "H", 12), (32, "H", 1), (28, "I", 48000), (40, "I", 96001)]:
+        altered = bytearray(wav)
+        struct.pack_into("<" + fmt, altered, offset, value)
+        assert _send(c, owner, draft, bytes(altered)).status_code == 422
+    assert _send(c, owner, draft, wav + b"metadata").status_code == 422
+    # WAVE_FORMAT_EXTENSIBLE carries both container bits and valid bits.
+    extended = bytearray(
+        wav[:36]
+        + struct.pack("<HHI", 22, 16, 4)
+        + bytes.fromhex("0100000000001000800000aa00389b71")
+        + wav[36:]
+    )
+    struct.pack_into("<I", extended, 4, len(extended) - 8)
+    struct.pack_into("<IH", extended, 16, 40, 0xFFFE)
+    assert _send(c, owner, draft, bytes(extended)).status_code == 200
+    struct.pack_into("<H", extended, 38, 12)
+    assert _send(c, owner, draft, bytes(extended)).status_code == 422
     for ms in (999, 1001):
         assert _send(c, owner, draft, _wav(48, ms)).status_code == 422
     assert not locked[2]
@@ -179,7 +201,8 @@ def test_voiced_revision_needs_updated_audio_plan(workspace, voiced, locked, dra
     }
     stale = {**repair["soundtrack"], "narration": track["narration"]}
     post(c, owner, route, {**repair, "soundtrack": stale}, 422)
-    renamed = _send(c, owner, draft, _wav(60) + b"metadata")
+    renamed = _send(c, owner, draft, _with_metadata(_wav(60)))
+    assert renamed.status_code == 200
     stale["narration"] = {**renamed.json(), "evidence": "same samples"}
     post(c, owner, route, {**repair, "soundtrack": stale}, 422)
     new_score = _send(c, owner, draft, _wav(70), "score")
@@ -188,6 +211,9 @@ def test_voiced_revision_needs_updated_audio_plan(workspace, voiced, locked, dra
     second = execute(post(c, owner, route, repair, 202)["id"])
     assert second["review_status"] == "waiting_review" and second["audio_mode"] == "voiced"
     assert locked[3].call_args.args[1][0]["voiceover"] == repair["subtitle"]
+    actual = c.get(f"renders/{second['id']}/review", headers=owner).json()["shots"]
+    assert actual[0]["voiceover"] == repair["subtitle"]
+    assert sheet["shots"][0]["voiceover"] == ""
     assert second["parent_render_id"] == first["id"]
     assert second["output_version_id"] != first["output_version_id"]
     assert c.get(base + "/review", headers=owner).json()["shots"] == sheet["shots"]
@@ -269,6 +295,10 @@ def test_revision_preserves_unselected_voice_and_cues(tmp_path):
 
     with pytest.raises(ValueError, match="台词"):
         verify(updated)
+    # Replacing audio only outside the changed word cannot satisfy a retake.
+    restored[47000] *= -1
+    with pytest.raises(ValueError, match="台词"):
+        verify(updated)
     restored[25000] *= -1
     verify(updated)
     with pytest.raises(ValueError, match="时间码"):
@@ -276,3 +306,74 @@ def test_revision_preserves_unselected_voice_and_cues(tmp_path):
     restored[100] *= -1
     with pytest.raises(ValueError, match="采样"):
         verify(updated)
+
+
+@pytest.mark.parametrize(
+    "old,new",
+    [
+        ("Red 2.5 kg", "Blue 25 kg."),
+        ("1.5L", "15L"),
+        ("20%", "20"),
+        ("+2", "-2"),
+        ("we'll", "well"),
+        ("$4.99", "$499"),
+    ],
+)
+def test_voice_change_requires_pcm_inside_the_actual_shot(tmp_path, old, new):
+    from types import SimpleNamespace
+
+    from app.harness import render_audio
+    from app.integrations.storage import LocalStorage
+
+    raw = _wav(60)
+    sha = hashlib.sha256(raw).hexdigest()
+    actor, project, version = uuid4(), uuid4(), uuid4()
+
+    def timeline(text):
+        return [
+            {"shot_number": 1, "start_ms": i * 150, "end_ms": i * 150 + 140, "text": token}
+            for i, token in enumerate(text.split())
+        ] + [{"shot_number": 2, "start_ms": 520, "end_ms": 950, "text": "today"}]
+
+    words = timeline(old)
+    inputs = {
+        "narration": {"sha256": sha, "evidence": "fixture-voice"},
+        "score": {"sha256": "a" * 64, "evidence": "fixture-score"},
+        "rights_confirmed": True,
+        "words": words,
+    }
+    shots = [{"duration_ms": 510, "subtitle": old}, {"duration_ms": 490, "subtitle": "today"}]
+    base = SimpleNamespace(
+        inputs={"soundtrack": inputs, "shots": shots},
+        project_id=project,
+        script_version_id=version,
+        actor_id=actor,
+        duration_ms=1000,
+    )
+    store = LocalStorage(tmp_path)
+    store.put(render_audio._key(project, version, actor, "narration", sha), io.BytesIO(raw))
+    pcm = render_audio.decode_pcm(raw, sha, 1000)
+
+    def check(text):
+        edited = [dict(shots[0], subtitle=text), shots[1]]
+        cues = timeline(text)
+        plan = render_audio.Soundtrack.model_validate(dict(inputs, words=cues)).plan(version)
+        plan.validate_timeline(edited)
+        render_audio._check_revision(store, base, edited, plan, pcm)
+
+    check(old + ".")
+    with pytest.raises(ValueError, match="台词"):
+        check(new)
+    # 510 ms quantizes to frame 15. The sample at 501 ms belongs to shot two.
+    pcm[501 * 48] *= -1
+    with pytest.raises(ValueError, match="采样"):
+        check(new)
+    pcm[501 * 48] *= -1
+    pcm[48] *= -1
+    if old == "Red 2.5 kg":
+        # The new colour cannot mask an unchanged spoken weight. The final
+        # punctuation alone does not require a third word to be re-recorded.
+        with pytest.raises(ValueError, match="台词"):
+            check(new)
+        pcm[151 * 48] *= -1
+    check(new)

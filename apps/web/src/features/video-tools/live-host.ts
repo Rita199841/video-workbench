@@ -240,6 +240,7 @@ export interface RenderReview {
     start_ms: number;
     end_ms: number;
     subtitle: string;
+    voiceover: string;
     asset_version_id: string;
   }[];
   events: ReviewEvent[];

@@ -407,18 +407,22 @@ def _verify(
     if voiced:
         sound = streams[1]
         try:
-            duration, offset = float(sound["duration"]), float(sound["start_time"])
+            starts = (0.0, float(streams[0]["start_time"]), float(sound["start_time"]))
+            durations = (frames / FPS, float(streams[0]["duration"]), float(sound["duration"]))
         except (KeyError, TypeError, ValueError) as exc:
-            raise RuntimeError("无法校验混音时长和起始偏移。") from exc
+            raise RuntimeError("无法校验画面与混音的时长和起始偏移。") from exc
+        # Compare both streams with each other and the planned cut. Decoded PCM
+        # has no timestamps, and equal durations alone do not guarantee alignment.
+        ends = tuple(start + length for start, length in zip(starts, durations, strict=True))
         if (
             sound.get("codec_type") != "audio"
             or sound.get("codec_name") != "aac"
-            or not isfinite(duration)
-            or not isfinite(offset)
-            or abs(duration - frames / FPS) > 1 / FPS
-            or abs(offset) > 1 / FPS
+            or any(
+                not all(map(isfinite, times)) or max(times) - min(times) > 1 / FPS + 1e-6
+                for times in (starts, durations, ends)
+            )
         ):
-            raise RuntimeError("请检查混音时长和起始偏移。")
+            raise RuntimeError("请检查画面与混音的时长和起止偏移。")
     _decode(directory, ffmpeg, frames, voiced=voiced)
 
 

@@ -76,6 +76,7 @@ class ReviewShot(BaseModel):
     start_ms: int
     end_ms: int
     subtitle: str
+    voiceover: str
     asset_version_id: UUID
 
 
@@ -113,6 +114,7 @@ def _shots(row: RenderRun) -> list[ReviewShot]:
                 end_ms=end,
                 asset_version_id=shot["asset_version_id"],
                 subtitle=shot["subtitle"],
+                voiceover=shot.get("voiceover", ""),
             )
         )
         start = end

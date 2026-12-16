@@ -133,7 +133,12 @@ def test_reject_invalid_audio_before_export(session, case):
     if case == "hash":
         _tone(music, 40)
     elif case in {"duplicate", "same_pcm"}:
-        music.write_bytes(voice.read_bytes() + (b"metadata" if case == "same_pcm" else b""))
+        content = bytearray(voice.read_bytes())
+        if case == "same_pcm":
+            # A valid extra RIFF chunk changes the file hash but not the samples.
+            content[36:36] = b"JUNK" + struct.pack("<I", 8) + b"metadata"
+            struct.pack_into("<I", content, 4, len(content) - 8)
+        music.write_bytes(content)
     elif case == "short":
         _tone(music, 80, ms=999)
     elif case == "rate":
@@ -145,7 +150,7 @@ def test_reject_invalid_audio_before_export(session, case):
         data["narration"]["sha256"] = _digest(voice)
     if case != "hash":
         data["score"]["sha256"] = _digest(music)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="相同的采样" if case == "same_pcm" else None):
         prepare(root, shots, AudioPlan.model_validate(data), voice, music)
     assert not list((root / "assets").iterdir())
 
@@ -171,17 +176,26 @@ def test_compile_word_windows_instead_of_full_shot_titles(session, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "change",
+    ("video_change", "audio_change"),
     [
-        {"codec_name": "mp3"},
-        {"duration": "0.8"},
-        {"duration": "NaN"},
-        {"start_time": "0.09"},
-        {"start_time": None},
-        {"start_time": "N/A"},
+        ({}, {"codec_name": "mp3"}),
+        ({}, {"duration": "0.8"}),
+        ({}, {"duration": "NaN"}),
+        ({}, {"start_time": "0.09"}),
+        ({}, {"start_time": None}),
+        ({}, {"start_time": "N/A"}),
+        ({"start_time": "NaN"}, {}),
+        ({"duration": "N/A"}, {}),
+        ({"duration": "0.8"}, {}),
+        # Each start is within one frame of zero but they differ by 40 ms.
+        ({"start_time": "-0.02"}, {"start_time": "0.02", "duration": "0.98"}),
+        # A small offset and excess duration can add up to a late ending.
+        ({}, {"start_time": "0.02", "duration": "1.02"}),
+        # Both ends are close to the target, but over one frame apart.
+        ({"start_time": "0.01", "duration": "1.01"}, {"start_time": "-0.01", "duration": "0.99"}),
     ],
 )
-def test_reject_invalid_mixed_track(tmp_path, monkeypatch, change):
+def test_reject_invalid_mixed_track(tmp_path, monkeypatch, video_change, audio_change):
     video = dict(
         codec_type="video",
         codec_name="h264",
@@ -189,9 +203,12 @@ def test_reject_invalid_mixed_track(tmp_path, monkeypatch, change):
         height=1280,
         avg_frame_rate="30/1",
         nb_frames="30",
+        duration="1",
+        start_time="0",
     )
     audio = dict(codec_type="audio", codec_name="aac", duration="1", start_time="0")
-    audio.update(change)
+    video.update(video_change)
+    audio.update(audio_change)
 
     def probe(directory, *args):
         assert args[0] == "ffprobe"
@@ -200,6 +217,45 @@ def test_reject_invalid_mixed_track(tmp_path, monkeypatch, change):
     monkeypatch.setattr(hypit, "_run", probe)
     with pytest.raises(RuntimeError, match="混音"):
         hypit._verify(tmp_path, "ffmpeg", "ffprobe", 30, voiced=True)
+
+
+@pytest.mark.skipif(
+    not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="Requires FFmpeg and FFprobe"
+)
+@pytest.mark.parametrize("video_offset", ["0", "0.5"])
+def test_verify_mixed_video_timing(tmp_path, video_offset):
+    if "libx264 " not in hypit._run(tmp_path, "ffmpeg", "-hide_banner", "-encoders"):
+        pytest.skip("Requires libx264 to create H.264 samples")
+    hypit._run(
+        tmp_path,
+        "ffmpeg",
+        "-v",
+        "error",
+        "-itsoffset",
+        video_offset,
+        "-f",
+        "lavfi",
+        "-i",
+        "color=blue:size=720x1280:rate=30:duration=1",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=350:r=48000:duration=1",
+        "-fps_mode",
+        "passthrough",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-c:a",
+        "aac",
+        "final.mp4",
+    )
+    if video_offset == "0":
+        hypit._verify(tmp_path, "ffmpeg", "ffprobe", 30, voiced=True)
+    else:
+        with pytest.raises(RuntimeError, match="起止偏移"):
+            hypit._verify(tmp_path, "ffmpeg", "ffprobe", 30, voiced=True)
 
 
 def test_reject_split_english_word(session):

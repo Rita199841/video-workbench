@@ -113,6 +113,7 @@ export function ReviewPanel({ session, story, run, video, title, canRevise, upda
     return review.shots.map((s, i) => ({
       duration_ms: story.latest!.shots[i].duration_ms,
       subtitle: s.number === shot?.number ? confirm.subtitle : s.subtitle,
+      voiceover: s.number === shot?.number && confirm.subtitle !== s.subtitle ? confirm.subtitle : s.voiceover,
     }));
   }, [review, story.latest, confirm, shot]);
 

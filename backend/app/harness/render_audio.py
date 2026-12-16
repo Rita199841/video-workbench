@@ -3,6 +3,7 @@
 import hashlib
 import io
 from array import array
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Annotated, Literal, Self
 from uuid import UUID, uuid5
@@ -15,15 +16,17 @@ from app import assets
 from app.auth import DB, Account, active_session, log_event, membership, require_editor
 from app.harness import paid, storyboard
 from app.harness.analysis_schema import Approval, Input
-from app.harness.story_schema import _plain
 from app.integrations.hypit_audio import (
+    FPS,
     MAX_BYTES,
+    RATE,
     SAMPLES_PER_MS,
     AudioPlan,
     Stem,
     Word,
     check_signals,
     decode_pcm,
+    frame_at,
 )
 from app.integrations.storage import StorageAdapter
 from app.models import RenderRun
@@ -177,19 +180,37 @@ def _check_revision(
     )
     with store.open(key) as source:
         prior = decode_pcm(source.read(MAX_BYTES + 1), old.narration.sha256, base.duration_ms)
-    start = sum(s["duration_ms"] for s in shots[: number - 1]) * SAMPLES_PER_MS
-    end = start + shots[number - 1]["duration_ms"] * SAMPLES_PER_MS
+    # Match the cumulative frame boundaries used by SVML and the review player.
+    elapsed = sum(s["duration_ms"] for s in shots[: number - 1])
+    start = frame_at(elapsed) * (RATE // FPS)
+    end = frame_at(elapsed + shots[number - 1]["duration_ms"]) * (RATE // FPS)
     if voice[:start] != prior[:start] or voice[end:] != prior[end:]:
         raise ValueError("单镜返修不能改动其他镜头的配音采样。")
 
-    def spoken(text: str) -> list[str]:
-        return [word for part in text.split() if (word := _plain(part))]
+    def spoken(words: list[Word]) -> list[str]:
+        # Ignore only sentence-final punctuation, never decimals or signs.
+        tokens = [w.text for w in words]
+        tokens[-1] = tokens[-1].rstrip(".!?\u3002\uff01\uff1f")
+        return tokens
 
-    if (
-        spoken(shots[number - 1]["subtitle"]) != spoken(previous[number - 1]["subtitle"])
-        and voice[start:end] == prior[start:end]
-    ):
-        raise ValueError("台词已改变。请提供该镜更新后的配音。")
+    def changed(word: Word) -> bool:
+        lo = max(start, word.start_ms * SAMPLES_PER_MS)
+        hi = min(end, word.end_ms * SAMPLES_PER_MS)
+        return voice[lo:hi] != prior[lo:hi]
+
+    before = [w for w in old.words if w.shot_number == number]
+    after = [w for w in plan.words if w.shot_number == number]
+    left, right = spoken(before), spoken(after)
+    for tag, i, j, k, m in SequenceMatcher(None, left, right, autojunk=False).get_opcodes():
+        if tag == "equal":
+            continue
+        # A split/merge of the same text (e.g. nowhere -> now here) spans one retake.
+        # For distinct words check each cue, even in a contiguous replacement.
+        windows = before[i:j] if tag == "delete" else after[k:m]
+        split_merge = j - i != m - k and "".join(left[i:j]) == "".join(right[k:m])
+        required = any if split_merge else all
+        if not required(changed(w) for w in windows):
+            raise ValueError("台词已改变。请提供对应词段更新后的配音。")
 
 
 def preflight(
