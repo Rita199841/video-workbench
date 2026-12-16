@@ -1,6 +1,6 @@
 # Video Workbench
 
-面向内部团队的短视频创意与生产工作台。当前入口展示一个虚构商品项目和 API 连接状态。后续业务范围见 [MVP v0.3](docs/MVP.md)，初始化验收见 [启动报告](docs/bootstrap-report.md)。
+面向内部团队的短视频创意与生产工作台。两条生产线的分工、资源共享、审核与联调见[视频工作台架构与协作规范 v0.2](docs/workbench-integration.md)。产品范围与分阶段验收见 [MVP v0.3](docs/MVP.md)，初始化验收见[启动报告](docs/bootstrap-report.md)。
 
 ## 环境与版本
 
