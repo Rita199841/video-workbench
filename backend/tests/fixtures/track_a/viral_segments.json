@@ -1,0 +1,27 @@
+{
+  "source_id": "demo",
+  "duration": 4.0,
+  "creator": "example",
+  "language": "en",
+  "data_status": "unmeasured",
+  "segments": [
+    {
+      "start_sentence": 1,
+      "role": "Hook",
+      "category_code": "SCN",
+      "visual": "镜头展示空桌面。",
+      "technique": "演示",
+      "evidence": "台词",
+      "why_effective": "说明摆放位置。"
+    },
+    {
+      "start_sentence": 2,
+      "role": "CTA",
+      "category_code": "CTA",
+      "visual": "指向桌角。",
+      "technique": "演示",
+      "evidence": "台词",
+      "why_effective": "说明摆放位置。"
+    }
+  ]
+}
