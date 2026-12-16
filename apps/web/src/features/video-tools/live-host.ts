@@ -92,6 +92,9 @@ export interface AnalysisReport {
 
 export interface AnalysisRun {
   id: string;
+  actor_id: string;
+  request_key: string;
+  confirmed_by: string | null;
   item_id: string;
   asset_version_id: string;
   status: "queued" | "running" | "waiting_review" | "confirmed" | "failed" | "needs_reconciliation";
@@ -114,6 +117,52 @@ export interface AnalysisPage {
   reserve_cents: number;
   budget: Balance;
   runs: AnalysisRun[];
+}
+
+export interface StoryBrief {
+  product: Product;
+  claims: string[];
+  forbidden: string[];
+  audience: string;
+  language: string;
+  duration_sec: number;
+  aspect_ratio: "9:16";
+  content_format: "demo" | "ugc" | "talking_head";
+}
+
+export interface StoryShot {
+  mode: "real_clip";
+  reference_shot: number;
+  duration_ms: number;
+  purpose: string;
+  visual: string;
+  voiceover: string;
+  subtitle: string;
+  asset_version_id: string;
+  claims: string[];
+  acceptance_notes: string;
+}
+
+export interface StoryVersion {
+  id: string;
+  run_id: string;
+  version: number;
+  actor_id: string;
+  created_at: string;
+  shots: StoryShot[];
+  issues: string[];
+}
+
+export interface StoryRun extends Omit<AnalysisRun, "item_id" | "asset_version_id" | "report" | "confirmed_report"> {
+  project_id: string;
+  analysis_id: string;
+  brief: StoryBrief;
+  asset_version_ids: string[];
+  latest: StoryVersion | null;
+}
+
+export interface StoryPage extends Omit<AnalysisPage, "runs"> {
+  runs: StoryRun[];
 }
 
 function asset(row: AssetRow): Asset {
@@ -217,6 +266,22 @@ export async function login(origin: string, username: string, password: string) 
       })),
     confirmVideoAnalysis: (id: string, report: AnalysisReport) =>
       call<AnalysisRun>("/video-analysis/" + id + "/confirm", json("POST", { report, confirmed: true })),
+    storyboards: (analysis: string, offset: number, limit: number) =>
+      call<StoryPage>("/video-analysis/" + analysis + "/storyboards?offset=" + offset + "&limit=" + limit),
+    startStoryboard: (analysis: string, key: string, quote: StoryPage, brief: StoryBrief, ids: string[]) =>
+      call<StoryRun>("/video-analysis/" + analysis + "/storyboards", json("POST", {
+        request_key: key, brief, asset_version_ids: ids, brief_confirmed: true, allow_external: true,
+        approved_provider: quote.provider, approved_model: quote.model,
+        approved_reserve_cents: quote.reserve_cents,
+      })),
+    storyboardVersions: (run: string, offset: number, limit: number) =>
+      call<StoryVersion[]>("/storyboards/" + run + "/versions?offset=" + offset + "&limit=" + limit),
+    saveStoryboard: (run: string, key: string, previous: number, shots: StoryShot[]) =>
+      call<StoryVersion>("/storyboards/" + run + "/versions", json("POST", {
+        request_key: key, previous_version: previous, shots,
+      })),
+    confirmStoryboard: (run: string, version: string) =>
+      call<StoryRun>("/storyboards/" + run + "/confirm", json("POST", { version_id: version, confirmed: true })),
     entries: (id: string) => call<Charge[]>("/projects/" + id + "/cost-entries"),
     register: (id: string, input: ChargeInput) =>
       call<Charge>("/projects/" + id + "/cost-entries", json("POST", input)),

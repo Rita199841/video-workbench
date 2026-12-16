@@ -7,6 +7,7 @@ import { canEdit, money } from "../video-tools/host-adapter";
 import type { AnalysisPage, AnalysisReport, AnalysisRun, AnalysisShot, LiveSession } from "../video-tools/live-host";
 import type { Asset } from "../video-tools/types";
 import { useVideoTools } from "../video-tools/VideoToolsProvider";
+import { Storyboard, type StoryGuard } from "./Storyboard";
 import "./video-analysis.css";
 
 const statuses = {
@@ -52,6 +53,8 @@ export function VideoAnalysis({ itemId, asset, session, close }: Props) {
   const [consent, setConsent] = useState(false);
   const requestKey = useRef<string | undefined>(undefined);
   const [draft, setDraft] = useState<AnalysisReport>();
+  const [story, setStory] = useState(false);
+  const storyGuard = useRef<StoryGuard>(null);
   const run = page?.runs.find(r => r.id === selected) ?? page?.runs[0];
 
   useEffect(() => {
@@ -69,7 +72,7 @@ export function VideoAnalysis({ itemId, asset, session, close }: Props) {
     };
   }, [session, asset.versionId]);
 
-  const paused = !!draft || busy;
+  const paused = !!draft || busy || story;
   useEffect(() => {
     if (paused) return;
     let active = true;
@@ -80,6 +83,10 @@ export function VideoAnalysis({ itemId, asset, session, close }: Props) {
         if (!active) return;
         if (next.runs.some(r => r.item_id !== itemId || r.asset_version_id !== asset.versionId)) {
           throw new Error("报告与原片版本不一致，请重新打开。");
+        }
+        // A lost submit response may already have created a chargeable task.
+        if (requestKey.current && next.runs.some(r => r.request_key === requestKey.current)) {
+          requestKey.current = undefined;
         }
         setPage(next);
         setIssue("");
@@ -153,8 +160,9 @@ export function VideoAnalysis({ itemId, asset, session, close }: Props) {
 
   const block = page && gate(page, editor);
   const active = page?.runs.some(processing);
-  return <Modal open title={"AI 智能拆解 · " + project.name} width={1080} footer={null} centered
-    onCancel={() => leave(close)} closable={!busy} keyboard={!busy} mask={{ closable: false }}>
+  const source = story && run?.status === "confirmed" && run.confirmed_report;
+  return <Modal open title={(source ? "原创分镜" : "AI 智能拆解") + " · " + project.name} width={1080} footer={null} centered
+    onCancel={() => source ? storyGuard.current?.leave(close) : leave(close)} closable={!busy} keyboard={!busy} mask={{ closable: false }}>
     <div className="vt-analysis vt-drawer">
       <aside className="vt-stack">
         <video ref={player} src={clip} controls aria-label="智能拆解原片"
@@ -166,7 +174,14 @@ export function VideoAnalysis({ itemId, asset, session, close }: Props) {
           <div><b>{asset.name}</b><p className="vt-muted">版本 {asset.versionId.slice(0, 8)} · {duration} ms</p></div>
           <Button size="small" disabled={!ready} onClick={() => seek(0)}>定位开场</Button>
         </div>
-        {page && <section className="vt-box dark">
+        {source ? <section className="vt-box dark">
+          <div className="vt-row">
+            <strong>已锁定拆解 · {source.shots.length} 镜</strong>
+            <Button id="vt-story-back" size="small" disabled={busy}
+              onClick={() => storyGuard.current?.leave(() => setStory(false))}>返回拆解</Button>
+          </div>
+          <p className="vt-muted vt-story-hook">{source.hook}</p>
+        </section> : page && <section className="vt-box dark">
           <div className="vt-row">
             <strong>Swanyo</strong>
             <span className="vt-muted">{page.model || "未配置模型"}</span>
@@ -183,7 +198,8 @@ export function VideoAnalysis({ itemId, asset, session, close }: Props) {
             onClick={() => { setQuote(page); setConsent(false); }}>发起 AI 拆解</Button>
         </section>}
       </aside>
-      <div className="vt-stack">
+      {source && run ? <Storyboard key={run.id} ref={storyGuard} session={session} analysisId={run.id}
+        referenceVersionId={asset.versionId} report={source} seek={seek} ready={ready} /> : <div className="vt-stack">
         <div className="vt-inline">
           <Select aria-label="AI 拆解记录" placeholder="暂无拆解记录" disabled={!run || busy || loading}
             style={{ flex: "1 1 220px", minWidth: 0 }} value={run?.id}
@@ -206,6 +222,9 @@ export function VideoAnalysis({ itemId, asset, session, close }: Props) {
               {typeof run.usage.amount_usd === "string" && <span>回执 USD {run.usage.amount_usd}</span>}
               {run.charge_id && <span className="vt-muted">费用 {run.charge_id.slice(0, 8)}</span>}
             </div>
+            {run.status === "confirmed" && run.confirmed_report &&
+              <Button id="vt-story-open" type="primary" disabled={busy || !!issue}
+                onClick={() => setStory(true)}>原创分镜</Button>}
             {run.error && <Alert type="warning" showIcon title={run.error} />}
             {processing(run) && <Spin tip="获取拆解状态"><div style={{ height: 128 }} /></Spin>}
             {run.report && <ReportEditor key={run.id} original={run.report} locked={run.confirmed_report}
@@ -213,7 +232,7 @@ export function VideoAnalysis({ itemId, asset, session, close }: Props) {
               editable={editor && !busy && !issue && run.status === "waiting_review"}
               confirm={confirm} />}
           </>}
-      </div>
+      </div>}
     </div>
     <Modal title="确认视频外发与费用" open={!!quote} okText="确认外发并预留" cancelText="取消"
       okButtonProps={{ disabled: !consent || busy }} onOk={start}

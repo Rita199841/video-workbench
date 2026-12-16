@@ -3,4 +3,6 @@
 按 MVP 为业务步骤提供 Skill 注册、上下文装配、执行、人工暂停与恢复接口。
 实现时复用任务、权限、预算和审核服务，并记录输入与 Skill 版本。
 [视频拆解](../../../skills/video-analysis/SKILL.md) 由 `video_analysis.py` 调度，`analysis_schema.py` 校验报告与人工确认稿。
-该流程使用固定入口。通用 Skill 注册与跨步骤调度仍待接入。
+[原创分镜](../../../skills/script-storyboard/SKILL.md) 由 `storyboard.py` 读取锁定拆解，`story_schema.py` 校验授权素材、逐镜内容和版本。
+两项任务通过 `paid.py` 共享项目互斥、外发前检查、单次执行、费用记录与超时恢复。
+目前使用固定入口。通用 Skill 注册与跨步骤调度仍待接入。
