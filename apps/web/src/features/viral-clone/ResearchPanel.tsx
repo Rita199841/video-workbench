@@ -7,6 +7,7 @@ import { canEdit, validUrl } from "../video-tools/host-adapter";
 import type { Evidence, LiveSession, Observation, Source } from "../video-tools/live-host";
 import type { Asset } from "../video-tools/types";
 import { useVideoTools } from "../video-tools/VideoToolsProvider";
+import { VideoAnalysis } from "./VideoAnalysis";
 
 const pageSize = 50;
 
@@ -30,6 +31,7 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
   const [waiting, setWaiting] = useState<Source[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [sheet, setSheet] = useState<Sheet>();
+  const [analysis, setAnalysis] = useState<Source>();
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
@@ -53,6 +55,18 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
     setHasMore(page.length > pageSize);
   }
 
+  async function openAnalysis() {
+    if (!reference) return;
+    const row = await execute(() => session.registerSource(project.id, url, reference.versionId),
+      { refreshProject: false });
+    if (!row) return;
+    if (row.project_id !== project.id || row.asset_version_id !== reference.versionId) {
+      message.error("参考版本已变更，请重新选择。");
+      return;
+    }
+    setAnalysis(row);
+  }
+
   async function register() {
     const result = await execute(async () => {
       const row = await session.registerSource(project.id, url, reference?.versionId);
@@ -74,7 +88,10 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
   }
 
   return <>
-    <Button block type={reference ? "primary" : "default"} disabled={busy || !validUrl(url)}
+    <Button type="primary" block disabled={busy || !reference || !validUrl(url)} onClick={openAnalysis}>
+      AI 智能拆解
+    </Button>
+    <Button block disabled={busy || !validUrl(url)}
       onClick={register}>
       {reference ? "打开逐镜拆解" : "保存参考链接"}
     </Button>
@@ -83,6 +100,9 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
       disabled={busy} value={null} onChange={value => { if (value) onSelect(value); }}
       options={waiting.map(item => ({ value: item.source_url, label: item.source_url }))} />}
     {hasMore && <Button type="link" disabled={busy} onClick={moreWaiting}>加载更多待补充来源</Button>}
+    {analysis && reference && analysis.asset_version_id === reference.versionId &&
+      <VideoAnalysis key={analysis.id} session={session} itemId={analysis.id}
+        asset={reference} close={() => setAnalysis(undefined)} />}
     {sheet && <EvidenceEditor sheet={sheet} session={session} close={() => setSheet(undefined)} />}
   </>;
 }

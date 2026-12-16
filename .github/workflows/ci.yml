@@ -87,6 +87,11 @@ jobs:
         run: |
           MEDIA_DIRECTORY="$RUNNER_TEMP/media" MEDIA_KEY_FILE="$RUNNER_TEMP/media.key" \
             docker compose -f infra/compose.yaml -f infra/compose.folder.yaml config --quiet
+      - name: Validate optional video analysis with private media
+        run: |
+          MEDIA_DIRECTORY="$RUNNER_TEMP/media" MEDIA_KEY_FILE="$RUNNER_TEMP/media.key" \
+            ANALYSIS_KEY_FILE="$RUNNER_TEMP/swanyo.key" \
+            docker compose -f infra/compose.yaml -f infra/compose.folder.yaml -f infra/compose.analysis.yaml config --quiet
       - run: docker compose up -d --build --wait --wait-timeout 120
       - run: >
           docker compose exec -T api python -m app.smoke

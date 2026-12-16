@@ -1,0 +1,34 @@
+# Optional overlay. No credentials are baked into images or sent to Next.js.
+x-analysis: &analysis
+  environment:
+    CREATIVE_PROVIDER: ${CREATIVE_PROVIDER:-swanyo}
+    SWANYO_BASE_URL: ${SWANYO_BASE_URL:-https://model.swanyo.com/v1}
+    SWANYO_ANALYSIS_MODEL: ${SWANYO_ANALYSIS_MODEL:-gemini-3.7-flash}
+    SWANYO_API_KEY_FILE: /run/secrets/swanyo.key
+    CREATIVE_ANALYSIS_RESERVE_CENTS: ${CREATIVE_ANALYSIS_RESERVE_CENTS:-0}
+    WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:3000}
+  volumes:
+    - type: bind
+      source: ${ANALYSIS_KEY_FILE:?Set ANALYSIS_KEY_FILE to a private absolute key file}
+      target: /run/secrets/swanyo.key
+      read_only: true
+      bind:
+        create_host_path: false
+
+services:
+  api:
+    <<: *analysis
+  worker:
+    <<: *analysis
+  web:
+    environment:
+      VIDEO_TOOLS_API_ORIGIN: ${VIDEO_TOOLS_API_ORIGIN:-http://127.0.0.1:8000}
+  analysis-scheduler:
+    image: video-workbench-backend:local
+    command: ["celery", "-A", "app.workers.celery_app:celery_app", "beat", "-s", "/tmp/analysis-beat"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    depends_on:
+      worker:
+        condition: service_healthy

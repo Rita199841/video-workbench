@@ -87,6 +87,24 @@
         "title": "AssetView",
         "type": "object"
       },
+      "Confirm": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "report": {
+            "$ref": "#/components/schemas/Report"
+          }
+        },
+        "required": [
+          "report",
+          "confirmed"
+        ],
+        "title": "Confirm",
+        "type": "object"
+      },
       "Credentials": {
         "properties": {
           "password": {
@@ -106,6 +124,46 @@
           "password"
         ],
         "title": "Credentials",
+        "type": "object"
+      },
+      "Dashboard": {
+        "properties": {
+          "budget": {
+            "$ref": "#/components/schemas/Summary"
+          },
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "reserve_cents": {
+            "title": "Reserve Cents",
+            "type": "integer"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunView"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "configured",
+          "provider",
+          "model",
+          "reserve_cents",
+          "budget",
+          "runs"
+        ],
+        "title": "Dashboard",
         "type": "object"
       },
       "Draft": {
@@ -605,6 +663,49 @@
         "title": "ProjectView",
         "type": "object"
       },
+      "Report": {
+        "additionalProperties": false,
+        "properties": {
+          "adaptation": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Adaptation",
+            "type": "string"
+          },
+          "hook": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Hook",
+            "type": "string"
+          },
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/Shot"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Shots",
+            "type": "array"
+          },
+          "summary": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hook",
+          "summary",
+          "adaptation",
+          "shots"
+        ],
+        "title": "Report",
+        "type": "object"
+      },
       "ReviewCharge": {
         "additionalProperties": false,
         "properties": {
@@ -639,6 +740,156 @@
           "reason"
         ],
         "title": "ReviewCharge",
+        "type": "object"
+      },
+      "RunView": {
+        "properties": {
+          "actor_id": {
+            "format": "uuid",
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "asset_version_id": {
+            "format": "uuid",
+            "title": "Asset Version Id",
+            "type": "string"
+          },
+          "charge_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Charge Id"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "confirmed_report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Report"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Report"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reserve_cents": {
+            "title": "Reserve Cents",
+            "type": "integer"
+          },
+          "skill_version": {
+            "title": "Skill Version",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "waiting_review",
+              "confirmed",
+              "failed",
+              "needs_reconciliation"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "usage": {
+            "additionalProperties": true,
+            "title": "Usage",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "item_id",
+          "asset_version_id",
+          "actor_id",
+          "skill_version",
+          "status",
+          "provider",
+          "model",
+          "reserve_cents",
+          "charge_id",
+          "usage",
+          "report",
+          "confirmed_report",
+          "confirmed_by",
+          "error",
+          "created_at",
+          "confirmed_at"
+        ],
+        "title": "RunView",
         "type": "object"
       },
       "Segment": {
@@ -687,6 +938,94 @@
         "title": "Segment",
         "type": "object"
       },
+      "Shot": {
+        "additionalProperties": false,
+        "properties": {
+          "audio": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Audio",
+            "type": "string"
+          },
+          "dialogue": {
+            "maxLength": 1000,
+            "pattern": "^[^\\x00]*$",
+            "title": "Dialogue",
+            "type": "string"
+          },
+          "end_ms": {
+            "maximum": 300000.0,
+            "minimum": 1.0,
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "hypothesis": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Hypothesis",
+            "type": "string"
+          },
+          "purpose": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Purpose",
+            "type": "string"
+          },
+          "rhythm": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Rhythm",
+            "type": "string"
+          },
+          "start_ms": {
+            "minimum": 0.0,
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "subtitle": {
+            "maxLength": 1000,
+            "pattern": "^[^\\x00]*$",
+            "title": "Subtitle",
+            "type": "string"
+          },
+          "transition": {
+            "maxLength": 1000,
+            "pattern": "^[^\\x00]*$",
+            "title": "Transition",
+            "type": "string"
+          },
+          "uncertain": {
+            "title": "Uncertain",
+            "type": "boolean"
+          },
+          "visual": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Visual",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_ms",
+          "end_ms",
+          "visual",
+          "dialogue",
+          "subtitle",
+          "transition",
+          "audio",
+          "rhythm",
+          "purpose",
+          "hypothesis",
+          "uncertain"
+        ],
+        "title": "Shot",
+        "type": "object"
+      },
       "Source": {
         "additionalProperties": false,
         "properties": {
@@ -714,6 +1053,52 @@
           "source_url"
         ],
         "title": "Source",
+        "type": "object"
+      },
+      "Start": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_external": {
+            "title": "Allow External",
+            "type": "boolean"
+          },
+          "approved_model": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Approved Model",
+            "type": "string"
+          },
+          "approved_provider": {
+            "const": "swanyo",
+            "title": "Approved Provider",
+            "type": "string"
+          },
+          "approved_reserve_cents": {
+            "maximum": 1000000000.0,
+            "minimum": 1.0,
+            "title": "Approved Reserve Cents",
+            "type": "integer"
+          },
+          "asset_version_id": {
+            "format": "uuid",
+            "title": "Asset Version Id",
+            "type": "string"
+          },
+          "request_key": {
+            "format": "uuid",
+            "title": "Request Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_key",
+          "asset_version_id",
+          "approved_provider",
+          "approved_model",
+          "approved_reserve_cents",
+          "allow_external"
+        ],
+        "title": "Start",
         "type": "object"
       },
       "StartUpload": {
@@ -2013,6 +2398,133 @@
         ]
       }
     },
+    "/api/v1/research-items/{item_id}/video-analysis": {
+      "get": {
+        "operationId": "history_api_v1_research_items__item_id__video_analysis_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "History",
+        "tags": [
+          "video-analysis"
+        ]
+      },
+      "post": {
+        "operationId": "start_api_v1_research_items__item_id__video_analysis_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Start"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start",
+        "tags": [
+          "video-analysis"
+        ]
+      }
+    },
     "/api/v1/uploads": {
       "post": {
         "operationId": "start_api_v1_uploads_post",
@@ -2156,6 +2668,64 @@
         "summary": "Transfer",
         "tags": [
           "assets"
+        ]
+      }
+    },
+    "/api/v1/video-analysis/{run_id}/confirm": {
+      "post": {
+        "operationId": "confirm_api_v1_video_analysis__run_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Confirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm",
+        "tags": [
+          "video-analysis"
         ]
       }
     }
