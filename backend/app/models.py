@@ -166,6 +166,38 @@ class TrackARun(Identity, Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class TrackAMix(Identity, Base):
+    """A confirmed cut and its independent preview. Versions never overwrite earlier cuts."""
+
+    __tablename__ = "track_a_mixes"
+    __table_args__ = (
+        UniqueConstraint("run_id", "version"),
+        UniqueConstraint("run_id", "request_key"),
+        CheckConstraint("version > 0 AND frame_count > 0"),
+        CheckConstraint("status IN ('queued', 'running', 'waiting_review', 'failed')"),
+        CheckConstraint("(status = 'waiting_review') = (output_version_id IS NOT NULL)"),
+    )
+    run_id: Mapped[UUID] = mapped_column(ForeignKey("track_a_runs.id"))
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    version: Mapped[int]
+    request_key: Mapped[UUID]
+    input_hash: Mapped[str]
+    shots: Mapped[list[dict]] = mapped_column(JSON)
+    audio_version_id: Mapped[UUID | None] = mapped_column(ForeignKey("asset_versions.id"))
+    audio_rights: Mapped[str | None]
+    frame_count: Mapped[int]
+    status: Mapped[str] = mapped_column(index=True)
+    error: Mapped[str | None]
+    output_version_id: Mapped[UUID | None] = mapped_column(unique=True)
+    actual_frames: Mapped[list[int]] = mapped_column(JSON, default=list)
+    mp4_size: Mapped[int | None]
+    mp4_sha256: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class AuditEvent(Identity, Base):
     __tablename__ = "audit_events"
     __table_args__ = (

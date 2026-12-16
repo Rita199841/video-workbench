@@ -48,6 +48,8 @@ export interface DecodeDraft {
 
 export interface DecodeRun {
   id: string;
+  version: number;
+  previous_a_run_id: string | null;
   item_id: string;
   asset_version_id: string;
   created_at: string;
@@ -64,6 +66,34 @@ export interface DecodeRun {
   })[];
   inventory: DecodeDraft["inventory"];
   route: "A" | "B" | null;
+}
+
+export interface MixRequest {
+  request_key: string;
+  previous_mix_id: string | null;
+  shots: { slot: number; asset_version_id: string; start_ms: number }[];
+  audio_version_id: string | null;
+  audio_rights: string | null;
+  confirmed: true;
+}
+
+export interface Mix extends Pick<RenderRun, "id" | "project_id" | "status" | "error" | "created_at" |
+  "output_version_id" | "frame_count" | "mp4_size" | "mp4_sha256"> {
+  run_id: string;
+  version: number;
+  shots: (MixRequest["shots"][number] & { frames: number; category_code: string })[];
+  actual_frames: number[];
+  audio_version_id: string | null;
+  audio_rights: string | null;
+}
+
+export interface MixPage {
+  segments: { slot: number; frames: number; candidates: string[]; category_code: string }[];
+  items: Mix[];
+  latest_id: string | null;
+  has_more: boolean;
+  can_start: boolean;
+  blocked_reason: string | null;
 }
 
 export interface Observation {
@@ -347,13 +377,16 @@ export async function login(origin: string, username: string, password: string) 
     ...init, headers: { ...init?.headers, Authorization: "Bearer " + access_token },
   });
 
-  async function renderFile(run: RenderRun, file: RenderFile, signal: AbortSignal): Promise<Blob> {
+  async function renderFile(run: RenderRun | Mix, file: RenderFile, signal: AbortSignal): Promise<Blob> {
     if (!/^[a-zA-Z0-9_-]+$/.test(run.id) || run.status !== "waiting_review" || !run.output_version_id) {
       throw new Error("审核片尚未就绪。");
     }
     const { type, maxMiB } = renderFiles[file];
-    const max = maxMiB * 1024 * 1024;
-    const response = await fetch(origin + "/api/v1/renders/" + run.id + "/" + file, {
+    const localMix = "run_id" in run;
+    if (localMix && file !== "video") throw new Error("本地混剪仅支持 MP4 预览。");
+    const max = (localMix ? 32 : maxMiB) * 1024 * 1024;
+    const path = localMix ? "/track-a/mixes/" : "/renders/";
+    const response = await fetch(origin + "/api/v1" + path + run.id + "/" + file, {
       cache: "no-store", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
       headers: { Authorization: "Bearer " + access_token }, signal,
     });
@@ -435,12 +468,20 @@ export async function login(origin: string, username: string, password: string) 
         previous_version: previous, request_key: key, segments,
       })),
     latestDecode: (item: string) => call<DecodeRun | null>("/research-items/" + item + "/track-a"),
+    decodeVersion: (item: string, run: string) =>
+      call<DecodeRun>("/research-items/" + item + "/track-a/" + run),
     checkDecode: (item: string, version: string, previous: string | null, key: string, draft: DecodeDraft) =>
       call<DecodeRun>("/research-items/" + item + "/track-a", json("POST", {
         asset_version_id: version, previous_run_id: previous, request_key: key, ...draft,
       })),
     routeDecode: (item: string, run: string, route: "A" | "B") =>
       call<DecodeRun>("/research-items/" + item + "/track-a/" + run + "/route", json("POST", { route })),
+    mixes: (run: string, offset: number, signal: AbortSignal) =>
+      call<MixPage>("/track-a/" + run + "/mixes?offset=" + offset, { signal }),
+    startMix: (run: string, input: MixRequest) =>
+      call<Mix>("/track-a/" + run + "/mixes", {
+        ...json("POST", input), signal: AbortSignal.timeout(60000),
+      }),
     videoAnalysis: (item: string, offset: number, limit: number) =>
       call<AnalysisPage>("/research-items/" + item + "/video-analysis?offset=" + offset + "&limit=" + limit),
     startVideoAnalysis: (item: string, version: string, key: string, quote: AnalysisPage) =>

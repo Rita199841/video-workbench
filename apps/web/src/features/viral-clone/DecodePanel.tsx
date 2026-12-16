@@ -7,6 +7,7 @@ import { authorizedAssets, canEdit } from "../video-tools/host-adapter";
 import { sameSource, type DecodeDraft, type DecodeRun, type Evidence, type LiveSession } from "../video-tools/live-host";
 import type { Asset } from "../video-tools/types";
 import { useVideoTools } from "../video-tools/VideoToolsProvider";
+import { MixPanel } from "./MixPanel";
 import "./decode-panel.css";
 
 interface Props {
@@ -59,6 +60,7 @@ export function DecodePanel({ session, itemId, asset, video, initial, evidence, 
   const { message, modal } = App.useApp();
   const form = useRef<FormInstance<DecodeDraft>>(null);
   const [run, setRun] = useState(initial);
+  const [mixing, setMixing] = useState<DecodeRun>();
   const [editing, setEditing] = useState(!initial);
   const [dirty, setDirty] = useState(false);
   const [clip, setClip] = useState<string>();
@@ -125,8 +127,26 @@ export function DecodePanel({ session, itemId, asset, video, initial, evidence, 
         }
         setRun(next);
         if (route === "B") openB(next);
+        else setMixing(next);
       },
     });
+  }
+
+  async function previous(current: DecodeRun) {
+    const id = current.previous_a_run_id;
+    if (!id || busy) return;
+    const result = await execute(() => session.decodeVersion(itemId, id), { refreshProject: false });
+    if (!result) return;
+    if (result.id !== id || result.item_id !== itemId || result.asset_version_id !== asset.versionId ||
+        result.route !== "A" || result.version >= current.version) {
+      return message.error("预检记录与当前参考不匹配，请重新打开。");
+    }
+    setMixing(result);
+  }
+
+  if (mixing) {
+    return <MixPanel key={mixing.id} session={session} run={mixing} historical={mixing.id !== run?.id}
+      previous={() => previous(mixing)} back={() => setMixing(undefined)} close={close} />;
   }
 
   return <Modal open centered title="归因拆解与分流" width={1080} footer={null}
@@ -146,12 +166,12 @@ export function DecodePanel({ session, itemId, asset, video, initial, evidence, 
       </aside>
       {run && !editing ? <section className="vt-stack">
         <div className="vt-row">
-          <b>预检结果 · {run.segments.length} 段</b>
+          <b>预检结果 v{run.version} · {run.segments.length} 段</b>
           <span className="vt-muted">{new Date(run.created_at).toLocaleString("zh-CN")} · {run.id.slice(0, 8)}</span>
         </div>
         <Alert showIcon type={run.code === 0 ? "success" : "warning"}
           title={run.code === 0 ? "素材时长满足预检条件" : "有 " + run.segments.filter(s => !s.mix_ok).length + " 段缺料，A 线暂停"}
-          description={run.route === "A" ? "已选 A 线 · 等待人工确认配片、替代镜头及原声范围。" :
+          description={run.route === "A" ? "已选 A 线 · 可核对配片、确认原声范围或查看已渲染版本。" :
             run.route === "B" ? "已选 B 线 · 请在复刻流程核对并锁定报告，归因仅供参考。" :
             run.code === 3 ? "补充或调整素材后重检，也可保留拆解转 B 线。" : "请核对每段归因与替代提示后选择生产线。"} />
         <div className="vt-analysis-fields">
@@ -184,6 +204,8 @@ export function DecodePanel({ session, itemId, asset, video, initial, evidence, 
             <Button type="primary" disabled={busy || run.code !== 0} onClick={() => choose("A")}>A · 本地素材混剪</Button>
             <Button disabled={busy} onClick={() => choose("B")}>B · 爆款视频复刻</Button>
           </>}
+          {run.route === "A" && <Button type="primary" disabled={busy} onClick={() => setMixing(run)}>A 线配片与预览</Button>}
+          {run.previous_a_run_id && <Button disabled={busy} onClick={() => previous(run)}>查看历史混剪</Button>}
           {run.route === "B" && <Button type="primary" disabled={busy} onClick={() => openB(run)}>继续 B 线复刻</Button>}
         </div>
       </section> : !editor ? <Empty description="暂无预检记录，由项目编辑或管理员创建。" /> :
