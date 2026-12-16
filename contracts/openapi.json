@@ -192,6 +192,129 @@
         "title": "Brief",
         "type": "object"
       },
+      "Check": {
+        "additionalProperties": false,
+        "properties": {
+          "candidates": {
+            "title": "Candidates",
+            "type": "integer"
+          },
+          "category_code": {
+            "pattern": "^[A-Z][A-Z0-9_]{0,15}$",
+            "title": "Category Code",
+            "type": "string"
+          },
+          "end_ms": {
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "evidence": {
+            "enum": [
+              "视觉",
+              "台词",
+              "数据"
+            ],
+            "title": "Evidence",
+            "type": "string"
+          },
+          "longest_ms": {
+            "title": "Longest Ms",
+            "type": "integer"
+          },
+          "mix_ok": {
+            "title": "Mix Ok",
+            "type": "boolean"
+          },
+          "need_ms": {
+            "title": "Need Ms",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "钩子",
+              "铺垫",
+              "背书",
+              "对比",
+              "使用",
+              "CTA"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "integer"
+          },
+          "start_ms": {
+            "minimum": 0.0,
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "substitute": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Substitute"
+          },
+          "technique": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Technique",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Text",
+            "type": "string"
+          },
+          "visual": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Visual",
+            "type": "string"
+          },
+          "why_effective": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Why Effective",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_ms",
+          "text",
+          "role",
+          "category_code",
+          "visual",
+          "technique",
+          "evidence",
+          "why_effective",
+          "slot",
+          "end_ms",
+          "need_ms",
+          "longest_ms",
+          "candidates",
+          "mix_ok",
+          "reason",
+          "substitute"
+        ],
+        "title": "Check",
+        "type": "object"
+      },
       "Confirm": {
         "additionalProperties": false,
         "properties": {
@@ -269,6 +392,142 @@
           "runs"
         ],
         "title": "Dashboard",
+        "type": "object"
+      },
+      "DecodeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_version_id": {
+            "format": "uuid",
+            "title": "Asset Version Id",
+            "type": "string"
+          },
+          "inventory": {
+            "items": {
+              "$ref": "#/components/schemas/Stock"
+            },
+            "maxItems": 100,
+            "title": "Inventory",
+            "type": "array"
+          },
+          "previous_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Run Id"
+          },
+          "request_key": {
+            "format": "uuid",
+            "title": "Request Key",
+            "type": "string"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Segments",
+            "type": "array"
+          }
+        },
+        "required": [
+          "request_key",
+          "asset_version_id",
+          "previous_run_id",
+          "segments",
+          "inventory"
+        ],
+        "title": "DecodeRequest",
+        "type": "object"
+      },
+      "DecodeView": {
+        "properties": {
+          "asset_version_id": {
+            "format": "uuid",
+            "title": "Asset Version Id",
+            "type": "string"
+          },
+          "code": {
+            "enum": [
+              0,
+              3
+            ],
+            "title": "Code",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "engine": {
+            "title": "Engine",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "inventory": {
+            "items": {
+              "$ref": "#/components/schemas/Stock"
+            },
+            "title": "Inventory",
+            "type": "array"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "enum": [
+                  "A",
+                  "B"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "title": "Segments",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "segments",
+          "id",
+          "item_id",
+          "version",
+          "engine",
+          "asset_version_id",
+          "inventory",
+          "route",
+          "created_at"
+        ],
+        "title": "DecodeView",
         "type": "object"
       },
       "Draft": {
@@ -461,6 +720,24 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "Handoff": {
+        "additionalProperties": false,
+        "properties": {
+          "route": {
+            "enum": [
+              "A",
+              "B"
+            ],
+            "title": "Route",
+            "type": "string"
+          }
+        },
+        "required": [
+          "route"
+        ],
+        "title": "Handoff",
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "service": {
@@ -544,6 +821,83 @@
           "limit_cents"
         ],
         "title": "Limit",
+        "type": "object"
+      },
+      "Line": {
+        "additionalProperties": false,
+        "description": "An operator-provided sentence boundary and its attribution, never inferred from a URL.",
+        "properties": {
+          "category_code": {
+            "pattern": "^[A-Z][A-Z0-9_]{0,15}$",
+            "title": "Category Code",
+            "type": "string"
+          },
+          "evidence": {
+            "enum": [
+              "视觉",
+              "台词",
+              "数据"
+            ],
+            "title": "Evidence",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "钩子",
+              "铺垫",
+              "背书",
+              "对比",
+              "使用",
+              "CTA"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "start_ms": {
+            "minimum": 0.0,
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "technique": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Technique",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Text",
+            "type": "string"
+          },
+          "visual": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Visual",
+            "type": "string"
+          },
+          "why_effective": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Why Effective",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_ms",
+          "text",
+          "role",
+          "category_code",
+          "visual",
+          "technique",
+          "evidence",
+          "why_effective"
+        ],
+        "title": "Line",
         "type": "object"
       },
       "LockScript": {
@@ -1971,6 +2325,27 @@
           "size_bytes"
         ],
         "title": "StartUpload",
+        "type": "object"
+      },
+      "Stock": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_version_id": {
+            "format": "uuid",
+            "title": "Asset Version Id",
+            "type": "string"
+          },
+          "category_code": {
+            "pattern": "^[A-Z][A-Z0-9_]{0,15}$",
+            "title": "Category Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_version_id",
+          "category_code"
+        ],
+        "title": "Stock",
         "type": "object"
       },
       "StoryPage": {
@@ -3822,6 +4197,186 @@
         "summary": "Video",
         "tags": [
           "hypit-render"
+        ]
+      }
+    },
+    "/api/v1/research-items/{item_id}/track-a": {
+      "get": {
+        "operationId": "latest_api_v1_research_items__item_id__track_a_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DecodeView"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Latest Api V1 Research Items  Item Id  Track A Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Latest",
+        "tags": [
+          "track-a"
+        ]
+      },
+      "post": {
+        "operationId": "check_api_v1_research_items__item_id__track_a_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecodeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check",
+        "tags": [
+          "track-a"
+        ]
+      }
+    },
+    "/api/v1/research-items/{item_id}/track-a/{run_id}/route": {
+      "post": {
+        "operationId": "choose_api_v1_research_items__item_id__track_a__run_id__route_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Handoff"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecodeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Choose",
+        "tags": [
+          "track-a"
         ]
       }
     },

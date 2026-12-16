@@ -4,7 +4,7 @@ import { Alert, App, Button, Checkbox, Empty, Input, InputNumber, Modal, Select,
 import { useEffect, useRef, useState } from "react";
 
 import { canEdit, money } from "../video-tools/host-adapter";
-import type { AnalysisPage, AnalysisReport, AnalysisRun, AnalysisShot, LiveSession } from "../video-tools/live-host";
+import type { AnalysisPage, AnalysisReport, AnalysisRun, AnalysisShot, DecodeRun, LiveSession } from "../video-tools/live-host";
 import type { Asset } from "../video-tools/types";
 import { useVideoTools } from "../video-tools/VideoToolsProvider";
 import { Storyboard, type StoryGuard } from "./Storyboard";
@@ -28,13 +28,14 @@ function gate(page: AnalysisPage, editor: boolean) {
 }
 
 interface Props {
+  decode?: DecodeRun;
   itemId: string;
   asset: Asset;
   session: LiveSession;
   close: () => void;
 }
 
-export function VideoAnalysis({ itemId, asset, session, close }: Props) {
+export function VideoAnalysis({ itemId, asset, session, close, decode }: Props) {
   const { project, execute, busy } = useVideoTools();
   const { message, modal } = App.useApp();
   const editor = canEdit(project.role);
@@ -197,6 +198,18 @@ export function VideoAnalysis({ itemId, asset, session, close }: Props) {
           <Button type="primary" disabled={!!block || busy || loading || !!issue || !!offset || !!draft}
             onClick={() => { setQuote(page); setConsent(false); }}>发起 AI 拆解</Button>
         </section>}
+        {decode && <details className="vt-box dark" open>
+          <summary>归因参考 · {decode.segments.length} 段 · 待核对</summary>
+          <div className="vt-stack" style={{ maxHeight: "22vh", overflowY: "auto" }}>
+            {decode.segments.map(s => <div key={s.slot}>
+              <Button type="link" size="small" disabled={!ready} onClick={() => seek(s.start_ms)}>
+                第 {s.slot} 段 · {s.role} · {s.start_ms / 1000}s
+              </Button>
+              <p>{s.visual} · {s.text}</p>
+              <small className="vt-muted">{s.technique} · 效果假设 · {s.why_effective}</small>
+            </div>)}
+          </div>
+        </details>}
       </aside>
       {source && run ? <Storyboard key={run.id} ref={storyGuard} session={session} analysisId={run.id}
         referenceVersionId={asset.versionId} report={source} seek={seek} ready={ready} /> : <div className="vt-stack">

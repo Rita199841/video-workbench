@@ -30,6 +30,42 @@ export interface Source {
   status: "waiting_input" | "ready_for_annotation";
 }
 
+export interface DecodeSegment {
+  start_ms: number;
+  text: string;
+  role: "钩子" | "铺垫" | "背书" | "对比" | "使用" | "CTA";
+  category_code: string;
+  visual: string;
+  technique: string;
+  evidence: "视觉" | "台词" | "数据";
+  why_effective: string;
+}
+
+export interface DecodeDraft {
+  segments: DecodeSegment[];
+  inventory: { asset_version_id: string; category_code: string }[];
+}
+
+export interface DecodeRun {
+  id: string;
+  item_id: string;
+  asset_version_id: string;
+  created_at: string;
+  code: 0 | 3;
+  segments: (DecodeSegment & {
+    slot: number;
+    end_ms: number;
+    need_ms: number;
+    longest_ms: number;
+    candidates: number;
+    mix_ok: boolean;
+    reason: string;
+    substitute: string | null;
+  })[];
+  inventory: DecodeDraft["inventory"];
+  route: "A" | "B" | null;
+}
+
 export interface Observation {
   start_ms: number;
   end_ms: number;
@@ -398,6 +434,13 @@ export async function login(origin: string, username: string, password: string) 
       call<Evidence>("/research-items/" + id + "/versions", json("POST", {
         previous_version: previous, request_key: key, segments,
       })),
+    latestDecode: (item: string) => call<DecodeRun | null>("/research-items/" + item + "/track-a"),
+    checkDecode: (item: string, version: string, previous: string | null, key: string, draft: DecodeDraft) =>
+      call<DecodeRun>("/research-items/" + item + "/track-a", json("POST", {
+        asset_version_id: version, previous_run_id: previous, request_key: key, ...draft,
+      })),
+    routeDecode: (item: string, run: string, route: "A" | "B") =>
+      call<DecodeRun>("/research-items/" + item + "/track-a/" + run + "/route", json("POST", { route })),
     videoAnalysis: (item: string, offset: number, limit: number) =>
       call<AnalysisPage>("/research-items/" + item + "/video-analysis?offset=" + offset + "&limit=" + limit),
     startVideoAnalysis: (item: string, version: string, key: string, quote: AnalysisPage) =>
