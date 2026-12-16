@@ -16,11 +16,15 @@ case "${1:-}" in
   worker)
     exec uv run --directory backend --locked celery -A app.workers.celery_app:celery_app worker --concurrency=1 --loglevel=INFO
     ;;
+  render-worker)
+    exec uv run --directory backend --locked celery -A app.workers.celery_app:celery_app worker \
+      -Q hypit_render --pool=solo --concurrency=1 --hostname='hypit@%h' --loglevel=INFO
+    ;;
   web)
     exec pnpm --dir apps/web dev --hostname 127.0.0.1
     ;;
   *)
-    printf 'Usage: %s {infra|migrate|api|worker|web}\n' "$0" >&2
+    printf 'Usage: %s {infra|migrate|api|worker|render-worker|web}\n' "$0" >&2
     exit 2
     ;;
 esac

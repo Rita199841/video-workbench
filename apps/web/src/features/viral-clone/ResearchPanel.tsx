@@ -88,9 +88,14 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
   }
 
   return <>
-    <Button type="primary" block disabled={busy || !reference || !validUrl(url)} onClick={openAnalysis}>
-      AI 智能拆解
-    </Button>
+    <form id="vt-analysis-open" onSubmit={event => {
+      event.preventDefault();
+      if (!busy && reference && validUrl(url)) void openAnalysis();
+    }}>
+      <Button type="primary" block disabled={busy || !reference || !validUrl(url)} htmlType="submit">
+        AI 智能拆解
+      </Button>
+    </form>
     <Button block disabled={busy || !validUrl(url)}
       onClick={register}>
       {reference ? "打开逐镜拆解" : "保存参考链接"}

@@ -341,3 +341,20 @@ def confirm(run_id: UUID, data: LockScript, db: DB, account: Account) -> StoryVi
     log_event(db, member, "storyboard.confirmed", run.id, version_id=str(latest.id))
     db.flush()
     return _view(db, run)
+
+
+def locked_version(db: Session, run: StoryboardRun, version_id: UUID) -> ScriptVersion:
+    """Production can only consume the exact current, reviewed script."""
+    if run.status != "confirmed" or not run.confirmed_by or not run.confirmed_at:
+        raise HTTPException(409, "请先人工锁定分镜。")
+    latest = db.scalar(_versions(run.id).limit(1))
+    if not latest or latest.id != version_id or latest.issues:
+        raise HTTPException(409, "请选择当前任务已锁定的版本。")
+    analysis, pool = _inputs(db, run)
+    try:
+        issues = _checked(Plan(shots=latest.shots), run.brief, analysis, pool)
+    except ValueError as exc:
+        raise HTTPException(409, "分镜或授权素材已变更。") from exc
+    if issues:
+        raise HTTPException(409, "分镜未通过制作前复核。")
+    return latest

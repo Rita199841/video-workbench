@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.assets import storage
 from app.auth import engine
-from app.harness import storyboard, video_analysis
+from app.harness import renders, storyboard, video_analysis
 from app.workers.celery_app import celery_app
 
 
@@ -51,3 +51,23 @@ def recover_storyboards() -> None:
         pending = storyboard.recover(db)
     for rid in pending:
         storyboard.enqueue(rid)
+
+
+@celery_app.task(
+    name="video_workbench.render.execute",
+    ignore_result=True,
+    max_retries=0,
+    soft_time_limit=1500,
+    time_limit=1560,
+)
+def render_storyboard(run_id: str) -> None:
+    with Session(engine()) as db:
+        renders.execute(db, storage(), UUID(run_id))
+
+
+@celery_app.task(name="video_workbench.render.recover", ignore_result=True)
+def recover_renders() -> None:
+    with Session(engine()) as db:
+        pending = renders.recover(db)
+    for rid in pending:
+        renders.enqueue(rid)

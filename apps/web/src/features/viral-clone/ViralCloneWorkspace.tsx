@@ -155,7 +155,7 @@ function CloneForm({ refId }: { refId: string | null }) {
         {/* 中央 C 位：9:16 竖屏高清舞台 */}
         <section className="vt-stage-canvas">
           <div className="vt-stage-bar">
-            <span>9:16 竖屏高清舞台 · 1080×1920</span>
+            <span>{live ? "9:16 布局示意 · 实际成片见锁定分镜" : "9:16 竖屏高清舞台 · 1080×1920"}</span>
             <span className="vt-pill primary">正在预览：槽位 0{activeSlot + 1}（{currentSlot.range}）</span>
           </div>
 
@@ -190,41 +190,50 @@ function CloneForm({ refId }: { refId: string | null }) {
               <span className="vt-pill primary">{currentSlot.range}</span>
             </div>
             <div className="vt-muted">绑定素材：{ready ? currentClip?.name ?? "待选素材" : "待绑定参考 MP4"}</div>
-            <div className="vt-muted">词级字幕：{caption}（锚定新 TTS 配音）</div>
+            <div className="vt-muted">{live ? "示意字幕：" + caption : "词级字幕：" + caption + "（锚定新 TTS 配音）"}</div>
           </div>
 
           <div className="vt-box dark">
             <span className="vt-pane-title">声画与编译护栏</span>
             <span className="vt-pill success">✓ 不沿用原人声 / BGM</span>
             <span className="vt-pill">✓ 仅使用已授权素材填槽</span>
-            <span className="vt-pill">HyperFrames 队列并发 = 1</span>
+            <span className="vt-pill">{live ? "Hypit 静音审核片 · 单任务渲染" : "HyperFrames 队列并发 = 1"}</span>
           </div>
 
           <div className="vt-box dark">
             <span className="vt-pane-title">异步渲染阶段（后台运行）</span>
             <div className="vt-stages">
-              <div className="vt-stage-step">1. 入队 hypit</div>
+              <div className="vt-stage-step">{live ? "1. 核验素材" : "1. 入队 hypit"}</div>
               <div className="vt-stage-step">2. SVML 编译</div>
-              <div className="vt-stage-step">3. WhisperX 对齐</div>
-              <div className="vt-stage-step">4. 渲染出片</div>
+              <div className="vt-stage-step">{live ? "3. 逐镜字幕" : "3. WhisperX 对齐"}</div>
+              <div className="vt-stage-step">{live ? "4. 出片待审" : "4. 渲染出片"}</div>
             </div>
           </div>
 
           <div className="vt-box">
-            <div className="vt-row">
-              <span className="vt-muted">预计事务预留</span>
-              <b className="vt-money">{money(cloneCents)}</b>
-            </div>
-            {insufficient && <span className="vt-danger">项目预算不足</span>}
-            <Button type="primary" size="large" block disabled={live || !ready || !clips.length || insufficient}
-              loading={busy} onClick={submit}>
-              {live ? "人工与 AI 拆解 · 制作尚未接入" : "提交 Hypit 复刻任务（生成 v1）"}
-            </Button>
-            {results.length > 0 && (
-              <Button block onClick={() => preview(results[0])}>
-                打开成片预览与第 3 秒返修
+            {live ? <>
+              <span className="vt-pane-title">制作与回看审核片</span>
+              <span className="vt-muted">打开已锁定的拆解，进入「原创分镜」。以锁定稿的素材和时长为准。</span>
+              <Button type="primary" block form="vt-analysis-open" htmlType="submit" disabled={!ready || busy}>
+                打开拆解与分镜
               </Button>
-            )}
+              <small className="vt-subtle">查看记录和本地渲染不产生模型费用。</small>
+            </> : <>
+              <div className="vt-row">
+                <span className="vt-muted">预计事务预留</span>
+                <b className="vt-money">{money(cloneCents)}</b>
+              </div>
+              {insufficient && <span className="vt-danger">项目预算不足</span>}
+              <Button type="primary" size="large" block disabled={!ready || !clips.length || insufficient}
+                loading={busy} onClick={submit}>
+                提交 Hypit 复刻任务（生成 v1）
+              </Button>
+              {results.length > 0 && (
+                <Button block onClick={() => preview(results[0])}>
+                  打开成片预览与第 3 秒返修
+                </Button>
+              )}
+            </>}
           </div>
         </aside>
       </div>
@@ -233,7 +242,7 @@ function CloneForm({ refId }: { refId: string | null }) {
       <section className="vt-dock" aria-label="SVML 镜头槽位卡片轨">
         <div className="vt-row">
           <span className="vt-pane-title">SVML 镜头槽位卡片轨（点击卡片直接切换中央 9:16 舞台与右侧属性）</span>
-          <span className="vt-pill success">TTS 新配音 + 商用 BGM · 不复用原爆款音轨</span>
+          <span className="vt-pill success">{live ? "示意时间线 · 审核片仅保留画面与字幕" : "TTS 新配音 + 商用 BGM · 不复用原爆款音轨"}</span>
         </div>
         <div className="vt-strip cols-3">
           {slots.map((slot, index) => {
