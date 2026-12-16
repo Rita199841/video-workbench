@@ -139,6 +139,7 @@ def read_review(rid: UUID, db: DB, account: Account, response: Response) -> Revi
     return _sheet(db, row)
 
 
+@router.post("/reviews")
 @router.post("/renders/{rid}/review")
 def review(
     rid: UUID,

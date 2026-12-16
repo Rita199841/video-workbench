@@ -101,6 +101,18 @@ def returned(workspace, first):
     return revisions, body
 
 
+def test_shared_review_endpoint_binds_version_and_reuses_decision(workspace, first):
+    c, owner, guest, *_ = workspace
+    path = f"reviews?rid={first['id']}"
+    data = event(first, "approved")
+    post(c, guest, path, data, 404)
+    post(c, owner, path, {**data, "output_version_id": str(uuid4())}, 409)
+    decision = post(c, owner, path, data)
+    assert decision["render"]["selected_output_version_id"] == first["output_version_id"]
+    assert post(c, owner, f"renders/{first['id']}/review", data) == decision
+    assert len(decision["events"]) == 1
+
+
 def test_review_positions_are_version_bound_and_idempotent(workspace, first):
     c, owner, guest, name, pid, _ = workspace
     path = f"renders/{first['id']}/review"

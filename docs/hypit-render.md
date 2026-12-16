@@ -21,7 +21,7 @@
 ### 数据与权限
 
 - 迁移至 `0008_render_review` 会把存量成片设为各自交付的 v1。新表 `render_reviews` 按实际成片版本留存批注与决定。已有审核或返修历史时拒绝降级。上线前备份文件与数据库，先停旧 Worker，再同步迁移并重启服务。
-- `GET /api/v1/renders/{rid}/review` 返回该版镜头、审核历史及后继任务。POST 提交批注或决定。`POST /api/v1/renders/{rid}/revisions` 使用同版批注、字幕和素材版本创建返修任务。两类写操作须携带 `output_version_id` 和 `request_key`。重复请求复用原记录，不能把其他版本的批注带入当前版。
+- `GET /api/v1/renders/{rid}/review` 返回该版镜头、审核历史及后继任务。同路径 POST 提交批注。通过和退回统一使用 `POST /api/v1/reviews?rid={rid}`，原路径的写入也复用相同的审核、权限和幂等检查。`POST /api/v1/renders/{rid}/revisions` 使用同版批注、字幕和素材版本创建返修任务。两类写操作须携带 `output_version_id` 和 `request_key`。重复请求复用原记录，不能把其他版本的批注带入当前版。
 - `status` 记录制作任务结果，产物就绪后以 `review_status` 区分待审、退回和通过。`root_delivery_task_id` 归集交付，`parent_render_id` 关联前版，`selected_output_version_id` 仅在通过后指向选定的成片。返修不增加交付数或上游模型费用。
 - 复核命令为 `uv run --directory backend --locked pytest tests/test_render_reviews.py tests/test_renders.py`。使用独立测试数据，避免用测试意见替代实际业务审核。
 

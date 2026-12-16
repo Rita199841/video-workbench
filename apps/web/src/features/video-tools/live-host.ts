@@ -411,7 +411,10 @@ export async function login(origin: string, username: string, password: string) 
     renderReview: (id: string, signal: AbortSignal) =>
       call<RenderReview>("/renders/" + id + "/review", { signal }),
     submitReview: (id: string, input: ReviewInput) =>
-      call<RenderReview>("/renders/" + id + "/review", json("POST", input)),
+      call<RenderReview>(
+        input.action === "comment" ? "/renders/" + id + "/review" : "/reviews?rid=" + encodeURIComponent(id),
+        json("POST", input),
+      ),
     reviseRender: (id: string, input: RevisionInput) =>
       call<RenderRun>("/renders/" + id + "/revisions", json("POST", input)),
     entries: (id: string) => call<Charge[]>("/projects/" + id + "/cost-entries"),

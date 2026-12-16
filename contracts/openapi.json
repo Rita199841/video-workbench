@@ -3969,6 +3969,64 @@
         ]
       }
     },
+    "/api/v1/reviews": {
+      "post": {
+        "operationId": "review_api_v1_reviews_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewSubmission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Review",
+        "tags": [
+          "render-reviews"
+        ]
+      }
+    },
     "/api/v1/storyboards/{run_id}/confirm": {
       "post": {
         "operationId": "confirm_api_v1_storyboards__run_id__confirm_post",
