@@ -12,6 +12,7 @@ interface ProjectRow {
 }
 
 interface AssetRow {
+  sha256: string;
   id: string;
   project_id: string;
   version_id: string;
@@ -165,9 +166,15 @@ export interface StoryPage extends Omit<AnalysisPage, "runs"> {
   runs: StoryRun[];
 }
 
-function asset(row: AssetRow): Asset {
+type LiveAsset = Asset & { sha256?: string };
+
+export function sameSource(a: LiveAsset, b?: LiveAsset) {
+  return !!a.sha256 && a.sha256 === b?.sha256;
+}
+
+function asset(row: AssetRow): LiveAsset {
   return {
-    id: row.id, projectId: row.project_id, versionId: row.version_id,
+    id: row.id, projectId: row.project_id, versionId: row.version_id, sha256: row.sha256,
     name: row.name, referenceUrl: row.reference_url ?? undefined,
     scope: row.scope, durationSec: row.duration_ms / 1000,
   };

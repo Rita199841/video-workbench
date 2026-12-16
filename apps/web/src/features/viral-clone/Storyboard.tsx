@@ -4,6 +4,7 @@ import { Alert, App, Button, Checkbox, Empty, Input, InputNumber, Modal, Select,
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 
 import { authorizedAssets, canEdit, money, products } from "../video-tools/host-adapter";
+import { sameSource } from "../video-tools/live-host";
 import type {
   AnalysisReport, LiveSession, StoryBrief, StoryPage, StoryRun, StoryShot, StoryVersion,
 } from "../video-tools/live-host";
@@ -57,7 +58,9 @@ export function Storyboard({ ref, session, analysisId, referenceVersionId, repor
   const { message, modal } = App.useApp();
   const { project, busy, execute } = useVideoTools();
   const editor = canEdit(project.role);
-  const pool = authorizedAssets(project).filter(a => a.versionId !== referenceVersionId);
+  const reference = project.assets.find(a => a.versionId === referenceVersionId);
+  const pool = authorizedAssets(project).filter(a =>
+    a.versionId !== referenceVersionId && !sameSource(a, reference));
   const [page, setPage] = useState<StoryPage>();
   const [offset, setOffset] = useState(0);
   const [refresh, setRefresh] = useState(0);

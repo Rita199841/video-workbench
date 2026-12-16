@@ -18,6 +18,7 @@ from app.harness.story_schema import (
     StoryStart,
     StoryView,
     VersionView,
+    conflicting_claims,
     review,
 )
 from app.integrations import storyboard as provider
@@ -59,6 +60,8 @@ def _inputs(db: Session, run: StoryboardRun) -> tuple[AnalysisRun, list[dict]]:
     project = db.get_one(Project, run.project_id)
     if any(getattr(project, k) != run.brief[k] for k in ("product", "claims", "forbidden")):
         raise HTTPException(409, "商品信息与项目不一致。请重新核实卖点与禁词。")
+    if conflicting_claims(run.brief):
+        raise HTTPException(422, "项目卖点包含禁词。请先核对商品资料。")
     pool = []
     for ident in run.asset_version_ids:
         asset, version = assets.preview_version(db, UUID(ident))

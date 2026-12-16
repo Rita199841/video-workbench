@@ -12,7 +12,7 @@ from test_video_analysis import report
 from app.harness import storyboard as service
 from app.harness.story_schema import Plan, review
 from app.integrations import storyboard as provider
-from app.models import AssetVersion, StoryboardRun, now
+from app.models import AssetVersion, Project, StoryboardRun, now
 
 MODEL = "gpt-6.2-astra"
 CAPTION = "Three levels of light"
@@ -164,6 +164,21 @@ def test_submission_checks_permissions_facts_quote_and_assets(
     assert panel["configured"] is False
     assert c.post(url, headers=owner, json=data).status_code == 503
     assert panel["budget"]["reserved_cents"] == 0 and queue == []
+    generate.assert_not_called()
+
+
+def test_conflicting_claims_rejected_before_payment(workspace, story):
+    c, owner, _, _, pid, session = workspace
+    url, data, queue, generate, _ = story
+    data["brief"].update(claims=["三档调光"], forbidden=["调 光"])
+    with session() as db:
+        project = db.get_one(Project, UUID(pid))
+        project.claims, project.forbidden = ["三档调光"], ["调 光"]
+        db.commit()
+    result = c.post(url, headers=owner, json=data)
+    assert result.status_code == 422 and "卖点包含禁词" in result.text
+    page = c.get(url, headers=owner).json()
+    assert page["budget"]["reserved_cents"] == 0 and page["runs"] == queue == []
     generate.assert_not_called()
 
 

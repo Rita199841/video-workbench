@@ -115,6 +115,15 @@ def _plain(value: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKC", value).casefold() if c.isalnum())
 
 
+def _banned(brief: dict) -> set[str]:
+    return {_plain(term) for term in brief["forbidden"]} - {""}
+
+
+def conflicting_claims(brief: dict) -> bool:
+    banned = _banned(brief)
+    return any(word in _plain(claim) for claim in brief["claims"] for word in banned)
+
+
 def review(plan: Plan, brief: dict, reports: list[dict], pool: list[dict]) -> list[str]:
     """Apply the same checks to AI output, manual edits and the final lock."""
     issues: list[str] = []
@@ -122,7 +131,7 @@ def review(plan: Plan, brief: dict, reports: list[dict], pool: list[dict]) -> li
         issues.append("镜头总时长与 Brief 不一致。")
     durations = {a["version_id"]: a["duration_ms"] for a in pool}
     covered: set[str] = set()
-    banned = {_plain(term) for term in brief["forbidden"]} - {""}
+    banned = _banned(brief)
     original = {
         cleaned
         for report in reports
