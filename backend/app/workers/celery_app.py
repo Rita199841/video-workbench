@@ -17,6 +17,10 @@ celery_app.conf.update(
     result_expires=300,
     task_default_queue="video-workbench",
     beat_schedule={
+        "recover-renders": {
+            "task": "video_workbench.render.recover",
+            "schedule": 60.0,
+        },
         "recover-video-analysis": {
             "task": "video_workbench.video_analysis.recover",
             "schedule": 60.0,

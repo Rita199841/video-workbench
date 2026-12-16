@@ -226,3 +226,31 @@ class ScriptVersion(Identity, Base):
     shots: Mapped[list[dict]] = mapped_column(JSON)
     issues: Mapped[list[str]] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class RenderRun(Identity, Base):
+    """One local attempt. A completed attempt owns one immutable review delivery."""
+
+    __tablename__ = "render_runs"
+    __table_args__ = (
+        UniqueConstraint("storyboard_id", "request_key"),
+        CheckConstraint("status IN ('queued','running','waiting_review','failed')"),
+        CheckConstraint("frame_count > 0 AND duration_ms > 0"),
+        CheckConstraint("(status = 'waiting_review') = (output_version_id IS NOT NULL)"),
+    )
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
+    storyboard_id: Mapped[UUID] = mapped_column(ForeignKey("storyboard_runs.id"), index=True)
+    script_version_id: Mapped[UUID] = mapped_column(ForeignKey("script_versions.id"))
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    request_key: Mapped[UUID]
+    status: Mapped[str] = mapped_column(index=True)
+    error: Mapped[str | None]
+    duration_ms: Mapped[int]
+    frame_count: Mapped[int]
+    inputs: Mapped[dict] = mapped_column(JSON)
+    output_version_id: Mapped[UUID | None] = mapped_column(unique=True)
+    artifacts: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    elapsed_ms: Mapped[int | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

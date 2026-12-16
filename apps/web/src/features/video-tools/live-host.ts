@@ -166,6 +166,37 @@ export interface StoryPage extends Omit<AnalysisPage, "runs"> {
   runs: StoryRun[];
 }
 
+export interface RenderRun {
+  id: string;
+  project_id: string;
+  storyboard_id: string;
+  script_version_id: string;
+  request_key: string;
+  actor_id: string;
+  created_at: string;
+  status: "queued" | "running" | "waiting_review" | "failed";
+  error: string | null;
+  output_version_id: string | null;
+  duration_ms: number;
+  frame_count: number;
+  mp4_sha256: string | null;
+  mp4_size: number | null;
+  elapsed_ms: number | null;
+  finished_at: string | null;
+}
+
+export interface RenderPage {
+  enabled: boolean;
+  runs: RenderRun[];
+}
+
+const renderFiles = {
+  video: { type: "video/mp4", maxMiB: 64 },
+  project: { type: "application/zip", maxMiB: 832 },
+  svml: { type: "application/octet-stream", maxMiB: 1 },
+};
+export type RenderFile = keyof typeof renderFiles;
+
 type LiveAsset = Asset & { sha256?: string };
 
 export function sameSource(a: LiveAsset, b?: LiveAsset) {
@@ -207,6 +238,34 @@ export async function login(origin: string, username: string, password: string) 
   const call = <T>(path: string, init?: RequestInit) => request<T>(origin, path, {
     ...init, headers: { ...init?.headers, Authorization: "Bearer " + access_token },
   });
+
+  async function renderFile(run: RenderRun, file: RenderFile, signal: AbortSignal): Promise<Blob> {
+    if (!/^[a-zA-Z0-9_-]+$/.test(run.id) || run.status !== "waiting_review" || !run.output_version_id) {
+      throw new Error("审核片尚未就绪。");
+    }
+    const { type, maxMiB } = renderFiles[file];
+    const max = maxMiB * 1024 * 1024;
+    const response = await fetch(origin + "/api/v1/renders/" + run.id + "/" + file, {
+      cache: "no-store", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
+      headers: { Authorization: "Bearer " + access_token }, signal,
+    });
+    if (response.status === 409) throw new Error("成片文件尚未就绪，请刷新任务。");
+    if (response.status !== 200 || response.headers.get("Content-Type")?.split(";")[0] !== type ||
+        Number(response.headers.get("Content-Length")) > max) {
+      throw new Error("文件不可读取，请检查项目权限或重新登录。");
+    }
+    const blob = await response.blob();
+    const mismatch = "文件校验未通过，请刷新制作记录。";
+    if (!blob.size || blob.size > max) throw new Error(mismatch);
+    if (file === "video") {
+      if (blob.size !== run.mp4_size) throw new Error(mismatch);
+      if (!globalThis.crypto?.subtle) throw new Error("请使用 HTTPS 或 localhost 校验审核片。");
+      const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+      const sha = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("");
+      if (sha !== run.mp4_sha256) throw new Error(mismatch);
+    }
+    return blob;
+  }
 
   async function upload(projectId: string, file: File, scope: UsageScope, url?: string) {
     if (!/\.mp4$/i.test(file.name) || !file.size || file.size > 32 * 1024 * 1024) {
@@ -289,6 +348,13 @@ export async function login(origin: string, username: string, password: string) 
       })),
     confirmStoryboard: (run: string, version: string) =>
       call<StoryRun>("/storyboards/" + run + "/confirm", json("POST", { version_id: version, confirmed: true })),
+    renders: (story: string, offset: number, limit: number, signal: AbortSignal) =>
+      call<RenderPage>("/storyboards/" + story + "/renders?offset=" + offset + "&limit=" + limit, { signal }),
+    startRender: (story: string, version: string, key: string) =>
+      call<RenderRun>("/storyboards/" + story + "/renders", json("POST", {
+        request_key: key, script_version_id: version, confirmed: true,
+      })),
+    renderFile,
     entries: (id: string) => call<Charge[]>("/projects/" + id + "/cost-entries"),
     register: (id: string, input: ChargeInput) =>
       call<Charge>("/projects/" + id + "/cost-entries", json("POST", input)),

@@ -7,6 +7,7 @@ import type {
   AnalysisReport, LiveSession, StoryRun, StoryShot, StoryVersion,
 } from "../video-tools/live-host";
 import type { Asset } from "../video-tools/types";
+import { HypitRender } from "./HypitRender";
 
 const copyFields = {
   purpose: "镜头目的", visual: "画面与动作", voiceover: "原创口播", subtitle: "原创字幕", acceptance_notes: "验收条件",
@@ -139,6 +140,7 @@ export function StoryEditor({
     </div>
     {versionError && <Alert type="warning" title={versionError} />}
     <div className="vt-analysis-fields">
+      {locked && current && <HypitRender key={version.id} session={session} story={run} script={version} />}
       <details className="vt-story-details">
         <summary>{summary}</summary>
         <p>卖点　{run.brief.claims.join(" · ")}</p>
