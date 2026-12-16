@@ -171,6 +171,11 @@ export interface RenderRun {
   project_id: string;
   storyboard_id: string;
   script_version_id: string;
+  root_delivery_task_id: string;
+  parent_render_id: string | null;
+  delivery_version: number;
+  review_status: "waiting_review" | "approved" | "changes_requested" | null;
+  selected_output_version_id: string | null;
   request_key: string;
   actor_id: string;
   created_at: string;
@@ -188,6 +193,50 @@ export interface RenderRun {
 export interface RenderPage {
   enabled: boolean;
   runs: RenderRun[];
+}
+
+export type Severity = "note" | "change" | "blocker";
+
+export interface ReviewEvent {
+  carried_from_id: string | null;
+  id: string;
+  actor_id: string;
+  request_key: string;
+  output_version_id: string;
+  action: "comment" | "changes_requested" | "approved";
+  message: string;
+  at_ms: number | null;
+  shot_number: number | null;
+  severity: Severity | null;
+  exception_reason: string | null;
+  created_at: string;
+}
+
+export interface RenderReview {
+  render: RenderRun;
+  shots: {
+    number: number;
+    start_ms: number;
+    end_ms: number;
+    subtitle: string;
+    asset_version_id: string;
+  }[];
+  events: ReviewEvent[];
+  child_render_id: string | null;
+}
+
+export type ReviewInput = { request_key: string; output_version_id: string; message: string } & (
+  | { action: "comment"; at_ms: number; severity: Severity }
+  | { action: "approved" | "changes_requested"; exception_reason?: string; exception_comment_ids?: string[] }
+);
+
+export interface RevisionInput {
+  request_key: string;
+  output_version_id: string;
+  comment_id: string;
+  subtitle: string;
+  asset_version_id: string;
+  confirmed: true;
 }
 
 const renderFiles = {
@@ -249,7 +298,11 @@ export async function login(origin: string, username: string, password: string) 
       cache: "no-store", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
       headers: { Authorization: "Bearer " + access_token }, signal,
     });
-    if (response.status === 409) throw new Error("成片文件尚未就绪，请刷新任务。");
+    if (response.status === 409) {
+      const detail = (await response.json().catch(() => null))?.detail;
+      throw new Error(detail === "成片尚未就绪。" ? "成片尚未就绪，请刷新任务。" :
+        "文件缺失或未通过校验，请联系管理员检查成片存储。");
+    }
     if (response.status !== 200 || response.headers.get("Content-Type")?.split(";")[0] !== type ||
         Number(response.headers.get("Content-Length")) > max) {
       throw new Error("文件不可读取，请检查项目权限或重新登录。");
@@ -355,6 +408,15 @@ export async function login(origin: string, username: string, password: string) 
         request_key: key, script_version_id: version, confirmed: true,
       })),
     renderFile,
+    renderReview: (id: string, signal: AbortSignal) =>
+      call<RenderReview>("/renders/" + id + "/review", { signal }),
+    submitReview: (id: string, input: ReviewInput) =>
+      call<RenderReview>(
+        input.action === "comment" ? "/renders/" + id + "/review" : "/reviews?rid=" + encodeURIComponent(id),
+        json("POST", input),
+      ),
+    reviseRender: (id: string, input: RevisionInput) =>
+      call<RenderRun>("/renders/" + id + "/revisions", json("POST", input)),
     entries: (id: string) => call<Charge[]>("/projects/" + id + "/cost-entries"),
     register: (id: string, input: ChargeInput) =>
       call<Charge>("/projects/" + id + "/cost-entries", json("POST", input)),
