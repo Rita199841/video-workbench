@@ -5,6 +5,7 @@ from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -91,11 +92,17 @@ class Confirm(Input):
         return self
 
 
-class RunView(BaseModel):
+def _utc(value: datetime) -> datetime:
+    return value.astimezone(UTC) if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+Timestamp = Annotated[datetime, AfterValidator(_utc)]
+
+
+class PaidView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
-    item_id: UUID
-    asset_version_id: UUID
+    request_key: UUID
     actor_id: UUID
     skill_version: str
     status: Literal[
@@ -106,19 +113,17 @@ class RunView(BaseModel):
     reserve_cents: int
     charge_id: UUID | None
     usage: dict
-    report: Report | None
-    confirmed_report: Report | None
     confirmed_by: UUID | None
     error: str | None
-    created_at: datetime
-    confirmed_at: datetime | None
+    created_at: Timestamp
+    confirmed_at: Timestamp | None
 
-    @field_validator("created_at", "confirmed_at")
-    @classmethod
-    def normalize_time(cls, value: datetime | None) -> datetime | None:
-        if value is None:
-            return None
-        return value.astimezone(UTC) if value.tzinfo else value.replace(tzinfo=UTC)
+
+class RunView(PaidView):
+    item_id: UUID
+    asset_version_id: UUID
+    report: Report | None
+    confirmed_report: Report | None
 
 
 class Dashboard(BaseModel):

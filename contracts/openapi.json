@@ -87,6 +87,88 @@
         "title": "AssetView",
         "type": "object"
       },
+      "Brief": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect_ratio": {
+            "const": "9:16",
+            "title": "Aspect Ratio",
+            "type": "string"
+          },
+          "audience": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Audience",
+            "type": "string"
+          },
+          "claims": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[^\\x00]*$",
+              "type": "string"
+            },
+            "maxItems": 32,
+            "minItems": 1,
+            "title": "Claims",
+            "type": "array"
+          },
+          "content_format": {
+            "enum": [
+              "demo",
+              "ugc",
+              "talking_head"
+            ],
+            "title": "Content Format",
+            "type": "string"
+          },
+          "duration_sec": {
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Duration Sec",
+            "type": "integer"
+          },
+          "forbidden": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[^\\x00]*$",
+              "type": "string"
+            },
+            "maxItems": 64,
+            "title": "Forbidden",
+            "type": "array"
+          },
+          "language": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Language",
+            "type": "string"
+          },
+          "product": {
+            "enum": [
+              "lamp",
+              "cup"
+            ],
+            "title": "Product",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product",
+          "claims",
+          "forbidden",
+          "audience",
+          "language",
+          "duration_sec",
+          "aspect_ratio",
+          "content_format"
+        ],
+        "title": "Brief",
+        "type": "object"
+      },
       "Confirm": {
         "additionalProperties": false,
         "properties": {
@@ -441,6 +523,26 @@
         "title": "Limit",
         "type": "object"
       },
+      "LockScript": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "version_id": {
+            "format": "uuid",
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_id",
+          "confirmed"
+        ],
+        "title": "LockScript",
+        "type": "object"
+      },
       "ManualEntry": {
         "additionalProperties": false,
         "properties": {
@@ -742,6 +844,37 @@
         "title": "ReviewCharge",
         "type": "object"
       },
+      "Revision": {
+        "additionalProperties": false,
+        "properties": {
+          "previous_version": {
+            "minimum": 1.0,
+            "title": "Previous Version",
+            "type": "integer"
+          },
+          "request_key": {
+            "format": "uuid",
+            "title": "Request Key",
+            "type": "string"
+          },
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/StoryShot"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Shots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shots",
+          "request_key",
+          "previous_version"
+        ],
+        "title": "Revision",
+        "type": "object"
+      },
       "RunView": {
         "properties": {
           "actor_id": {
@@ -844,6 +977,11 @@
               }
             ]
           },
+          "request_key": {
+            "format": "uuid",
+            "title": "Request Key",
+            "type": "string"
+          },
           "reserve_cents": {
             "title": "Reserve Cents",
             "type": "integer"
@@ -872,8 +1010,7 @@
         },
         "required": [
           "id",
-          "item_id",
-          "asset_version_id",
+          "request_key",
           "actor_id",
           "skill_version",
           "status",
@@ -882,12 +1019,14 @@
           "reserve_cents",
           "charge_id",
           "usage",
-          "report",
-          "confirmed_report",
           "confirmed_by",
           "error",
           "created_at",
-          "confirmed_at"
+          "confirmed_at",
+          "item_id",
+          "asset_version_id",
+          "report",
+          "confirmed_report"
         ],
         "title": "RunView",
         "type": "object"
@@ -1155,6 +1294,350 @@
         "title": "StartUpload",
         "type": "object"
       },
+      "StoryPage": {
+        "properties": {
+          "budget": {
+            "$ref": "#/components/schemas/Summary"
+          },
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "reserve_cents": {
+            "title": "Reserve Cents",
+            "type": "integer"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/StoryView"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "configured",
+          "provider",
+          "model",
+          "reserve_cents",
+          "budget",
+          "runs"
+        ],
+        "title": "StoryPage",
+        "type": "object"
+      },
+      "StoryShot": {
+        "additionalProperties": false,
+        "properties": {
+          "acceptance_notes": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Acceptance Notes",
+            "type": "string"
+          },
+          "asset_version_id": {
+            "format": "uuid",
+            "title": "Asset Version Id",
+            "type": "string"
+          },
+          "claims": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[^\\x00]*$",
+              "type": "string"
+            },
+            "maxItems": 32,
+            "title": "Claims",
+            "type": "array"
+          },
+          "duration_ms": {
+            "maximum": 60000.0,
+            "minimum": 500.0,
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "mode": {
+            "const": "real_clip",
+            "default": "real_clip",
+            "title": "Mode",
+            "type": "string"
+          },
+          "purpose": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Purpose",
+            "type": "string"
+          },
+          "reference_shot": {
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Reference Shot",
+            "type": "integer"
+          },
+          "subtitle": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Subtitle",
+            "type": "string"
+          },
+          "visual": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Visual",
+            "type": "string"
+          },
+          "voiceover": {
+            "maxLength": 1000,
+            "pattern": "^[^\\x00]*$",
+            "title": "Voiceover",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference_shot",
+          "duration_ms",
+          "purpose",
+          "visual",
+          "voiceover",
+          "subtitle",
+          "asset_version_id",
+          "claims",
+          "acceptance_notes"
+        ],
+        "title": "StoryShot",
+        "type": "object"
+      },
+      "StoryStart": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_external": {
+            "title": "Allow External",
+            "type": "boolean"
+          },
+          "approved_model": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Approved Model",
+            "type": "string"
+          },
+          "approved_provider": {
+            "const": "swanyo",
+            "title": "Approved Provider",
+            "type": "string"
+          },
+          "approved_reserve_cents": {
+            "maximum": 1000000000.0,
+            "minimum": 1.0,
+            "title": "Approved Reserve Cents",
+            "type": "integer"
+          },
+          "asset_version_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Asset Version Ids",
+            "type": "array"
+          },
+          "brief": {
+            "$ref": "#/components/schemas/Brief"
+          },
+          "brief_confirmed": {
+            "title": "Brief Confirmed",
+            "type": "boolean"
+          },
+          "request_key": {
+            "format": "uuid",
+            "title": "Request Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_key",
+          "brief",
+          "asset_version_ids",
+          "brief_confirmed",
+          "approved_provider",
+          "approved_model",
+          "approved_reserve_cents",
+          "allow_external"
+        ],
+        "title": "StoryStart",
+        "type": "object"
+      },
+      "StoryView": {
+        "properties": {
+          "actor_id": {
+            "format": "uuid",
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "analysis_id": {
+            "format": "uuid",
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "asset_version_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Asset Version Ids",
+            "type": "array"
+          },
+          "brief": {
+            "$ref": "#/components/schemas/Brief"
+          },
+          "charge_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Charge Id"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "request_key": {
+            "format": "uuid",
+            "title": "Request Key",
+            "type": "string"
+          },
+          "reserve_cents": {
+            "title": "Reserve Cents",
+            "type": "integer"
+          },
+          "skill_version": {
+            "title": "Skill Version",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "waiting_review",
+              "confirmed",
+              "failed",
+              "needs_reconciliation"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "usage": {
+            "additionalProperties": true,
+            "title": "Usage",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "request_key",
+          "actor_id",
+          "skill_version",
+          "status",
+          "provider",
+          "model",
+          "reserve_cents",
+          "charge_id",
+          "usage",
+          "confirmed_by",
+          "error",
+          "created_at",
+          "confirmed_at",
+          "project_id",
+          "analysis_id",
+          "brief",
+          "asset_version_ids"
+        ],
+        "title": "StoryView",
+        "type": "object"
+      },
       "Summary": {
         "properties": {
           "available_cents": {
@@ -1252,6 +1735,59 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VersionView": {
+        "properties": {
+          "actor_id": {
+            "format": "uuid",
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/StoryShot"
+            },
+            "title": "Shots",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "run_id",
+          "actor_id",
+          "version",
+          "created_at",
+          "shots",
+          "issues"
+        ],
+        "title": "VersionView",
         "type": "object"
       }
     },
@@ -2525,6 +3061,195 @@
         ]
       }
     },
+    "/api/v1/storyboards/{run_id}/confirm": {
+      "post": {
+        "operationId": "confirm_api_v1_storyboards__run_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockScript"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm",
+        "tags": [
+          "script-storyboard"
+        ]
+      }
+    },
+    "/api/v1/storyboards/{run_id}/versions": {
+      "get": {
+        "operationId": "versions_api_v1_storyboards__run_id__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VersionView"
+                  },
+                  "title": "Response Versions Api V1 Storyboards  Run Id  Versions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Versions",
+        "tags": [
+          "script-storyboard"
+        ]
+      },
+      "post": {
+        "operationId": "revise_api_v1_storyboards__run_id__versions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Revision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revise",
+        "tags": [
+          "script-storyboard"
+        ]
+      }
+    },
     "/api/v1/uploads": {
       "post": {
         "operationId": "start_api_v1_uploads_post",
@@ -2668,6 +3393,133 @@
         "summary": "Transfer",
         "tags": [
           "assets"
+        ]
+      }
+    },
+    "/api/v1/video-analysis/{analysis_id}/storyboards": {
+      "get": {
+        "operationId": "history_api_v1_video_analysis__analysis_id__storyboards_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analysis_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Analysis Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "History",
+        "tags": [
+          "script-storyboard"
+        ]
+      },
+      "post": {
+        "operationId": "start_api_v1_video_analysis__analysis_id__storyboards_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "analysis_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Analysis Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoryStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start",
+        "tags": [
+          "script-storyboard"
         ]
       }
     },

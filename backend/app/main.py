@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from app import assets, auth, projects
 from app.asset_access import router as asset_access_router
 from app.core.config import get_settings
+from app.harness.storyboard import router as storyboard_router
 from app.harness.video_analysis import router as analysis_router
 from app.integrations.media_signing import protect_access_log
 from app.research import router as research_router
@@ -29,6 +30,7 @@ for api in (auth.router, projects.router, projects.cost_reviews, assets.router):
 app.include_router(research_router, prefix="/api/v1")
 app.include_router(asset_access_router, prefix="/api/v1")
 app.include_router(analysis_router, prefix="/api/v1")
+app.include_router(storyboard_router, prefix="/api/v1")
 
 
 class HealthResponse(BaseModel):

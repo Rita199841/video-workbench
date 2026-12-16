@@ -1,7 +1,6 @@
 """One durable authorization per reference version and paid attempt."""
 
 import logging
-from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Response
@@ -10,17 +9,14 @@ from sqlalchemy.orm import Session
 
 from app import assets, projects, research
 from app.auth import DB, Account, log_event, membership, require_editor
+from app.harness import paid
 from app.harness.analysis_schema import Confirm, Dashboard, Report, RunView, Start
 from app.integrations import video_analysis as provider
 from app.integrations.storage import StorageAdapter
 from app.models import (
     AnalysisRun,
     AssetVersion,
-    CostEntry,
-    Member,
     ResearchItem,
-    Reservation,
-    User,
     now,
 )
 
@@ -28,12 +24,8 @@ router = APIRouter(tags=["video-analysis"])
 logger = logging.getLogger(__name__)
 SKILL_VERSION = "video-analysis@1"
 PATH = "/research-items/{item_id}/video-analysis"
-QUEUE_TTL = timedelta(minutes=15)
-RUN_TTL = timedelta(minutes=5)
-
-
-def _utc(value: datetime) -> datetime:
-    return value if value.tzinfo else value.replace(tzinfo=UTC)
+QUEUE_TTL = paid.QUEUE_TTL
+RUN_TTL = paid.RUN_TTL
 
 
 def _settings() -> provider.ModelSettings | None:
@@ -57,23 +49,6 @@ def _reference(db: Session, item: ResearchItem, version_id: UUID) -> AssetVersio
     ):
         raise HTTPException(409, "素材归属或来源与登记信息不一致。")
     return version
-
-
-def _lock_editor(db: Session, pid: UUID, uid: UUID) -> None:
-    # A projection forces a fresh permissions read after file I/O. Lock until commit.
-    active = db.scalar(
-        select(Member.user_id)
-        .join(User, User.id == Member.user_id)
-        .where(
-            Member.project_id == pid,
-            Member.user_id == uid,
-            Member.role.in_(("admin", "editor")),
-            User.active,
-        )
-        .with_for_update(read=True)
-    )
-    if active is None:
-        raise HTTPException(403, "发起人的项目权限已撤销。")
 
 
 @router.get(PATH)
@@ -127,7 +102,7 @@ def start(
     require_editor(member)
     pid = member.project_id
     projects.budget_row(db, pid)
-    _lock_editor(db, pid, member.user_id)
+    paid.lock_editor(db, pid, member.user_id)
     rows = select(AnalysisRun).where(AnalysisRun.project_id == pid)
     prior = db.scalar(rows.where(AnalysisRun.request_key == data.request_key))
     if prior:
@@ -143,16 +118,11 @@ def start(
         return RunView.model_validate(prior)
     media = _reference(db, item, data.asset_version_id)
     config = _settings()
-    if not config or not config.configured:
-        raise HTTPException(503, "服务端未配置视频模型或单次预留金额。")
-    if (
-        data.approved_model != config.name
-        or data.approved_provider != config.provider
-        or data.approved_reserve_cents != config.reserve_cents
-    ):
-        raise HTTPException(409, "模型或预留金额已变更。请重新确认本次授权。")
-    if db.scalar(rows.where(AnalysisRun.status.in_(("queued", "running")))):
-        raise HTTPException(409, "项目已有拆解任务排队或运行中。")
+    paid.check_quote(
+        config, data.approved_provider, data.approved_model, data.approved_reserve_cents
+    )
+    paid.ensure_idle(db, pid)
+    assert config is not None
     run_id = uuid4()
     allocation = projects.reserve(db, member, f"analysis:{run_id}", config.reserve_cents)
     run = AnalysisRun(
@@ -195,7 +165,7 @@ def confirm(run_id: UUID, data: Confirm, db: DB, account: Account) -> RunView:
     if not run:
         raise HTTPException(404, "拆解不可访问。")
     member = membership(run.project_id, db, account)
-    _lock_editor(db, run.project_id, member.user_id)
+    paid.lock_editor(db, run.project_id, member.user_id)
     if run.status == "confirmed" and run.confirmed_report == data.report.model_dump():
         return RunView.model_validate(run)
     if run.status != "waiting_review" or not run.report:
@@ -215,153 +185,29 @@ def confirm(run_id: UUID, data: Confirm, db: DB, account: Account) -> RunView:
     return RunView.model_validate(run)
 
 
-def _locked(db: Session, run_id: UUID, status: str) -> AnalysisRun | None:
-    # Always acquire the shared project budget lock before the run lock.
-    pid = db.scalar(select(AnalysisRun.project_id).where(AnalysisRun.id == run_id))
-    if not pid:
-        return None
-    projects.budget_row(db, pid)
-    return db.scalar(
-        select(AnalysisRun)
-        .where(AnalysisRun.id == run_id, AnalysisRun.status == status)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-
-
-def _actor(run: AnalysisRun) -> Member:
-    # For auditing only. Permission is checked separately before release of any media.
-    return Member(project_id=run.project_id, user_id=run.actor_id)
-
-
-def _not_sent(db: Session, run: AnalysisRun, reason: str) -> None:
-    db.get_one(Reservation, run.reservation_id).released = True
-    run.status, run.error = "failed", reason
-    log_event(db, _actor(run), "analysis.not_sent", run.id, reason=reason)
-
-
-def _prepare(db: Session, store: StorageAdapter, run: AnalysisRun):
-    member = db.get(Member, (run.project_id, run.actor_id))
-    user = db.get(User, run.actor_id)
-    if not member or not user or not user.active or member.role not in ("admin", "editor"):
-        raise HTTPException(403, "发起人的项目权限已撤销。")
-    config = _settings()
-    if (
-        not config
-        or not config.configured
-        or config.provider != run.provider
-        or config.name != run.model
-        or config.reserve_cents != run.reserve_cents
-        or run.skill_version != SKILL_VERSION
-    ):
-        raise HTTPException(409, "模型配置已变动。请重新授权。")
-    item = db.get_one(ResearchItem, run.item_id)
-    media = _reference(db, item, run.asset_version_id)
-    reservation = db.get_one(Reservation, run.reservation_id)
-    balance = projects.read_summary(db, member)
-    if (
-        item.project_id != run.project_id
-        or media.sha256 != run.asset_sha256
-        or reservation.released
-        or reservation.project_id != run.project_id
-        or reservation.amount_cents != run.reserve_cents
-        or balance.pending_count
-        or balance.limit_cents < balance.reserved_cents + balance.confirmed_cents
-    ):
-        raise HTTPException(409, "参考片或可用预算发生变化。")
-    return config, assets.read_original(store, media), media.duration_ms
-
-
-def _record(
-    db: Session, run: AnalysisRun, usage: dict, error: str | None, report: dict | None
-) -> None:
-    # The provider's USD receipt is evidence, never an inferred CNY settlement.
-    run.usage = usage
-    evidence = f"拆解 {run.id} · tokens {usage.get('total_tokens') or '待核实'}"
-    if usage.get("amount_usd") is not None:
-        evidence += f" · USD {usage['amount_usd']}"
-    charge = CostEntry(
-        project_id=run.project_id,
-        actor_id=run.actor_id,
-        event_key=f"analysis:{run.id}",
-        tool=run.model,
-        evidence=evidence[:128],
-        amount_cents=None,
-    )
-    db.add(charge)
-    db.flush()
-    run.charge_id = charge.id
-    run.report, run.error = report, error
-    run.status = "waiting_review" if report else "needs_reconciliation"
-    log_event(db, _actor(run), "charge.recorded", charge.id, run_id=str(run.id))
-    log_event(db, _actor(run), "analysis." + run.status, run.id, charge_id=str(charge.id))
-
-
 def execute(db: Session, store: StorageAdapter, run_id: UUID) -> None:
-    run = _locked(db, run_id, "queued")
-    if not run:
-        return
-    try:
-        if _utc(run.created_at) + QUEUE_TTL <= now():
-            raise HTTPException(409, "排队授权已过期。")
-        config, data, duration = _prepare(db, store, run)
-        _lock_editor(db, run.project_id, run.actor_id)
-        if _utc(run.created_at) + QUEUE_TTL <= now():
-            raise HTTPException(409, "排队授权已过期。")
-    except HTTPException as exc:
-        _not_sent(db, run, f"未外发 · {exc.detail}")
-        db.commit()
-        return
+    def prepare(run: AnalysisRun):
+        config = _settings()
+        paid.check_quote(config, run.provider, run.model, run.reserve_cents)
+        item = db.get_one(ResearchItem, run.item_id)
+        media = _reference(db, item, run.asset_version_id)
+        if (
+            item.project_id != run.project_id
+            or media.sha256 != run.asset_sha256
+            or run.skill_version != SKILL_VERSION
+        ):
+            raise HTTPException(409, "参考片或执行版本已变动。")
+        data, duration = assets.read_original(store, media), media.duration_ms
+        return (
+            lambda: provider.analyze(data, duration, config),
+            lambda raw: Report.model_validate(raw).checked(duration),
+        )
 
-    run.status, run.started_at = "running", now()
-    log_event(db, _actor(run), "analysis.started", run_id)
-    # This is the point of no automatic resubmission. Hold no DB locks across HTTPS.
-    db.commit()
-    report, error, usage, sent = None, None, {}, True
-    try:
-        raw, usage = provider.analyze(data, duration, config)
-        report = Report.model_validate(raw).checked(duration)
-    except provider.CreativeAIError as exc:
-        sent, usage, error = exc.submitted, exc.usage, str(exc)
-    except ValueError:
-        error = "模型报告未通过字段或时间校验。需核实费用。"
-    except Exception:
-        # Never persist exception text, URLs, prompts or raw provider payloads.
-        error = "外部请求状态未知。需核实费用。"
-    run = _locked(db, run_id, "running")
-    if not run:
-        return
-    if not sent:
-        _not_sent(db, run, error or "请求未发出。")
-    else:
-        _record(db, run, usage, error, report)
-    db.commit()
+    def save(run: AnalysisRun, report: dict) -> None:
+        run.report = report
+
+    paid.execute(db, AnalysisRun, run_id, prepare, save)
 
 
 def recover(db: Session) -> list[UUID]:
-    """Redispatch only unclaimed work. A lost paid attempt can only go to reconciliation."""
-    current = now()
-    candidates = db.execute(
-        select(AnalysisRun.id, AnalysisRun.status)
-        .where(
-            (
-                (AnalysisRun.status == "queued")
-                & (AnalysisRun.created_at < current - timedelta(minutes=1))
-            )
-            | ((AnalysisRun.status == "running") & (AnalysisRun.started_at < current - RUN_TTL))
-        )
-        .order_by(AnalysisRun.project_id)
-    ).all()
-    unclaimed = []
-    for rid, status in candidates:
-        run = _locked(db, rid, status)
-        if not run:
-            continue
-        if status == "running":
-            _record(db, run, {}, "执行超时。外发结果未知。请先核实费用。", None)
-        elif _utc(run.created_at) + QUEUE_TTL <= current:
-            _not_sent(db, run, "排队授权已过期。未外发。")
-        else:
-            unclaimed.append(rid)
-    db.commit()
-    return unclaimed
+    return paid.recover(db, AnalysisRun, now())
