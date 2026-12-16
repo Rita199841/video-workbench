@@ -234,6 +234,17 @@ class RenderRun(Identity, Base):
     __tablename__ = "render_runs"
     __table_args__ = (
         UniqueConstraint("storyboard_id", "request_key"),
+        CheckConstraint(
+            "(parent_render_id IS NULL AND root_delivery_task_id = id AND delivery_version = 1) OR "
+            "(parent_render_id IS NOT NULL AND root_delivery_task_id <> id "
+            "AND delivery_version > 1)",
+            name="ck_render_lineage",
+        ),
+        CheckConstraint(
+            "review_decision IS NULL OR (output_version_id IS NOT NULL AND "
+            "review_decision IN ('approved','changes_requested'))",
+            name="ck_render_decision",
+        ),
         CheckConstraint("status IN ('queued','running','waiting_review','failed')"),
         CheckConstraint("frame_count > 0 AND duration_ms > 0"),
         CheckConstraint("(status = 'waiting_review') = (output_version_id IS NOT NULL)"),
@@ -254,3 +265,32 @@ class RenderRun(Identity, Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    root_delivery_task_id: Mapped[UUID] = mapped_column(ForeignKey("render_runs.id"))
+    parent_render_id: Mapped[UUID | None] = mapped_column(ForeignKey("render_runs.id"), index=True)
+    delivery_version: Mapped[int] = mapped_column(default=1, server_default="1")
+    review_decision: Mapped[str | None]
+    selected_output_version_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("render_runs.output_version_id")
+    )
+
+
+class RenderReview(Identity, Base):
+    """Append-only comments and decisions against the exact bytes reviewed."""
+
+    __tablename__ = "render_reviews"
+    __table_args__ = (
+        UniqueConstraint("render_id", "request_key"),
+        CheckConstraint("action IN ('comment','approved','changes_requested')"),
+    )
+    render_id: Mapped[UUID] = mapped_column(ForeignKey("render_runs.id"))
+    output_version_id: Mapped[UUID] = mapped_column(ForeignKey("render_runs.output_version_id"))
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    request_key: Mapped[UUID]
+    action: Mapped[str]
+    message: Mapped[str]
+    at_ms: Mapped[int | None]
+    shot_number: Mapped[int | None]
+    carried_from_id: Mapped[UUID | None] = mapped_column(ForeignKey("render_reviews.id"))
+    severity: Mapped[str | None]
+    exception_reason: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

@@ -22,10 +22,11 @@ from app.auth import DB, Account, log_event, membership, require_editor
 from app.core.config import PROJECT_ROOT
 from app.harness import paid, storyboard
 from app.harness.analysis_schema import Approval, Input, Timestamp
+from app.harness.story_schema import Plan
 from app.integrations import hypit
 from app.integrations.storage import StorageAdapter
 from app.media_response import PRIVATE, media_response
-from app.models import AssetVersion, Member, RenderRun, StoryboardRun, now
+from app.models import AssetVersion, Member, RenderReview, RenderRun, StoryboardRun, now
 
 router = APIRouter(tags=["hypit-render"])
 PATH = "/storyboards/{run_id}/renders"
@@ -67,6 +68,11 @@ class RenderView(BaseModel):
     duration_ms: int
     frame_count: int
     output_version_id: UUID | None
+    parent_render_id: UUID | None
+    root_delivery_task_id: UUID
+    delivery_version: int
+    review_status: Literal["waiting_review", "approved", "changes_requested"] | None = None
+    selected_output_version_id: UUID | None
     mp4_sha256: str | None = None
     mp4_size: int | None = None
     elapsed_ms: int | None
@@ -79,9 +85,12 @@ class RenderPage(BaseModel):
     runs: list[RenderView]
 
 
-def _view(row: RenderRun) -> RenderView:
+def view(db: Session, row: RenderRun) -> RenderView:
     view = RenderView.model_validate(row)
+    root = db.get_one(RenderRun, row.root_delivery_task_id)
+    view.selected_output_version_id = root.selected_output_version_id
     if row.artifacts:
+        view.review_status = row.review_decision or "waiting_review"
         mp4 = row.artifacts["video"]
         view.mp4_sha256, view.mp4_size = mp4["sha256"], mp4["size"]
     return view
@@ -94,18 +103,67 @@ def _parent(db: Session, run_id: UUID, *, lock: bool = False) -> StoryboardRun:
     return run
 
 
-def _snapshot(db: Session, parent: StoryboardRun, version: UUID) -> dict:
+def _snapshot(
+    db: Session,
+    parent: StoryboardRun,
+    version: UUID,
+    base: RenderRun | None = None,
+    patch: dict | None = None,
+) -> dict:
     fixed = storyboard.locked_version(db, parent, version)
+    shots = fixed.shots
+    if base:
+        if (
+            not patch
+            or base.storyboard_id != parent.id
+            or base.project_id != parent.project_id
+            or base.script_version_id != version
+            or base.review_decision != "changes_requested"
+            or patch["output_version_id"] != str(base.output_version_id)
+        ):
+            raise HTTPException(409, "请从已退回的成片版本发起返修。")
+        comment = db.get(RenderReview, UUID(patch["comment_id"]))
+        if (
+            not comment
+            or comment.render_id != base.id
+            or comment.action != "comment"
+            or comment.output_version_id != base.output_version_id
+            or not comment.shot_number
+        ):
+            raise HTTPException(422, "请选择当前版的时间点批注。")
+        idx = comment.shot_number - 1
+        shots = list(base.inputs["shots"])
+        changed = dict(
+            shots[idx], subtitle=patch["subtitle"], asset_version_id=patch["asset_version_id"]
+        )
+        original = shots[idx]
+        shots[idx] = changed
+        analysis, pool = storyboard._inputs(db, parent)
+        try:
+            issues = storyboard._checked(Plan(shots=shots), parent.brief, analysis, pool)
+        except ValueError as exc:
+            raise HTTPException(422, "请核对本次锁稿的授权素材及镜头内容。") from exc
+        if issues:
+            raise HTTPException(422, issues[0])
     sources = {}
-    for shot in fixed.shots:
+    for shot in shots:
         key = shot["asset_version_id"]
         if key not in sources:
             _, clip = assets.preview_version(db, UUID(key))
             sources[key] = {"sha256": clip.sha256, "bytes": clip.size_bytes}
+    if base and (
+        original["subtitle"].split() == changed["subtitle"].split()
+        and base.inputs["sources"][original["asset_version_id"]]["sha256"]
+        == sources[changed["asset_version_id"]]["sha256"]
+    ):
+        raise HTTPException(422, "字幕及画面素材未发生实质变化。")
     return {
         "spec": "hypit-silent@1",
         "analysis_id": str(parent.analysis_id),
-        "shots": fixed.shots,
+        "shots": shots,
+        **(
+            {"patch": patch, "parent_svml_sha256": base.artifacts["svml"]["sha256"]} if base else {}
+        ),
         "sources": sources,
     }
 
@@ -129,7 +187,7 @@ def history(
         .limit(limit)
     )
     response.headers.update(PRIVATE)
-    return RenderPage(enabled=enabled(), runs=[_view(row) for row in db.scalars(rows)])
+    return RenderPage(enabled=enabled(), runs=[view(db, row) for row in db.scalars(rows)])
 
 
 def enqueue(render_id: UUID) -> None:
@@ -147,24 +205,48 @@ def start(
 ) -> RenderView:
     parent = _parent(db, run_id, lock=True)
     member = membership(parent.project_id, db, account)
+    return submit(db, member, parent, data, background)
+
+
+def submit(
+    db: Session,
+    member: Member,
+    parent: StoryboardRun,
+    data: RenderStart,
+    background: BackgroundTasks,
+    base: RenderRun | None = None,
+    patch: dict | None = None,
+) -> RenderView:
+    run_id = parent.id
     require_editor(member)
     if not data.confirmed:
         raise HTTPException(422, "请确认生成静音字幕审核片。")
     rows = select(RenderRun).where(RenderRun.storyboard_id == run_id)
     prior = db.scalar(rows.where(RenderRun.request_key == data.request_key))
     if prior:
-        if prior.actor_id != member.user_id or prior.script_version_id != data.script_version_id:
+        if (
+            prior.actor_id != member.user_id
+            or prior.script_version_id != data.script_version_id
+            or prior.parent_render_id != (base.id if base else None)
+            or prior.inputs.get("patch") != patch
+        ):
             raise HTTPException(409, "请求编号已用于其他制作请求。")
-        return _view(prior)
+        return view(db, prior)
     if not enabled():
         raise HTTPException(503, "本地 Hypit 渲染尚未启用。")
     if db.scalar(rows.where(RenderRun.status.in_(("queued", "running")))):
         raise HTTPException(409, "该分镜已有制作任务。请刷新查看。")
-    snapshot = _snapshot(db, parent, data.script_version_id)
+    if base and child(db, base.id):
+        raise HTTPException(409, "此版本已有返修任务。")
+    snapshot = _snapshot(db, parent, data.script_version_id, base, patch)
     paid.lock_editor(db, member.project_id, member.user_id)
     duration = sum(s["duration_ms"] for s in snapshot["shots"])
+    key = uuid4()
     job = RenderRun(
-        id=uuid4(),
+        id=key,
+        root_delivery_task_id=base.root_delivery_task_id if base else key,
+        parent_render_id=base.id if base else None,
+        delivery_version=base.delivery_version + 1 if base else 1,
         project_id=parent.project_id,
         storyboard_id=run_id,
         script_version_id=data.script_version_id,
@@ -183,11 +265,20 @@ def start(
         job.id,
         script_version_id=str(job.script_version_id),
         spec=snapshot["spec"],
+        root_delivery_task_id=str(job.root_delivery_task_id),
+        parent_render_id=str(base.id) if base else None,
+        comment_id=patch["comment_id"] if patch else None,
         provider_requests=0,
     )
     db.flush()
     background.add_task(enqueue, job.id)
-    return _view(job)
+    return view(db, job)
+
+
+def child(db: Session, rid: UUID) -> UUID | None:
+    return db.scalar(
+        select(RenderRun.id).where(RenderRun.parent_render_id == rid, RenderRun.status != "failed")
+    )
 
 
 def _actor(job: RenderRun) -> Member:
@@ -217,8 +308,18 @@ def _verify(db: Session, job: RenderRun) -> None:
         raise HTTPException(503, "本地渲染已关闭。")
     paid.lock_editor(db, job.project_id, job.actor_id)
     parent = _parent(db, job.storyboard_id)
-    if parent.project_id != job.project_id or (
-        _snapshot(db, parent, job.script_version_id) != job.inputs
+    base = db.get(RenderRun, job.parent_render_id) if job.parent_render_id else None
+    if (
+        parent.project_id != job.project_id
+        or (
+            job.parent_render_id
+            and (
+                not base
+                or base.root_delivery_task_id != job.root_delivery_task_id
+                or base.delivery_version + 1 != job.delivery_version
+            )
+        )
+        or _snapshot(db, parent, job.script_version_id, base, job.inputs.get("patch")) != job.inputs
     ):
         raise HTTPException(409, "分镜或素材已发生变化。")
 
@@ -248,6 +349,32 @@ def _archive(store: StorageAdapter, folder: Path, project: UUID, output: UUID, f
     return result
 
 
+def _carry_open_issues(db: Session, job: RenderRun) -> None:
+    """Keep every other blocking note visible. Decisions never carry over."""
+    target = UUID(job.inputs["patch"]["comment_id"])
+    unresolved = select(RenderReview).where(
+        RenderReview.render_id == job.parent_render_id,
+        RenderReview.action == "comment",
+        RenderReview.id != target,
+        RenderReview.severity.in_(("change", "blocker")),
+    )
+    for note in db.scalars(unresolved):
+        db.add(
+            RenderReview(
+                render_id=job.id,
+                output_version_id=job.output_version_id,
+                actor_id=note.actor_id,
+                carried_from_id=note.id,
+                request_key=uuid4(),
+                action="comment",
+                message=note.message,
+                at_ms=note.at_ms,
+                shot_number=note.shot_number,
+                severity=note.severity,
+            )
+        )
+
+
 def execute(db: Session, store: StorageAdapter, render_id: UUID) -> None:
     """Claim once, release DB locks during CLI work and publish all outputs together."""
     job = _lock(db, render_id, "queued")
@@ -257,6 +384,14 @@ def execute(db: Session, store: StorageAdapter, render_id: UUID) -> None:
         if _age(job.created_at) >= QUEUE_TTL:
             raise HTTPException(409, "制作任务已过期。")
         _verify(db, job)
+        if job.parent_render_id:
+            base = db.get_one(RenderRun, job.parent_render_id)
+            _read(
+                store,
+                _key(base.project_id, base.output_version_id, "svml"),
+                base.artifacts["svml"],
+                "svml",
+            )
         sources = {}
         for vid in job.inputs["sources"]:
             clip = db.get_one(AssetVersion, UUID(vid))
@@ -295,6 +430,9 @@ def execute(db: Session, store: StorageAdapter, render_id: UUID) -> None:
         _verify(db, job)
         job.artifacts, job.output_version_id, job.elapsed_ms = artifacts, output, elapsed
         job.status, job.finished_at = "waiting_review", now()
+        if job.parent_render_id:
+            db.flush()
+            _carry_open_issues(db, job)
         log_event(
             db,
             _actor(job),

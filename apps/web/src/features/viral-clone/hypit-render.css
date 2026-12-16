@@ -30,3 +30,142 @@
   background: #08090d;
   border-radius: 8px;
 }
+
+.vt-review {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: 20px;
+  padding-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.vt-review-stage {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--vw-border-strong);
+  border-radius: 12px;
+  background: var(--vw-bg-canvas);
+}
+
+.vt-review-stage .vt-render-player {
+  max-height: 60vh;
+}
+
+.vt-review-clock,
+.vt-review-note b,
+.vt-review-card label {
+  font-variant-numeric: tabular-nums;
+}
+
+.vt-review-clock {
+  color: #a6c9ff;
+  font-weight: 600;
+  margin-right: auto;
+}
+
+.vt-review-rail,
+.vt-review-card,
+.vt-review-confirm,
+.vt-review-actions,
+.vt-review-notes {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+
+.vt-review-confirm {
+  overflow-wrap: anywhere;
+}
+
+.vt-review-rail {
+  max-height: calc(60vh + 72px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 6px;
+}
+
+.vt-review-card,
+.vt-review-note {
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--vw-border-strong);
+  background: var(--vw-bg-surface);
+}
+
+.vt-review-card {
+  gap: 9px;
+}
+
+.vt-review-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.vt-review-notes {
+  max-height: clamp(124px, 24vh, 230px);
+  overflow-y: auto;
+  gap: 6px;
+}
+
+.vt-review-note {
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  display: grid;
+  gap: 5px;
+  cursor: pointer;
+  width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.vt-review-note:hover,
+.vt-review-note[aria-pressed="true"] {
+  border-color: var(--vw-brand-primary);
+  background: var(--vw-brand-primary-soft);
+}
+
+.vt-review-note b {
+  color: #a6c9ff;
+}
+
+.vt-review-note small {
+  color: var(--vw-text-secondary);
+}
+
+.vt-review-card > textarea#vt-review-message {
+  resize: vertical;
+  border: 1px solid var(--vw-border-strong);
+  border-radius: 8px;
+  padding: 9px;
+  font: inherit;
+  color: inherit;
+  background: var(--vw-bg-canvas);
+}
+
+.vt-review-card > textarea#vt-review-message:focus-visible {
+  outline: 1px solid var(--vw-brand-primary);
+}
+
+@media (max-width: 760px) {
+  .vt-review {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .vt-review-rail {
+    max-height: none;
+    overflow-y: visible;
+    padding-right: 0;
+  }
+
+  .vt-review-stage .vt-render-player {
+    max-height: 38vh;
+  }
+
+  .vt-review-stage .vt-row {
+    gap: 6px;
+  }
+}
