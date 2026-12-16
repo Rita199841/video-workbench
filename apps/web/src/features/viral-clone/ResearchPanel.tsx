@@ -4,10 +4,11 @@ import { App, Button, Checkbox, Col, Form, Input, InputNumber, Modal, Row, Selec
 import { useEffect, useRef, useState } from "react";
 
 import { canEdit, validUrl } from "../video-tools/host-adapter";
-import type { Evidence, LiveSession, Observation, Source } from "../video-tools/live-host";
+import type { DecodeRun, Evidence, LiveSession, Observation, Source } from "../video-tools/live-host";
 import type { Asset } from "../video-tools/types";
 import { useVideoTools } from "../video-tools/VideoToolsProvider";
 import { VideoAnalysis } from "./VideoAnalysis";
+import { DecodePanel } from "./DecodePanel";
 
 const pageSize = 50;
 
@@ -31,7 +32,8 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
   const [waiting, setWaiting] = useState<Source[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [sheet, setSheet] = useState<Sheet>();
-  const [analysis, setAnalysis] = useState<Source>();
+  const [analysis, setAnalysis] = useState<{ source: Source; decode?: DecodeRun }>();
+  const [decode, setDecode] = useState<{ sheet: Sheet; source: Source; run: DecodeRun | null }>();
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
@@ -64,21 +66,30 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
       message.error("参考版本已变更，请重新选择。");
       return;
     }
-    setAnalysis(row);
+    setAnalysis({ source: row });
   }
 
-  async function register() {
+  async function register(preflight = false) {
     const result = await execute(async () => {
       const row = await session.registerSource(project.id, url, reference?.versionId);
       setRefresh(n => n + 1);
       if (!reference) return { row };
-      const [video, versions] = await Promise.all([
+      if (row.project_id !== project.id || row.asset_version_id !== reference.versionId) {
+        throw new Error("参考版本已变更，请重新选择。");
+      }
+      const [video, versions, run] = await Promise.all([
         session.fetchVideo(reference.versionId), session.versions(row.id),
+        preflight ? session.latestDecode(row.id) : null,
       ]);
-      return { row, sheet: { id: row.id, asset: reference, video, versions } };
+      if (run && (run.item_id !== row.id || run.asset_version_id !== reference.versionId)) {
+        throw new Error("预检记录与当前参考不匹配，请刷新。");
+      }
+      return { row, sheet: { id: row.id, asset: reference, video, versions }, run };
     }, { refreshProject: false });
     if (!result) return;
-    if (result.sheet) {
+    if (result.sheet && preflight) {
+      setDecode({ sheet: result.sheet, source: result.row, run: result.run });
+    } else if (result.sheet) {
       setSheet(result.sheet);
     } else if (result.row.asset_version_id) {
       message.info("该链接已有参考文件，请从项目选择对应的 MP4。");
@@ -97,16 +108,26 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
       </Button>
     </form>
     <Button block disabled={busy || !validUrl(url)}
-      onClick={register}>
+      onClick={() => register()}>
       {reference ? "打开逐镜拆解" : "保存参考链接"}
+    </Button>
+    <Button block disabled={busy || !reference || !validUrl(url)} onClick={() => register(true)}>
+      归因拆解与分流
     </Button>
     {waiting.length > 0 && <Select showSearch={{ optionFilterProp: "label" }}
       aria-label="待补充 MP4 的来源" placeholder={"待补充 MP4（" + waiting.length + "）"}
       disabled={busy} value={null} onChange={value => { if (value) onSelect(value); }}
       options={waiting.map(item => ({ value: item.source_url, label: item.source_url }))} />}
     {hasMore && <Button type="link" disabled={busy} onClick={moreWaiting}>加载更多待补充来源</Button>}
-    {analysis && reference && analysis.asset_version_id === reference.versionId &&
-      <VideoAnalysis key={analysis.id} session={session} itemId={analysis.id}
+    {decode && reference && decode.sheet.asset.versionId === reference.versionId &&
+      <DecodePanel key={decode.source.id} session={session} itemId={decode.source.id} asset={reference}
+        video={decode.sheet.video} evidence={decode.sheet.versions[0]} initial={decode.run}
+        close={() => setDecode(undefined)} openB={run => {
+          setAnalysis({ source: decode.source, decode: run });
+          setDecode(undefined);
+        }} />}
+    {analysis && reference && analysis.source.asset_version_id === reference.versionId &&
+      <VideoAnalysis key={analysis.source.id} session={session} itemId={analysis.source.id} decode={analysis.decode}
         asset={reference} close={() => setAnalysis(undefined)} />}
     {sheet && <EvidenceEditor sheet={sheet} session={session} close={() => setSheet(undefined)} />}
   </>;

@@ -141,6 +141,31 @@ class ResearchVersion(Identity, Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class TrackARun(Identity, Base):
+    """One immutable preflight. The optional handoff is recorded once and audited separately."""
+
+    __tablename__ = "track_a_runs"
+    __table_args__ = (
+        UniqueConstraint("item_id", "request_key"),
+        UniqueConstraint("item_id", "version"),
+        CheckConstraint("version > 0 AND code IN (0, 3)"),
+        CheckConstraint("route IS NULL OR route = 'B' OR (route = 'A' AND code = 0)"),
+    )
+    item_id: Mapped[UUID] = mapped_column(ForeignKey("research_items.id"))
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    asset_version_id: Mapped[UUID] = mapped_column(ForeignKey("asset_versions.id"))
+    version: Mapped[int]
+    request_key: Mapped[UUID]
+    engine: Mapped[str]
+    input_hash: Mapped[str]
+    media_hash: Mapped[str]
+    inventory: Mapped[list[dict]] = mapped_column(JSON)
+    segments: Mapped[list[dict]] = mapped_column(JSON)
+    code: Mapped[int]
+    route: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class AuditEvent(Identity, Base):
     __tablename__ = "audit_events"
     __table_args__ = (

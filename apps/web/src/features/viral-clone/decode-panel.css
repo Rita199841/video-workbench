@@ -1,0 +1,31 @@
+.vt-decode .ant-form-item {
+  margin-bottom: 2px;
+}
+
+.vt-decode .ant-form-item-label {
+  padding-bottom: 4px;
+}
+
+.vt-decode .ant-input-number {
+  width: 100%;
+}
+
+.vt-decode .vt-analysis-fields {
+  max-height: 58vh;
+  overscroll-behavior: contain;
+}
+
+.vt-decode .vt-analysis-fields > * {
+  flex: none;
+}
+
+.vt-decode summary {
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  .vt-decode .vt-analysis-fields {
+    max-height: none;
+    overflow: visible;
+  }
+}

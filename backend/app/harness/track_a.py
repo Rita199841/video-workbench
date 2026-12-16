@@ -1,0 +1,210 @@
+"""Versioned, local attribution on an existing reference. No model or render dispatch."""
+
+from datetime import UTC, datetime
+from hashlib import sha256
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException
+from pydantic import ConfigDict, Field, field_validator
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import assets
+from app.auth import DB, Account, log_event, require_editor
+from app.integrations.track_a.adapter import ENGINE, Category, Line, Outcome, preflight
+from app.models import Asset, AssetVersion, ResearchItem, TrackARun
+from app.research import StrictInput, accessible_item
+
+router = APIRouter(prefix="/research-items/{item_id}/track-a", tags=["track-a"])
+Route = Literal["A", "B"]
+
+
+class Stock(StrictInput):
+    asset_version_id: UUID
+    category_code: Category
+
+
+class DecodeRequest(StrictInput):
+    request_key: UUID
+    asset_version_id: UUID
+    previous_run_id: UUID | None
+    segments: list[Line] = Field(min_length=1, max_length=60)
+    inventory: list[Stock] = Field(max_length=100)
+
+
+class Handoff(StrictInput):
+    route: Route
+
+
+class DecodeView(Outcome):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    item_id: UUID
+    version: int
+    engine: str
+    asset_version_id: UUID
+    inventory: list[Stock]
+    route: Route | None
+    created_at: datetime
+
+    @field_validator("created_at")
+    @classmethod
+    def utc(cls, value: datetime) -> datetime:
+        return value.astimezone(UTC) if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+def _latest(db: Session, item_id: UUID) -> TrackARun | None:
+    return db.scalar(
+        select(TrackARun)
+        .where(TrackARun.item_id == item_id)
+        .order_by(TrackARun.version.desc())
+        .limit(1)
+    )
+
+
+def _edit(db: DB, item_id: UUID, account: Account):
+    item, member = accessible_item(db, account, item_id)
+    require_editor(member)
+    # Serialize check and handoff for this reference only, including the first version.
+    db.refresh(item, with_for_update=True)
+    if not item.asset_version_id:
+        raise HTTPException(409, "请先绑定参考 MP4。")
+    return item, member
+
+
+def _media(
+    db: Session, item: ResearchItem, version_id: UUID, inventory: list[Stock]
+) -> tuple[int, list[tuple[str, int]], str]:
+    if item.asset_version_id != version_id:
+        raise HTTPException(409, "参考版本已变更。请重新打开。")
+    reference, source = assets.preview_version(db, version_id)
+    if (
+        reference.project_id != item.project_id
+        or reference.reference_url != item.source_url
+        or reference.scope != "reference_only"
+    ):
+        raise HTTPException(409, "参考来源已变更。请重新核对。")
+
+    ids = [stock.asset_version_id for stock in inventory]
+    # Use a project-scoped query. Do not expose the existence of foreign versions.
+    rows = db.execute(
+        select(AssetVersion, Asset)
+        .join(Asset, Asset.id == AssetVersion.asset_id)
+        .where(
+            AssetVersion.id.in_(ids),
+            Asset.project_id == item.project_id,
+            Asset.scope.in_(("internal_original", "licensed_editable")),
+        )
+    )
+    by_id = {v.id: (v, a) for v, a in rows}
+    if len(by_id) != len(ids):
+        raise HTTPException(422, "请选择不重复的本项目自有或可编辑素材。")
+    hashes = {source.sha256}
+    pool = []
+    digest = sha256(f"{version_id}:{source.sha256}:{source.duration_ms}".encode())
+    for stock in inventory:
+        clip, asset = by_id[stock.asset_version_id]
+        if (
+            clip.sha256 in hashes
+            or clip.storage_key != assets.original_key(asset, clip.id)
+            or not 0 < clip.size_bytes <= assets.MAX_BYTES
+            or clip.duration_ms <= 0
+        ):
+            raise HTTPException(422, "素材重复、与参考片相同或版本不可用。")
+        hashes.add(clip.sha256)
+        pool.append((stock.category_code, clip.duration_ms))
+        digest.update(
+            f"|{clip.id}:{clip.sha256}:{clip.duration_ms}:{asset.scope}:{stock.category_code}".encode()
+        )
+    return source.duration_ms, pool, digest.hexdigest()
+
+
+@router.get("")
+def latest(item_id: UUID, db: DB, account: Account) -> DecodeView | None:
+    accessible_item(db, account, item_id)
+    row = _latest(db, item_id)
+    return DecodeView.model_validate(row) if row else None
+
+
+@router.post("")
+def check(item_id: UUID, data: DecodeRequest, db: DB, account: Account) -> DecodeView:
+    item, member = _edit(db, item_id, account)
+    latest_run = _latest(db, item_id)
+    prior = db.scalar(
+        select(TrackARun).where(
+            TrackARun.item_id == item_id, TrackARun.request_key == data.request_key
+        )
+    )
+    fingerprint = sha256(data.model_dump_json().encode()).hexdigest()
+    if prior:
+        if prior.actor_id != member.user_id or prior.input_hash != fingerprint:
+            raise HTTPException(409, "请求编号已用于其他输入。请重新核对。")
+        if prior != latest_run:
+            raise HTTPException(409, "已有更新的预检。请重新打开。")
+        return DecodeView.model_validate(prior)
+    if data.previous_run_id != (latest_run.id if latest_run else None):
+        raise HTTPException(409, "拆解已更新。请重新打开后核对。")
+
+    duration, pool, media_hash = _media(db, item, data.asset_version_id, data.inventory)
+    try:
+        result = preflight(str(data.asset_version_id), duration, data.segments, pool)
+    except ValueError as exc:
+        raise HTTPException(422, "证据错误。请检查起点、口播与参考片时长。") from exc
+
+    row = TrackARun(
+        item_id=item.id,
+        actor_id=member.user_id,
+        asset_version_id=data.asset_version_id,
+        version=latest_run.version + 1 if latest_run else 1,
+        request_key=data.request_key,
+        engine=ENGINE,
+        input_hash=fingerprint,
+        media_hash=media_hash,
+        inventory=[stock.model_dump(mode="json") for stock in data.inventory],
+        segments=[s.model_dump() for s in result.segments],
+        code=result.code,
+    )
+    db.add(row)
+    db.flush()
+    log_event(
+        db,
+        member,
+        "track_a.checked",
+        row.id,
+        item_id=str(item_id),
+        version=row.version,
+        code=row.code,
+        engine=row.engine,
+        request_key=str(row.request_key),
+    )
+    return DecodeView.model_validate(row)
+
+
+@router.post("/{run_id}/route")
+def choose(item_id: UUID, run_id: UUID, data: Handoff, db: DB, account: Account) -> DecodeView:
+    item, member = _edit(db, item_id, account)
+    row = _latest(db, item_id)
+    if not row or row.id != run_id:
+        raise HTTPException(409, "请选择当前参考下最新的预检版本。")
+    if row.route:
+        if row.route != data.route:
+            raise HTTPException(409, "已选产线。更换前请重新预检。")
+        return DecodeView.model_validate(row)
+    if data.route == "A" and row.code != 0:
+        raise HTTPException(409, "当前缺料。请补充素材后重新预检或转入 B 线。")
+    inventory = [Stock.model_validate(s) for s in row.inventory]
+    _, _, current_hash = _media(db, item, row.asset_version_id, inventory)
+    if row.engine != ENGINE or row.media_hash != current_hash:
+        raise HTTPException(409, "预检规则或素材已变化。请重新预检。")
+    row.route = data.route
+    log_event(
+        db,
+        member,
+        "track_a.routed",
+        row.id,
+        route=row.route,
+        item_id=str(item_id),
+        version=row.version,
+    )
+    return DecodeView.model_validate(row)
