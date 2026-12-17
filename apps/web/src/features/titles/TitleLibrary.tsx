@@ -59,7 +59,7 @@ function Workspace({ session, project, outputId, close, execute }: Props & { clo
   }, [api, outputId, refresh]);
 
   const current = data?.outputs.find(row => row.output_version_id === output);
-  const writable = canEdit(project.role);
+  const writable = canEdit(project.role) && !current?.historical;
   const active = data?.candidates.filter(item => current && item.output_version_id === current.output_version_id &&
     (item.status === "active" || item.status === "selected")) ?? [];
   const generated = active.filter(item => item.source === "generated").length;
@@ -138,6 +138,7 @@ function Workspace({ session, project, outputId, close, execute }: Props & { clo
           {current && <span className="vt-muted">本版 {active.length} 个候选 · {selected ? "已选定标题" : "待选定"}</span>}
           {selected && writable && <PublishCenter project={project} session={session} disabled={busy} candidateId={selected.id} />}
         </div> : <p className="vt-muted">先在 A 线混剪或 B 线复刻完成审核并选定成片。现在可整理项目参考、句式与标签。</p>}
+        {current?.historical && <Alert type="info" showIcon title="历史交付可回看、导出候选 CSV。已建计划在发布中心保留原成片和文案。" />}
         {output && !current && <Alert type="warning" title="原成片已不在当前选片中，请重新选择。旧候选保留为只读记录。" />}
         <Tabs activeKey={tab} onChange={key => { setTab(key as Kind); setError(""); }}
           items={[{ key: "candidates", label: "成片候选" }, { key: "history", label: "历史参考 " + data.stats.history },
@@ -214,7 +215,7 @@ function Workspace({ session, project, outputId, close, execute }: Props & { clo
             busy={busy} error={error} cancel={() => open()} submit={submit}
             edit={rewrite => open({ type: "edit", item: action.item, rewrite })} /> :
           action.type === "create" ?
-          <GenerationDialog mode={action.mode} api={api} project={project} current={current} library={data}
+          <GenerationDialog mode={action.mode} api={api} project={project} current={current} library={{ ...data, outputs: data.outputs.filter(row => !row.historical) }}
             busy={busy} error={error} cancel={() => open()} submit={submit} complete={complete} /> :
           <TitleDialog action={action} api={api} busy={busy} data={data} output={current}
             project={project} selected={selected} submit={submit} cancel={() => open()} error={error} />)}

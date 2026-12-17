@@ -135,6 +135,17 @@ def _phrases(text: str, claims: list[str], field: str):
         yield "片段原话", text
 
 
+def matched_claims(claims: list[str], *evidence: str) -> list[str]:
+    """Do not turn a negation or an unrelated project claim into evidence for a clip."""
+    phrases = [
+        normalize(part)
+        for line in evidence
+        for part in re.split(r"[。！？!?，,；;\n]|(?<!\d)\.", line)
+        if not _NEGATED.search(part) and not fact_issues(part, [])
+    ]
+    return [claim for claim in claims if claim and any(normalize(claim) in p for p in phrases)]
+
+
 def extract_points(
     product: str,
     claims: list[str],
@@ -153,6 +164,8 @@ def extract_points(
     for segment in segments:
         points = []
         for field, label in fields.items():
+            if field == "claims" and segment.get("claim_source"):
+                label = segment["claim_source"]
             value = segment.get(field)
             if not value:
                 continue

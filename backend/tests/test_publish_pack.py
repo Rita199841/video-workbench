@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app import publish_media
 from app.integrations import publish_pack
 from app.integrations.storage import LocalStorage
-from app.models import RenderRun, TitleCandidate, TrackAMix
+from app.models import PublishPlan, RenderRun, TitleCandidate, TrackAMix
 
 TITLE = '“Desk, lamp” or "bedside"? 看看这盏灯 💡'
 TAGS = ["#Desk", "#夜读", "#lamp_1"]
@@ -177,24 +177,36 @@ def test_media_uses_the_reviewed_output_and_revalidates_bytes(tmp_path, line):
     db.get.side_effect = lambda table, ident: records.get((table, ident))
     store = LocalStorage(tmp_path)
     assert publish_media.metadata(db, project, candidate) == meta
+    plan = PublishPlan(
+        project_id=project,
+        output_version_id=output,
+        video_storage_key=publish_media.storage_key(project, output, line),
+        snapshot={"line": line, "video_size": meta["size"], "video_sha256": meta["sha256"]},
+    )
+    assert plan.video_storage_key == key
     for broken in (None, VIDEO[:-1], VIDEO + b"x", b"x" * len(VIDEO)):
         if broken:
             store.put(key, BytesIO(broken))
         with pytest.raises(HTTPException) as error:
-            publish_media.read_video(db, store, project, candidate)
+            publish_media.read_video(store, plan)
         assert error.value.status_code == 409
     store.put(key, BytesIO(VIDEO))
-    assert publish_media.read_video(db, store, project, candidate) == VIDEO
+    assert publish_media.read_video(store, plan) == VIDEO
     with pytest.raises(HTTPException) as error:
-        publish_media.read_video(db, store, uuid4(), candidate)
+        publish_media.metadata(db, uuid4(), candidate)
     assert error.value.status_code == 404
     candidate.output_version_id = uuid4()
     with pytest.raises(HTTPException):
-        publish_media.read_video(db, store, project, candidate)
+        publish_media.metadata(db, project, candidate)
     candidate.output_version_id = output
     if line == "A":
         delivery.selected = False
     else:
         records[RenderRun, root].selected_output_version_id = uuid4()
+    # New plans require today's selection. Frozen plans keep their original file.
     with pytest.raises(HTTPException):
-        publish_media.read_video(db, store, project, candidate)
+        publish_media.metadata(db, project, candidate)
+    assert publish_media.read_video(store, plan) == VIDEO
+    plan.output_version_id = uuid4()
+    with pytest.raises(HTTPException):
+        publish_media.read_video(store, plan)

@@ -43,6 +43,7 @@ export interface GenerationReport {
 }
 
 export interface Output {
+  historical: boolean;
   output_version_id: string;
   line: "A" | "B";
   label: string;

@@ -152,6 +152,6 @@ export function TitleDialog({ action, api, project, data, output, selected, busy
     {classification}
     <Input.TextArea aria-label="候选备注" placeholder="备注（选填）" rows={2} maxLength={2000}
       value={note} disabled={busy} onChange={e => setNote(e.target.value)} />
-    <p className="vt-muted">保存后系统会提示重复文案与待核事实。发现补货、价格、规格、功效或商品不符等问题时，请改写后复核。</p>
+    <p className="vt-muted">保存后系统会提示重复文案与待核事实。尺寸、材质、适配与功能由人工核实。发现禁词、补货、价格或功效等风险时，请改写后复核。</p>
   </>);
 }

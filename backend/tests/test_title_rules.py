@@ -133,11 +133,8 @@ def test_match_uses_best_single_segment_family_rotation_and_normalized_text():
         ("刚补货", "补货"),
         ("Now $9.99", "价格"),
         ("SAVE 20% today", "优惠"),
+        ("20% off", "优惠"),
         ("促销价 30 元", "价格"),
-        ("Fits every desk", "适配"),
-        ("12 inches", "规格"),
-        ("10\u00d720", "规格"),
-        ("适配所有型号", "适配"),
         ("绝-对 有效", "禁词"),
     ],
 )
@@ -164,3 +161,21 @@ def test_spelled_discount_in_ai_or_manual_titles():
     assert "价格或优惠缺少依据。请改写" in blockers("全场五折", TAGS, [])
     assert "价格或优惠缺少依据。请改写" in blockers("限量八五折", TAGS, [])
     assert not blockers("三折叠台灯收纳展示", TAGS, [])
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "12 inch · 20 cm · 10\u00d720",
+        "100% cotton",
+        "BPA-free silicone",
+        "Fits every desk",
+        "适配所有型号 两档可调 24 hours",
+        "Nonslip silicone and leakproof lid",
+        "防滑底座与防漏杯盖",
+        "不锈钢材质 12 inches",
+    ],
+)
+def test_objective_features_only_block_when_forbidden(text):
+    assert not blockers(text, TAGS, [])
+    assert blockers(text, TAGS, [text]) == ["含项目禁词。请改写"]

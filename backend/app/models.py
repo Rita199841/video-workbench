@@ -549,6 +549,7 @@ class PublishPlan(Identity, Base):
     candidate_id: Mapped[UUID] = mapped_column(ForeignKey("title_candidates.id"))
     output_version_id: Mapped[UUID]
     account_key: Mapped[str]
+    video_storage_key: Mapped[str]
     snapshot: Mapped[dict] = mapped_column(JSON)
     digest: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

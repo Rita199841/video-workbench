@@ -5737,6 +5737,11 @@
             "title": "Evidence",
             "type": "array"
           },
+          "historical": {
+            "default": false,
+            "title": "Historical",
+            "type": "boolean"
+          },
           "label": {
             "title": "Label",
             "type": "string"

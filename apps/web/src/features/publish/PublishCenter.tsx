@@ -152,7 +152,7 @@ function Workspace({ project, session, candidateId, close }: Omit<Props, "disabl
           <strong>{plan.title}</strong>
           <span className="pub-tags">{plan.hashtags.join(" ")}</span>
         </div>
-        {!editor && !old && plan.status !== "stale" && <Button size="small" disabled={busy}
+        {!old && plan.status !== "stale" && (!editor || plan.status === "confirmed") && <Button size="small" disabled={busy}
           onClick={() => open({ type: "preview", plan })}>预览成片</Button>}
         {!old && editor && <div className="vt-inline">
           {source && <Button size="small" disabled={busy}
@@ -161,6 +161,8 @@ function Workspace({ project, session, candidateId, close }: Omit<Props, "disabl
             onClick={() => open({ type: "confirm", plan })}>G3 确认</Button>}
         </div>}
       </div>
+      {!old && (!source || source.candidate_id !== plan.candidate_id) &&
+        <p className="vt-muted">当前预选已变更。本计划仍使用创建时的成片和文案。</p>}
       {!!plan.blockers.length && <p className="pub-warning">{plan.blockers.join(" · ")}</p>}
       <details>
         <summary>商品链接与版本记录 · {plan.root_id.slice(0, 8)}</summary>
@@ -202,7 +204,7 @@ function Workspace({ project, session, candidateId, close }: Omit<Props, "disabl
               <Button disabled={busy || !chosen.length} onClick={() => open({ type: "export", plans: chosen })}>批量导出 ZIP</Button>
             </div>}
           </div>
-          {!data.sources.length && <p className="vt-muted">请先在 A 线混剪或 B 线复刻通过 G2、选定成片，再到标题库预选标题。</p>}
+          {!data.sources.length && <p className="vt-muted">如需新建计划，请先在 A 线混剪或 B 线复刻通过 G2、选定成片，再到标题库预选标题。</p>}
           {visible.map(planCard)}
           {!visible.length && <p className="vt-muted">{search ? "没有匹配的计划。" :
             "暂无计划。同一成片可为不同账号分别设定文案和排期。"}</p>}

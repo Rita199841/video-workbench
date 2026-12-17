@@ -153,7 +153,8 @@ def handoff(item_id: UUID, db: DB, account: Account) -> DecodeView | None:
     row = latest_preflight(db, item_id)
     if not row or row.route != "B" or row.asset_version_id != item.asset_version_id:
         return None
-    checked_stock(db, item, row)
+    # Restoring an existing B decision needs only its reference, not the A inventory.
+    _media(db, item, row.asset_version_id, [])
     return _view(db, row)
 
 

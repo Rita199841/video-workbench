@@ -220,3 +220,17 @@ def test_inventory_excludes_other_projects_references_and_copies(
     ):
         assert c.post(path, headers=owner, json={**data, "inventory": invalid}).status_code == 422
     assert c.get(path, headers=owner).json() is None
+
+
+def test_b_handoff_ignores_later_a_stock_change(workspace, upload, track):
+    c, owner, _, _, _, session = workspace
+    path, data = track
+    clip = upload("red", scope="internal_original", url=None)
+    data["inventory"] = [stock(clip["version_id"])]
+    run = c.post(path, headers=owner, json=data).json()
+    routed = c.post(f"{path}/{run['id']}/route", headers=owner, json={"route": "B"})
+    assert routed.status_code == 200
+    with session() as db, db.begin():
+        db.get_one(AssetVersion, UUID(clip["version_id"])).duration_ms = 749
+    restored = c.get(path + "/handoff", headers=owner)
+    assert restored.status_code == 200 and restored.json() == routed.json()

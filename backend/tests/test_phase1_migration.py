@@ -21,6 +21,7 @@ from app.research import source_key
 PREVIOUS = "0015_publishing"
 REVISION = "0016_phase1_foundation"
 SETTLEMENT = "0017_paid_settlement"
+SNAPSHOT = "0018_publish_snapshot"
 INI = str(Path(__file__).resolve().parents[1] / "alembic.ini")
 
 
@@ -31,7 +32,10 @@ def test_phase1_sql_roundtrip():
     command.downgrade(cfg, f"{REVISION}:{PREVIOUS}", sql=True)
     command.upgrade(cfg, f"{REVISION}:{SETTLEMENT}", sql=True)
     command.downgrade(cfg, f"{SETTLEMENT}:{REVISION}", sql=True)
+    command.upgrade(cfg, f"{SETTLEMENT}:{SNAPSHOT}", sql=True)
+    command.downgrade(cfg, f"{SNAPSHOT}:{SETTLEMENT}", sql=True)
     sql = output.getvalue()
+    assert "ADD COLUMN video_storage_key" in sql and "DROP COLUMN video_storage_key" in sql
     assert "ADD COLUMN run_kind" in sql and "DROP COLUMN estimated" in sql
     for name in ("orchestrator_runs", "orchestrator_steps"):
         assert f"CREATE TABLE {name}" in sql and f"DROP TABLE {name}" in sql
@@ -162,6 +166,14 @@ def check_settlement_roundtrip(cfg, local, params):
             )
         )
     command.upgrade(cfg, SETTLEMENT)
+    command.upgrade(cfg, SNAPSHOT)
+    with local.connect() as db:
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == SNAPSHOT
+    command.downgrade(cfg, SETTLEMENT)
+    with local.connect() as db:
+        assert "video_storage_key" not in {
+            c["name"] for c in inspect(db).get_columns("publish_plans")
+        }
     with local.begin() as db:
         rows = db.execute(text("SELECT event_key, run_kind, estimated FROM cost_entries")).all()
         assert set(rows) == {

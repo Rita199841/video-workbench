@@ -105,16 +105,16 @@ interface Props {
 
 export function BatchCard({ batch, plans, editor, busy, receive, download }: Props) {
   const current = (plan?: Plan) => plan?.status === "confirmed" && !plan.blockers.length;
-  const unavailable = batch.items.some(row => !current(plans.get(row.plan_id)));
+  const historical = batch.items.some(row => !current(plans.get(row.plan_id)));
   return <section className="vt-box dark">
     <div className="vt-row">
       <b>批次 {batch.id.slice(0, 8)} · {batch.items.length} 条</b>
       <div className="vt-inline">
         <span className="vt-muted">{timeLabel(batch.created_at)}</span>
-        {editor && <Button size="small" disabled={busy || unavailable} onClick={download}>再次下载 ZIP</Button>}
+        {editor && <Button size="small" disabled={busy} onClick={download}>再次下载 ZIP</Button>}
       </div>
     </div>
-    {unavailable && <p className="pub-warning">此批包含旧版或失效计划，已停止下载。</p>}
+    {historical && <p className="pub-warning">此批包含历史计划。再次下载保留原成片、文案和顺序，请勿按旧排期重复发布。</p>}
     {batch.items.map(item => {
       const plan = plans.get(item.plan_id);
       const review = item.status === "needs_review";
@@ -123,7 +123,7 @@ export function BatchCard({ batch, plans, editor, busy, receive, download }: Pro
           <div className="vt-inline">
             <b>第 {item.row} 行 · {item.account}</b>
             <span className={"vt-pill " + (review ? "warning" : "primary")}>{stages[item.status]}</span>
-            {!current(plan) && <span className="vt-pill">原计划已变更</span>}
+            {!current(plan) && <span className="vt-pill">历史计划</span>}
           </div>
           {editor && plan && review && <Button size="small" disabled={busy}
             onClick={() => receive(item, plan)}>人工结案</Button>}

@@ -4,13 +4,18 @@ import csv
 import json
 from datetime import UTC, datetime, timedelta, timezone
 from hashlib import sha256
+from importlib import import_module
 from io import BytesIO, StringIO
 from uuid import UUID, uuid4
 from zipfile import ZipFile
 
 import pytest
-from sqlalchemy import event, select
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
+from sqlalchemy import event, inspect, select
 from test_renders import ARTIFACTS
+from test_title_rewrite import ACCEPT
+from test_title_rewrite import gateway as gateway
 from test_titles import TAGS, approval, get, other_project, post, render_b, selection, url
 from test_titles import analysis as analysis
 from test_titles import draft as draft
@@ -23,7 +28,8 @@ from test_titles import story as story
 from test_titles import track as track
 from test_titles import upload as upload
 
-from app.models import AuditEvent, Project
+from app import publishing
+from app.models import AuditEvent, Project, PublishPlan
 
 CHECKS = dict.fromkeys(("video", "account", "copy", "tags", "product", "schedule"), True)
 PICK = {"action": "select", "previous_selected_id": None}
@@ -117,7 +123,8 @@ def test_a_requires_selected_g2_and_selected_copy_then_freezes_on_switch(workspa
     assert sha256(preview.content).hexdigest() == source["video_sha256"]
     batch = post(c, owner, base + "/exports", request(plan_ids=[row["id"]]), 201)
     download = f"{base}/exports/{batch['id']}/download"
-    with ZipFile(BytesIO(c.get(download, headers=owner).content)) as archive:
+    original_zip = c.get(download, headers=owner).content
+    with ZipFile(BytesIO(original_zip)) as archive:
         item = batch["items"][0]
         assert archive.read(f"videos/{item['attempt_id']}.mp4") == preview.content
 
@@ -128,18 +135,19 @@ def test_a_requires_selected_g2_and_selected_copy_then_freezes_on_switch(workspa
     assert get(c, owner, base)["plans"][0]["status"] == "confirmed"
     post(c, owner, url(second, "select"), selection(second, oid))
     overview = get(c, owner, base)
-    assert not overview["sources"] and overview["plans"][0]["status"] == "stale"
-    assert c.get(download, headers=owner).status_code == 409
+    assert not overview["sources"] and overview["plans"][0]["status"] == "confirmed"
+    assert c.get(download, headers=owner).content == original_zip
+    assert c.get(video_path, headers=owner).content == preview.content
     post(c, owner, base + "/plans", proposal(candidate["id"], account="@demo2"), 409)
     post(c, owner, base + "/exports", request(plan_ids=[row["id"]]), 409)
     late = post(c, owner, f"{base}/attempts/{item['attempt_id']}/receipts", receipt(item))
-    assert late["status"] == "needs_review" and late["receipts"][0]["reason"]
-    # Returning to identical bytes and the same preselected candidate is a new G2 decision.
+    assert late["status"] == "simulated"
+    # Switching G2 again cannot alter a frozen G3 or its handoff.
     post(c, owner, url(first, "select"), selection(first, second["output_version_id"]))
     restored = get(c, owner, base)
     assert restored["sources"][0]["candidate_id"] == candidate["id"]
-    assert restored["plans"][0]["status"] == "stale"
-    assert c.get(download, headers=owner).status_code == 409
+    assert restored["plans"][0]["status"] == "confirmed"
+    assert c.get(download, headers=owner).content == original_zip
     revised = proposal(candidate["id"], previous_id=row["id"])
     fresh = post(c, owner, base + "/plans", revised, 201)
     assert fresh["status"] == "draft" and not fresh["confirmed_at"]
@@ -375,7 +383,9 @@ def test_late_success_after_retry_flags_both_attempts_but_not_other_plans(worksp
     post(c, owner, exports, request(plan_ids=ids), 409)
 
 
-def test_preselection_change_prevents_reusing_an_earlier_g3(workspace, selected_b):
+def test_preselection_change_keeps_existing_g3_and_requires_new_g3_on_revision(
+    workspace, selected_b
+):
     c, owner, _, _, pid, _ = workspace
     base, cid, oid = selected_b
     original = approved(c, owner, base, cid)
@@ -383,8 +393,8 @@ def test_preselection_change_prevents_reusing_an_earlier_g3(workspace, selected_
         c, owner, pid, oid, previous_id=cid, was_selected=True, title="A portable lamp"
     )
     (old,) = get(c, owner, base)["plans"]
-    assert old["status"] == "stale" and old["blockers"]
-    post(c, owner, base + "/exports", request(plan_ids=[old["id"]]), 409)
+    assert old == original and old["status"] == "confirmed"
+    post(c, owner, base + "/exports", request(plan_ids=[old["id"]]), 201)
     post(c, owner, base + "/plans", proposal(cid, account="@demo2"), 409)
     updated = proposal(replaced, previous_id=old["id"], title="A portable lamp")
     fresh = post(c, owner, base + "/plans", updated, 201)
@@ -537,3 +547,122 @@ def test_summary_preview_and_download_never_request_row_locks(workspace, selecte
                 assert any("FOR UPDATE" in sql and "COST_BUDGETS" in sql for sql in statements)
         finally:
             event.remove(connection, "before_cursor_execute", track)
+
+
+def roundtrip_old_plan(session, plan_id):
+    """Round-trip real G3 rows inside the fixture's rolled-back transaction."""
+    with session() as db, db.begin():
+        connection = db.connection()
+        if connection.dialect.name != "postgresql":
+            return
+        migration = import_module("migrations.versions.0018_publish_snapshot")
+        row = db.get_one(PublishPlan, UUID(plan_id))
+        original = row.snapshot, row.digest, row.video_storage_key, row.confirmed_at
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.downgrade()
+            columns = inspect(connection).get_columns("publish_plans")
+            assert "video_storage_key" not in {c["name"] for c in columns}
+            migration.upgrade()
+        db.refresh(row)
+        assert (row.snapshot, row.digest, row.video_storage_key, row.confirmed_at) == original
+
+
+def test_new_preflight_keeps_a_g3_and_historical_csv(workspace, first, track):
+    c, owner, _, _, pid, session = workspace
+    base = f"projects/{pid}/publishing"
+    oid = first["output_version_id"]
+    post(c, owner, url(first), approval(first))
+    post(c, owner, url(first, "select"), selection(first))
+    cid = select_title(c, owner, pid, oid)
+    original = approved(c, owner, base, cid)
+    check, data = track
+    next_run = post(
+        c, owner, check, {**data, "request_key": str(uuid4()), "previous_run_id": first["run_id"]}
+    )
+    assert next_run["version"] == 2
+    roundtrip_old_plan(session, original["id"])
+    center = get(c, owner, base)
+    assert center["plans"] == [original] and not center["sources"]
+    post(c, owner, base + "/plans", proposal(cid, account="@another"), 409)
+    library = f"projects/{pid}/titles"
+    (old,) = get(c, owner, library)["outputs"]
+    assert old["historical"] and old["output_version_id"] == oid
+    assert c.get(f"{library}/export?output_version_id={oid}", headers=owner).status_code == 200
+    batch = post(c, owner, base + "/exports", request(plan_ids=[original["id"]]), 201)
+    response = c.get(f"{base}/exports/{batch['id']}/download", headers=owner)
+    assert response.status_code == 200
+    with session() as db:
+        plan = db.get_one(PublishPlan, UUID(original["id"]))
+        assert plan.video_storage_key == f"projects/{pid}/track-a/{oid}/preview.mp4"
+        assert plan.video_storage_key not in json.dumps(center)
+        with ZipFile(BytesIO(response.content)) as archive:
+            assert all(
+                plan.video_storage_key.encode() not in archive.read(f) for f in archive.namelist()
+            )
+
+
+def test_ai_adoption_does_not_change_either_account(
+    workspace, locked, gateway, monkeypatch, tmp_path
+):
+    c, owner, _, _, pid, _ = workspace
+    monkeypatch.setitem(ARTIFACTS, "video", (tmp_path / "blue.mp4").read_bytes())
+    oid = render_b(c, owner, locked)
+    path, data, execute, _, _ = gateway(oid, True)
+    cid = path.split("/")[-2]
+    base = f"projects/{pid}/publishing"
+    one = approved(c, owner, base, cid)
+    two = approved(c, owner, base, cid, account="@other", title="Keep my version")
+    job = post(c, owner, path, data, 202)
+    execute()
+    decision = path + "/" + job["id"] + "/decision"
+    result = post(c, owner, decision, {**ACCEPT, "was_selected": True})
+    assert result["result_candidate_id"] != cid
+    after = get(c, owner, base)
+    assert not after["sources"]
+    assert {p["id"]: p for p in after["plans"]} == {one["id"]: one, two["id"]: two}
+    post(c, owner, base + "/exports", request(plan_ids=[one["id"], two["id"]]), 201)
+
+
+def test_replay_after_expiry_and_explicit_revision_is_byte_identical(
+    workspace, selected_b, monkeypatch
+):
+    c, owner, _, _, pid, session = workspace
+    base, cid, oid = selected_b
+    first = approved(c, owner, base, cid)
+    second = approved(c, owner, base, cid, account="@other", title="Second caption")
+    exports = base + "/exports"
+    batch = post(c, owner, exports, request(plan_ids=[second["id"], first["id"]]), 201)
+    url = f"{exports}/{batch['id']}/download"
+    original = c.get(url, headers=owner)
+    assert original.status_code == 200
+    roundtrip_old_plan(session, first["id"])
+    path = f"projects/{pid}/titles/candidates"
+    other = post(c, owner, path, dict(output_version_id=oid, title="New title", hashtags=TAGS))
+    post(c, owner, f"{path}/{other['id']}/decision", {**PICK, "previous_selected_id": cid})
+    assert all(plan["status"] == "confirmed" for plan in get(c, owner, base)["plans"])
+    new = approved(c, owner, base, other["id"], previous_id=first["id"], title="New title")
+    with monkeypatch.context() as patch:
+        future = datetime.now(UTC) + timedelta(days=10)
+        patch.setattr(publishing, "now", lambda: future)
+        post(c, owner, exports, request(plan_ids=[new["id"]]), 409)
+        replay = c.get(url, headers=owner)
+        assert replay.status_code == 200 and replay.content == original.content
+    with session() as db, db.begin():
+        plan = db.get_one(PublishPlan, UUID(first["id"]))
+        assert plan.video_storage_key == f"projects/{pid}/deliveries/{oid}/final.mp4"
+        plan.video_storage_key = f"projects/{uuid4()}/deliveries/{oid}/final.mp4"
+    assert c.get(url, headers=owner).status_code == 409
+
+
+def test_objective_title_at_g3_still_respects_project_policy(workspace, selected_b):
+    c, owner, _, _, pid, session = workspace
+    base, cid, _ = selected_b
+    text = "12 inch nonslip base fits a leakproof case"
+    plan = approved(c, owner, base, cid, title=text)
+    with session() as db, db.begin():
+        project = db.get_one(Project, UUID(pid))
+        project.pack_config = {"banned_words": ["non-slip"]}
+        project.forbidden = ["sponsored"]
+    for bad in [text, "Sponsored video", "=SUM(1)", "+danger", "@cmd"]:
+        post(c, owner, base + "/plans", proposal(cid, title=bad, account="@other"), 422)
+    post(c, owner, base + "/exports", request(plan_ids=[plan["id"]]), 409)
