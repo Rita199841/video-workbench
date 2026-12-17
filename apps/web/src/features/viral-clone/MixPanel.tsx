@@ -1,15 +1,15 @@
 "use client";
 
 import { Alert, App, Button, Checkbox, Input, InputNumber, Modal, Select, Spin, Tag } from "antd";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { authorizedAssets, canEdit } from "../video-tools/host-adapter";
-import type { DecodeRun, LiveSession, Mix, MixPage, MixRequest } from "../video-tools/live-host";
+import type { DecodeRun, LiveSession, Mix, MixPage, MixRequest, MixSheet } from "../video-tools/live-host";
 import type { Asset } from "../video-tools/types";
 import { useVideoTools } from "../video-tools/VideoToolsProvider";
+import { MixReview, mixStatus, requiresFix } from "./MixReview";
 import "./mix-panel.css";
 
-const labels = { queued: "排队中", running: "正在渲染", waiting_review: "待人工审核", failed: "渲染失败" };
 const fps = 30;
 const pageSize = 10;
 type Library = Map<string, Asset>;
@@ -24,7 +24,8 @@ function errorText(error: unknown) {
     ? error.message : "读取失败，请检查连接后重试。";
 }
 
-function Player({ session, source, cue, muted = false }: {
+function Player({ session, source, cue, muted = false, observe }: {
+  observe?: (video: HTMLVideoElement | null) => void;
   session: LiveSession; source: Source; cue: { ms: number }; muted?: boolean;
 }) {
   const player = useRef<HTMLVideoElement>(null);
@@ -52,7 +53,10 @@ function Player({ session, source, cue, muted = false }: {
     };
   }, [session, mix, version, retry]);
   useEffect(() => {
-    if (player.current?.readyState) player.current.currentTime = cue.ms / 1000;
+    if (player.current?.readyState) {
+      player.current.pause();
+      player.current.currentTime = cue.ms / 1000;
+    }
   }, [cue]);
 
   return <div className="vt-mix-player">
@@ -61,7 +65,10 @@ function Player({ session, source, cue, muted = false }: {
       url ? <video src={url} ref={player} controls muted={muted} playsInline
         aria-label={mix ? "混剪成片预览" : "已选素材预览"}
         onLoadedMetadata={ev => { ev.currentTarget.currentTime = cue.ms / 1000; }}
-        onError={() => setError("浏览器无法播放该 MP4，请检查媒体编码。")} /> : <Spin />}
+        onCanPlay={ev => observe?.(ev.currentTarget)}
+        onPlaying={ev => observe?.(ev.currentTarget)}
+        onTimeUpdate={ev => observe?.(ev.currentTarget)}
+        onError={() => { observe?.(null); setError("浏览器无法播放该 MP4，请检查媒体编码。"); }} /> : <Spin />}
   </div>;
 }
 
@@ -71,18 +78,24 @@ interface Shared {
   library: Library;
 }
 
-function Editor({ session, run, library, page, saved, onDirty, cancel }: Shared & {
+function Editor({ session, run, library, page, saved, onDirty, cancel, revision }: Shared & {
+  revision?: MixSheet;
   page: MixPage; saved: (mix: Mix) => void; onDirty: () => void; cancel: () => void;
 }) {
   const { project, busy, execute } = useVideoTools();
   const { message } = App.useApp();
-  const [shots, setShots] = useState(() => page.segments.map(row => ({
-    slot: row.slot, asset_version_id: row.candidates[0] ?? "", start_ms: 0 as number | null,
+  const base = revision?.mix;
+  const fixes = revision?.events.filter(requiresFix) ?? [];
+  const target = (slot: number) => !revision || fixes.some(e => e.shot_number === slot);
+  const [shots, setShots] = useState(() => page.segments.map((row, i) => ({
+    slot: row.slot, asset_version_id: base?.shots[i].asset_version_id ?? row.candidates[0] ?? "",
+    start_ms: (base?.shots[i].start_ms ?? 0) as number | null,
   })));
-  const [cue, setCue] = useState({ index: 0, ms: 0 });
+  const first = shots.findIndex(s => target(s.slot));
+  const [cue, setCue] = useState({ index: first, ms: shots[first]?.start_ms ?? 0 });
   const focus = cue.index;
-  const [audio, setAudio] = useState("");
-  const [rights, setRights] = useState("");
+  const [audio, setAudio] = useState(base?.audio_version_id ?? "");
+  const [rights, setRights] = useState(base?.audio_rights ?? "");
   const [confirmed, setConfirmed] = useState(false);
   const requestKey = useRef<string | undefined>(undefined);
   const frames = page.segments.reduce((n, row) => n + row.frames, 0);
@@ -112,7 +125,10 @@ function Editor({ session, run, library, page, saved, onDirty, cancel }: Shared 
   });
   const valid = shots.map((s, i) => s.start_ms !== null && s.start_ms >= 0 && s.start_ms <= limits[i] &&
     page.segments[i].frames > 0 && page.segments[i].candidates.includes(s.asset_version_id));
-  const ready = shots.length > 0 && valid.every(Boolean) && (!audio ||
+  const changedAll = !base || (audio || null) !== base.audio_version_id ||
+    shots.every((s, i) => !target(s.slot) || s.asset_version_id !== base.shots[i].asset_version_id ||
+      s.start_ms !== base.shots[i].start_ms);
+  const ready = first >= 0 && changedAll && valid.every(Boolean) && (!audio ||
     (voices.some(a => a.versionId === audio) && rights.trim().length > 0));
 
   async function submit() {
@@ -120,11 +136,13 @@ function Editor({ session, run, library, page, saved, onDirty, cancel }: Shared 
     const input: MixRequest = {
       request_key: requestKey.current ??= crypto.randomUUID(), previous_mix_id: page.latest_id,
       audio_version_id: audio || null, audio_rights: audio ? rights.trim() : null, confirmed: true,
-      shots: shots.map(s => ({ ...s, start_ms: s.start_ms! })),
+      shots: shots.filter(s => target(s.slot)).map(s => ({ ...s, start_ms: s.start_ms! })),
     };
-    const next = await execute(() => session.startMix(run.id, input), { refreshProject: false });
+    const next = await execute(() => base ? session.reviseMix(base.id, {
+      ...input, output_version_id: base.output_version_id!,
+    }) : session.startMix(run.id, input), { refreshProject: false });
     if (!next) return;
-    if (next.run_id !== run.id || next.project_id !== project.id) {
+    if (next.run_id !== run.id || next.project_id !== project.id || (base && next.parent_mix_id !== base.id)) {
       return message.error("任务信息与当前项目不符，请重新打开。");
     }
     saved(next);
@@ -147,11 +165,16 @@ function Editor({ session, run, library, page, saved, onDirty, cancel }: Shared 
     </aside>
     <section className="vt-stack">
       <div className="vt-row">
-        <strong>G1 · 逐段确认配片</strong>
+        <strong>{base ? "返修 v" + base.version + " · 仅调整问题段" : "G1 · 逐段确认配片"}</strong>
         <span className="vt-muted">可调整推荐素材与入点</span>
       </div>
       <div className="vt-mix-list">
+        {base && <div className="vt-box warning">
+          <strong>退回要求 · 其余镜头和总帧数保留</strong>
+          <p>{revision?.events.find(e => e.action === "changes_requested")?.message}</p>
+        </div>}
         {page.segments.map((row, i) => {
+          if (!target(row.slot)) return null;
           const shot = shots[i], s = run.segments[i];
           const choices = [...library.values()].filter(a => row.candidates.includes(a.versionId));
           return <section key={row.slot} className={"vt-box " + (focus === i ? "accent" : "dark")}>
@@ -160,6 +183,8 @@ function Editor({ session, run, library, page, saved, onDirty, cancel }: Shared 
               <Tag color={s.substitute ? "orange" : "blue"}>{s.substitute ?
                 s.category_code + " → " + row.category_code + " 替代" : row.category_code}</Tag>
             </div>
+            {fixes.filter(e => e.shot_number === row.slot).map(e =>
+              <p key={e.id}>{e.at_ms}–{e.end_ms} ms · {e.message}</p>)}
             <p>{s.text}</p>
             <p className="vt-muted">{s.visual}{s.substitute && " · " + s.reason}</p>
             <div className="vt-mix-inputs">
@@ -191,12 +216,13 @@ function Editor({ session, run, library, page, saved, onDirty, cancel }: Shared 
           </> : <p className="vt-muted">默认移除所有声音。仅时长覆盖全片的授权库存可选作原声。</p>}
         </section>
       </div>
+      {!changedAll && <span className="vt-muted">请为每个问题段更换素材或调整入点。仅声音有误时可单独更换音轨。</span>}
       <Checkbox disabled={busy || !ready} checked={confirmed} onChange={ev => setConfirmed(ev.target.checked)}>
         已核对拆解、商品与逐段素材（含替代镜头），确认{audio ? "原声授权及使用范围" : "静音制作"}
       </Checkbox>
       <div className="vt-inline">
         <Button type="primary" loading={busy} disabled={!ready || !confirmed || busy} onClick={submit}>
-          确认配片并渲染
+          {base ? "确认返修并渲染" : "确认配片并渲染"}
         </Button>
         {page.items.length > 0 && <Button disabled={busy} onClick={cancel}>返回版本</Button>}
         <span className="vt-muted">创建独立版本，保留原片</span>
@@ -204,7 +230,19 @@ function Editor({ session, run, library, page, saved, onDirty, cancel }: Shared 
     </section>
   </div>;
 }
-function Preview({ session, run, library, mix }: Shared & { mix: Mix }) {
+function Preview({ session, run, library, mix, historical, canRevise, update, revise, dirty }: Shared & {
+  mix: Mix; historical: boolean; canRevise: boolean; update: (sheet: MixSheet) => void;
+  revise: (sheet: MixSheet) => void; dirty: (value: boolean) => void;
+}) {
+  const player = useRef<HTMLVideoElement | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [played, setPlayed] = useState(false);
+  function observe(video: HTMLVideoElement | null) {
+    player.current = video;
+    setLoaded(Boolean(video && !video.error && video.readyState >= 2));
+    if (!video || video.error) setPlayed(false);
+    else if (!video.paused && (!mix.audio_version_id || (!video.muted && video.volume > 0))) setPlayed(true);
+  }
   const [cue, setCue] = useState({ ms: 0 });
   const ready = mix.status === "waiting_review";
   const verified = ready && mix.shots.length === run.segments.length &&
@@ -213,24 +251,7 @@ function Preview({ session, run, library, mix }: Shared & { mix: Mix }) {
     mix.actual_frames.reduce((sum, frames) => sum + frames, 0) === mix.frame_count;
   const audio = mix.audio_version_id && library.get(mix.audio_version_id);
 
-  return <div className="vt-mix-grid">
-    <aside className="vt-stack">
-      <div className="vt-row">
-        <strong>成片预览 · v{mix.version}</strong>
-        <Tag color={mix.status === "failed" ? "red" : "blue"}>{labels[mix.status]}</Tag>
-      </div>
-      {verified ? <Player key={mix.output_version_id} session={session} source={{ mix }} cue={cue} /> :
-        mix.status === "failed" || ready ? <Alert type="error" showIcon title={mix.error || "逐段帧数不符，无法预览。"} /> :
-        <div className="vt-mix-player" role="status">
-          <Spin /><p>渲染期间可离开，重新打开此预检即可查看结果。</p>
-        </div>}
-      <p>{(mix.frame_count / fps).toFixed(2)} 秒 · {mix.frame_count} 帧 · {mix.audio_version_id ? "有声" : "静音"}</p>
-      <small className="vt-muted">{new Date(mix.created_at).toLocaleString("zh-CN")}
-        {mix.output_version_id && " · 成片 " + mix.output_version_id.slice(0, 8)}</small>
-    </aside>
-    <section className="vt-stack">
-      {verified && <Alert type="info" showIcon title="逐段验帧通过 · G2 待人工审核"
-        description="请复核开头、商品、语义和音画衔接。此版本尚未批准发布。" />}
+  const details = (
       <div className="vt-mix-list">
         {mix.shots.map((shot, i) => {
           const segment = run.segments[i];
@@ -244,7 +265,7 @@ function Preview({ session, run, library, mix }: Shared & { mix: Mix }) {
             <p>{segment?.text}</p>
             <div className="vt-row">
               <span className="vt-muted">{asset ? describe(asset) : shot.asset_version_id} · 入点 {shot.start_ms} ms</span>
-              {verified && <Button size="small" onClick={() => setCue({ ms: frame * 1000 / fps })}>
+              {verified && <Button size="small" onClick={() => setCue({ ms: Math.ceil(frame * 1000 / fps) })}>
                 定位 {(frame / fps).toFixed(2)}s
               </Button>}
             </div>
@@ -255,7 +276,26 @@ function Preview({ session, run, library, mix }: Shared & { mix: Mix }) {
           {mix.audio_rights && <p>{mix.audio_rights}</p>}
         </div>
       </div>
-    </section>
+  );
+
+  return <div className="vt-mix-grid">
+    <aside className="vt-stack vt-mix-monitor">
+      <div className="vt-row">
+        <strong>成片预览 · v{mix.version}</strong>
+        <Tag color={mix.status === "failed" ? "red" : "blue"}>{mixStatus(mix)}</Tag>
+      </div>
+      {verified ? <Player key={mix.output_version_id} session={session} source={{ mix }} cue={cue} observe={observe} /> :
+        mix.status === "failed" || ready ? <Alert type="error" showIcon title={mix.error || "逐段帧数不符，无法预览。"} /> :
+        <div className="vt-mix-player" role="status">
+          <Spin /><p>渲染期间可离开，重新打开此预检即可查看结果。</p>
+        </div>}
+      <p>{(mix.frame_count / fps).toFixed(2)} 秒 · {mix.frame_count} 帧 · {mix.audio_version_id ? "有声" : "静音"}</p>
+      <small className="vt-muted">{new Date(mix.created_at).toLocaleString("zh-CN")}
+        {mix.output_version_id && " · 成片 " + mix.output_version_id.slice(0, 8)}</small>
+    </aside>
+    {verified ? <MixReview session={session} mix={mix} historical={historical} canRevise={canRevise}
+      ready={loaded} played={played} now={() => Math.floor((player.current?.currentTime ?? 0) * 1000)}
+      seek={ms => setCue({ ms })} update={update} revise={revise} dirty={dirty}>{details}</MixReview> : details}
   </div>;
 }
 
@@ -276,14 +316,19 @@ export function MixPanel({ session, run, back, close, historical, previous }: Pr
   const [reload, setReload] = useState(0);
   const [selected, setSelected] = useState<string>();
   const [draft, setDraft] = useState(false);
+  const [revision, setRevision] = useState<MixSheet>();
+  const update = useCallback((sheet: MixSheet) => setPage(prev => prev && ({
+    ...prev, selected_output_version_id: sheet.selected_output_version_id, selected_version: sheet.selected_version,
+    items: prev.items.map(m => m.id === sheet.mix.id ? sheet.mix : m),
+  })), []);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState("");
   const stock = new Set(run.inventory.map(s => s.asset_version_id));
   const library = new Map(authorizedAssets(project).filter(a => stock.has(a.versionId))
     .map(a => [a.versionId, a]));
   const current = page?.items.find(v => v.id === selected) ?? page?.items[0];
-  const allowed = page?.can_start && !historical && !offset && !error && canEdit(project.role);
-  const editing = allowed && (draft || !current);
+  const allowed = page?.can_start && !historical && !error && canEdit(project.role);
+  const editing = allowed && (draft || revision || (!current && !offset));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -314,7 +359,7 @@ export function MixPanel({ session, run, back, close, historical, previous }: Pr
     if (busy) return;
     if (!dirty) return action();
     modal.confirm({
-      title: "放弃未提交的配片修改？", okText: "放弃修改", cancelText: "继续编辑",
+      title: "放弃未提交的修改？", okText: "放弃修改", cancelText: "继续编辑",
       onOk() { setDirty(false); action(); },
     });
   }
@@ -323,6 +368,7 @@ export function MixPanel({ session, run, back, close, historical, previous }: Pr
     setOffset(start);
     setSelected(id);
     setDraft(false);
+    setRevision(undefined);
     setDirty(false);
     setPage(undefined);
     setError("");
@@ -336,15 +382,17 @@ export function MixPanel({ session, run, back, close, historical, previous }: Pr
         <div className="vt-inline">
           <Button disabled={busy} onClick={() => leave(back)}>{historical ? "返回最新预检" : "返回归因"}</Button>
           <span className="vt-muted">预检 v{run.version}{historical && " · 只读"}</span>
+          {page?.selected_version && <Tag color="green">已选 v{page.selected_version}</Tag>}
           {run.previous_a_run_id && <Button disabled={busy} onClick={() => leave(previous)}>更早的预检</Button>}
         </div>
         <div className="vt-inline">
           {page && current && !editing && <>
-            <Select aria-label="混剪版本" value={current.id} disabled={busy} onChange={setSelected}
-              options={page.items.map(m => ({ value: m.id, label: "v" + m.version + " · " + labels[m.status] }))} />
-            {!!offset && <Button onClick={() => refresh(offset - pageSize)}>较新</Button>}
-            {page.has_more && <Button onClick={() => refresh(offset + pageSize)}>更早</Button>}
-            {allowed && <Button type="primary" disabled={busy} onClick={() => setDraft(true)}>制作新版本</Button>}
+            <Select aria-label="混剪版本" value={current.id} disabled={busy} onChange={id => leave(() => setSelected(id))}
+              options={page.items.map(m => ({ value: m.id, label: "v" + m.version + " · " +
+                (m.output_version_id && m.output_version_id === page.selected_output_version_id ? "已选定" : mixStatus(m)) }))} />
+            {!!offset && <Button onClick={() => leave(() => refresh(offset - pageSize))}>较新</Button>}
+            {page.has_more && <Button onClick={() => leave(() => refresh(offset + pageSize))}>更早</Button>}
+            {allowed && !offset && <Button disabled={busy} onClick={() => leave(() => setDraft(true))}>制作新版本</Button>}
           </>}
           <Button disabled={busy} onClick={() => leave(() => refresh(0))}>刷新最新</Button>
         </div>
@@ -352,11 +400,14 @@ export function MixPanel({ session, run, back, close, historical, previous }: Pr
       {error && <Alert type="warning" showIcon title={error} />}
       {!page ? !error && <Spin /> : editing ?
         <Editor run={run} page={page} session={session} library={library}
-          saved={mix => refresh(0, mix.id)} onDirty={() => setDirty(true)} cancel={() => leave(() => setDraft(false))} /> :
+          revision={revision} saved={mix => refresh(0, mix.id)} onDirty={() => setDirty(true)}
+          cancel={() => leave(() => { setDraft(false); setRevision(undefined); })} /> :
         <>
           {!historical && page.blocked_reason && current?.status !== "queued" && current?.status !== "running" &&
             <Alert type="info" showIcon title={page.blocked_reason} />}
-          {current ? <Preview key={current.id} mix={current} session={session} run={run} library={library} /> :
+          {current ? <Preview key={current.id} mix={current} session={session} run={run} library={library}
+            historical={historical || !!error} canRevise={!!allowed} update={update} dirty={setDirty}
+            revise={sheet => leave(() => setRevision(sheet))} /> :
             !page.blocked_reason && <span>暂无混剪版本，请由管理员或项目编辑确认配片并发起渲染。</span>}
         </>}
     </div>

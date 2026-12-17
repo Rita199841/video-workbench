@@ -72,6 +72,8 @@ class MixView(BaseModel):
     run_id: UUID
     project_id: UUID
     version: int
+    review_decision: Literal["approved", "changes_requested"] | None
+    parent_mix_id: UUID | None
     status: Literal["queued", "running", "waiting_review", "failed"]
     error: str | None
     created_at: datetime
@@ -90,7 +92,12 @@ class MixView(BaseModel):
         return value.astimezone(UTC) if value.tzinfo else value.replace(tzinfo=UTC)
 
 
-class MixPage(BaseModel):
+class MixSelection(BaseModel):
+    selected_output_version_id: UUID | None
+    selected_version: int | None
+
+
+class MixPage(MixSelection):
     segments: list[SegmentOptions]
     items: list[MixView]
     has_more: bool
@@ -187,6 +194,16 @@ def _lock_shots(
     return locked
 
 
+def selected(db: Session, run_id: UUID) -> TrackAMix | None:
+    return db.scalar(select(TrackAMix).filter_by(run_id=run_id, selected=True))
+
+
+def child(db: Session, mix_id: UUID) -> UUID | None:
+    return db.scalar(
+        select(TrackAMix.id).where(TrackAMix.parent_mix_id == mix_id, TrackAMix.status != "failed")
+    )
+
+
 def _versions(run_id: UUID):
     return select(TrackAMix).where(TrackAMix.run_id == run_id).order_by(TrackAMix.version.desc())
 
@@ -208,7 +225,10 @@ def page(run_id: UUID, db: DB, account: Account, response: Response, offset: Off
     elif latest and latest.status in PENDING:
         reason = "此预检已有混剪任务正在处理。"
     response.headers.update(PRIVATE)
+    chosen = selected(db, run_id)
     return MixPage(
+        selected_output_version_id=chosen.output_version_id if chosen else None,
+        selected_version=chosen.version if chosen else None,
         segments=options,
         items=[MixView.model_validate(row) for row in versions[:PAGE_SIZE]],
         has_more=len(versions) > PAGE_SIZE,
@@ -232,15 +252,35 @@ def start(
     run_id: UUID, data: MixRequest, background: BackgroundTasks, db: DB, account: Account
 ) -> MixView:
     run, item, member = _source(db, account, run_id, edit=True)
+    return submit(db, run, item, member, data, background)
+
+
+def submit(
+    db: Session,
+    run: TrackARun,
+    item: ResearchItem,
+    member: Member,
+    data: MixRequest,
+    background: BackgroundTasks,
+    parent_mix_id: UUID | None = None,
+) -> MixView:
+    """Both callers hold the same reference lock before checking the version and enqueueing."""
+    run_id = run.id
     if not data.confirmed:
         raise HTTPException(422, "请先确认逐段配片、商品与音频用途。")
     rows = _versions(run_id)
     fingerprint = sha256(data.model_dump_json().encode()).hexdigest()
     prior = db.scalar(rows.where(TrackAMix.request_key == data.request_key))
     if prior:
-        if prior.actor_id != member.user_id or prior.input_hash != fingerprint:
+        if (
+            prior.actor_id != member.user_id
+            or prior.input_hash != fingerprint
+            or prior.parent_mix_id != parent_mix_id
+        ):
             raise HTTPException(409, "该请求编号已用于其他方案。")
         return MixView.model_validate(prior)
+    if parent_mix_id and child(db, parent_mix_id):
+        raise HTTPException(409, "此版本已有返修任务。请查看返修结果。")
     latest = db.scalar(rows.limit(1))
     if track_a.latest_preflight(db, item.id) != run:
         raise HTTPException(409, "请从最新预检提交配片。")
@@ -253,6 +293,7 @@ def start(
     paid.lock_editor(db, item.project_id, member.user_id)
     row = TrackAMix(
         run_id=run.id,
+        parent_mix_id=parent_mix_id,
         project_id=item.project_id,
         actor_id=member.user_id,
         version=latest.version + 1 if latest else 1,
@@ -274,6 +315,7 @@ def start(
         request_key=str(row.request_key),
         run_id=str(run.id),
         version=row.version,
+        parent_mix_id=str(parent_mix_id) if parent_mix_id else None,
         voiced=bool(row.audio_version_id),
         fps=mix.FPS,
         provider_requests=0,
@@ -450,6 +492,11 @@ def video(
     if not row:
         raise HTTPException(404, "找不到此混剪版本。")
     membership(row.project_id, db, account)
+    return media_response(request, read_preview(store, row), "video/mp4")
+
+
+def read_preview(store: StorageAdapter, row: TrackAMix) -> bytes:
+    """Approval, selection and playback must verify the same complete artifact."""
     if row.status != "waiting_review" or not row.output_version_id:
         raise HTTPException(409, "混剪预览尚未就绪。")
     try:
@@ -457,7 +504,7 @@ def video(
             with store.open(_key(row.project_id, row.output_version_id)) as stream:
                 data = stream.read(row.mp4_size + 1)
             if len(data) == row.mp4_size and sha256(data).hexdigest() == row.mp4_sha256:
-                return media_response(request, data, "video/mp4")
+                return data
     except (OSError, ValueError):
         pass
     raise HTTPException(409, "预览文件不可读或校验失败。")

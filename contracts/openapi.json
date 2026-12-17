@@ -1037,6 +1037,50 @@
         "title": "MemberChange",
         "type": "object"
       },
+      "MixChecks": {
+        "additionalProperties": false,
+        "properties": {
+          "audio": {
+            "title": "Audio",
+            "type": "boolean"
+          },
+          "continuity": {
+            "title": "Continuity",
+            "type": "boolean"
+          },
+          "opening": {
+            "title": "Opening",
+            "type": "boolean"
+          },
+          "overall": {
+            "title": "Overall",
+            "type": "boolean"
+          },
+          "product": {
+            "title": "Product",
+            "type": "boolean"
+          },
+          "semantics": {
+            "title": "Semantics",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "opening",
+          "product",
+          "semantics",
+          "text",
+          "continuity",
+          "audio",
+          "overall"
+        ],
+        "title": "MixChecks",
+        "type": "object"
+      },
       "MixPage": {
         "properties": {
           "blocked_reason": {
@@ -1083,9 +1127,34 @@
             },
             "title": "Segments",
             "type": "array"
+          },
+          "selected_output_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Output Version Id"
+          },
+          "selected_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Version"
           }
         },
         "required": [
+          "selected_output_version_id",
+          "selected_version",
           "segments",
           "items",
           "has_more",
@@ -1165,6 +1234,385 @@
           "confirmed"
         ],
         "title": "MixRequest",
+        "type": "object"
+      },
+      "MixReviewEvent": {
+        "properties": {
+          "action": {
+            "enum": [
+              "comment",
+              "approved",
+              "changes_requested"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "actor_id": {
+            "format": "uuid",
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "at_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Ms"
+          },
+          "checks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MixChecks"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "end_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Ms"
+          },
+          "exception_comment_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Exception Comment Ids",
+            "type": "array"
+          },
+          "exception_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exception Reason"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Message",
+            "type": "string"
+          },
+          "output_version_id": {
+            "format": "uuid",
+            "title": "Output Version Id",
+            "type": "string"
+          },
+          "request_key": {
+            "format": "uuid",
+            "title": "Request Key",
+            "type": "string"
+          },
+          "reviewed_comment_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Reviewed Comment Ids",
+            "type": "array"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "enum": [
+                  "note",
+                  "change",
+                  "blocker"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "shot_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shot Number"
+          },
+          "source_version": {
+            "title": "Source Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "source_version",
+          "request_key",
+          "actor_id",
+          "output_version_id",
+          "action",
+          "message",
+          "at_ms",
+          "end_ms",
+          "shot_number",
+          "severity",
+          "checks",
+          "exception_reason",
+          "reviewed_comment_ids",
+          "exception_comment_ids",
+          "created_at"
+        ],
+        "title": "MixReviewEvent",
+        "type": "object"
+      },
+      "MixReviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "comment",
+              "approved",
+              "changes_requested"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "at_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Ms"
+          },
+          "checks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MixChecks"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "end_ms": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Ms"
+          },
+          "exception_comment_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "array",
+                "uniqueItems": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exception Comment Ids"
+          },
+          "exception_reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exception Reason"
+          },
+          "message": {
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Message",
+            "type": "string"
+          },
+          "output_version_id": {
+            "format": "uuid",
+            "title": "Output Version Id",
+            "type": "string"
+          },
+          "request_key": {
+            "format": "uuid",
+            "title": "Request Key",
+            "type": "string"
+          },
+          "reviewed_comment_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Reviewed Comment Ids",
+            "type": "array",
+            "uniqueItems": true
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "enum": [
+                  "note",
+                  "change",
+                  "blocker"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          }
+        },
+        "required": [
+          "request_key",
+          "output_version_id",
+          "action",
+          "message"
+        ],
+        "title": "MixReviewRequest",
+        "type": "object"
+      },
+      "MixReviewSheet": {
+        "properties": {
+          "child_mix_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Child Mix Id"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/MixReviewEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "mix": {
+            "$ref": "#/components/schemas/MixView"
+          },
+          "parent_events": {
+            "items": {
+              "$ref": "#/components/schemas/MixReviewEvent"
+            },
+            "title": "Parent Events",
+            "type": "array"
+          },
+          "parent_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Version"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "selected_output_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Output Version Id"
+          },
+          "selected_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Version"
+          },
+          "technical_ok": {
+            "title": "Technical Ok",
+            "type": "boolean"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "selected_output_version_id",
+          "selected_version",
+          "mix",
+          "events",
+          "parent_events",
+          "parent_version",
+          "child_mix_id",
+          "read_only",
+          "technical_ok",
+          "warnings"
+        ],
+        "title": "MixReviewSheet",
         "type": "object"
       },
       "MixView": {
@@ -1258,10 +1706,37 @@
             ],
             "title": "Output Version Id"
           },
+          "parent_mix_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Mix Id"
+          },
           "project_id": {
             "format": "uuid",
             "title": "Project Id",
             "type": "string"
+          },
+          "review_decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "approved",
+                  "changes_requested"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Decision"
           },
           "run_id": {
             "format": "uuid",
@@ -1295,6 +1770,8 @@
           "run_id",
           "project_id",
           "version",
+          "review_decision",
+          "parent_mix_id",
           "status",
           "error",
           "created_at",
@@ -2196,6 +2673,83 @@
         "title": "ReviewSubmission",
         "type": "object"
       },
+      "ReviseMix": {
+        "additionalProperties": false,
+        "properties": {
+          "audio_rights": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Rights"
+          },
+          "audio_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Version Id"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "output_version_id": {
+            "format": "uuid",
+            "title": "Output Version Id",
+            "type": "string"
+          },
+          "previous_mix_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Mix Id"
+          },
+          "request_key": {
+            "format": "uuid",
+            "title": "Request Key",
+            "type": "string"
+          },
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/Pick"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Shots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "request_key",
+          "previous_mix_id",
+          "shots",
+          "audio_version_id",
+          "audio_rights",
+          "confirmed",
+          "output_version_id"
+        ],
+        "title": "ReviseMix",
+        "type": "object"
+      },
       "Revision": {
         "additionalProperties": false,
         "properties": {
@@ -2459,6 +3013,45 @@
           "candidates"
         ],
         "title": "SegmentOptions",
+        "type": "object"
+      },
+      "SelectMix": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "output_version_id": {
+            "format": "uuid",
+            "title": "Output Version Id",
+            "type": "string"
+          },
+          "previous_selected_output_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Selected Output Version Id"
+          },
+          "request_key": {
+            "format": "uuid",
+            "title": "Request Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_key",
+          "output_version_id",
+          "previous_selected_output_version_id",
+          "confirmed"
+        ],
+        "title": "SelectMix",
         "type": "object"
       },
       "Shot": {
@@ -5564,6 +6157,226 @@
         "summary": "Revise",
         "tags": [
           "script-storyboard"
+        ]
+      }
+    },
+    "/api/v1/track-a/mixes/{mix_id}/review": {
+      "get": {
+        "operationId": "sheet_api_v1_track_a_mixes__mix_id__review_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mix_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mix Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MixReviewSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sheet",
+        "tags": [
+          "track-a"
+        ]
+      },
+      "post": {
+        "operationId": "review_api_v1_track_a_mixes__mix_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mix_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mix Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MixReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MixReviewSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Review",
+        "tags": [
+          "track-a"
+        ]
+      }
+    },
+    "/api/v1/track-a/mixes/{mix_id}/revisions": {
+      "post": {
+        "operationId": "revise_api_v1_track_a_mixes__mix_id__revisions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mix_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mix Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviseMix"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MixView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revise",
+        "tags": [
+          "track-a"
+        ]
+      }
+    },
+    "/api/v1/track-a/mixes/{mix_id}/select": {
+      "post": {
+        "operationId": "select_version_api_v1_track_a_mixes__mix_id__select_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mix_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mix Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectMix"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MixReviewSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Select Version",
+        "tags": [
+          "track-a"
         ]
       }
     },
