@@ -116,18 +116,18 @@ def test_handoff_survives_new_request_but_not_superseding_preflight(workspace, t
     assert c.get(path + "/handoff", headers=owner).json() is None
 
 
-def test_orchestrator_project_scoped_read_only(workspace):
+def test_orchestrator_project_scoped_query_compatibility(workspace):
     c, owner, guest, _, pid, session = workspace
     path = f"projects/{pid}/orchestrator/runs"
     assert c.get(path, headers=owner).json() == []
-    assert c.post(path, headers=owner, json={}).status_code == 405
+    assert c.post(path, headers=owner, json={}).status_code == 422
     with session() as db, db.begin():
         project = db.get_one(Project, UUID(pid))
         run = OrchestratorRun(
             project_id=project.id,
             created_by=project.owner_id,
             goal="样例",
-            status="pending",
+            status="planned",
             current_gate="G1",
             pack_snapshot={"locale": "de"},
             context_json={"source": "synthetic"},

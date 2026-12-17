@@ -94,6 +94,18 @@ def _not_sent(db: Session, run: PaidAttempt, reason: str) -> None:
     log_event(db, _actor(run), _kind(run) + ".not_sent", run.id, reason=reason)
 
 
+def cancel_queued(db: Session, member: Member, kind: str, ident: UUID, key: UUID) -> bool:
+    """Share the worker claim lock. Only release an owned, provably unsent request."""
+    run = _locked(db, projects.paid_table(kind), ident, "queued")
+    if run is None:
+        return False
+    if run.project_id != member.project_id or run.request_key != key:
+        raise HTTPException(409, "授权记录与编排步骤不匹配。")
+    lock_editor(db, member.project_id, member.user_id)
+    _not_sent(db, run, "编排已取消。未向外部服务发送。")
+    return True
+
+
 def _settlement(usage: dict, reserve_cents: int) -> tuple[int | None, bool, str]:
     """Only trusted adapter receipts enter here. Never equate tokens or USD with CNY."""
     if usage.get("needs_reconciliation") is True:

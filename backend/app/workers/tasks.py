@@ -4,7 +4,18 @@ from sqlalchemy.orm import Session
 
 from app.assets import storage
 from app.auth import engine
-from app.harness import media_proxy, renders, storyboard, title_rewrite, track_a_mix, video_analysis
+from app.harness import (
+    media_proxy,
+    orchestration_media,
+    paid,
+    planner,
+    renders,
+    storyboard,
+    title_rewrite,
+    track_a_mix,
+    video_analysis,
+)
+from app.models import PlannerAttempt, now
 from app.workers.celery_app import celery_app
 
 
@@ -31,6 +42,9 @@ def recover_analyses() -> None:
         pending = video_analysis.recover(db)
     for rid in pending:
         video_analysis.enqueue(rid)
+    with Session(engine()) as db:
+        for rid in paid.recover(db, PlannerAttempt, now()):
+            planner.enqueue(rid)
 
 
 @celery_app.task(
@@ -123,3 +137,27 @@ def recover_title_rewrites() -> None:
 def generate_proxy(project_id: str, version_id: str, ticket: str) -> None:
     with Session(engine()) as db:
         media_proxy.execute(db, storage(), UUID(project_id), UUID(version_id), ticket)
+
+
+@celery_app.task(
+    name="video_workbench.orchestrator.plan",
+    ignore_result=True,
+    max_retries=0,
+    soft_time_limit=100,
+    time_limit=120,
+)
+def plan_project(attempt_id: str) -> None:
+    with Session(engine()) as db:
+        planner.execute(db, UUID(attempt_id))
+
+
+@celery_app.task(
+    name="video_workbench.orchestrator.scenes",
+    ignore_result=True,
+    max_retries=0,
+    soft_time_limit=840,
+    time_limit=900,
+)
+def inspect_scenes(run_id: str, step_id: str, actor_id: str) -> None:
+    with Session(engine()) as db:
+        orchestration_media.execute(db, storage(), UUID(run_id), UUID(step_id), UUID(actor_id))

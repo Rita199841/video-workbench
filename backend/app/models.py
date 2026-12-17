@@ -597,6 +597,14 @@ class PublishReceipt(Identity, Base):
 
 class OrchestratorRun(Identity, Base):
     __tablename__ = "orchestrator_runs"
+    __table_args__ = (
+        UniqueConstraint("project_id", "request_key", name="uq_orchestrator_request"),
+        CheckConstraint(
+            "status IN ('planned','running','waiting_gate','completed','failed','cancelled')",
+            name="ck_orchestrator_run_status",
+        ),
+    )
+    request_key: Mapped[str | None]
     project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
     goal: Mapped[str]
     status: Mapped[str]
@@ -614,6 +622,11 @@ class OrchestratorStep(Identity, Base):
         UniqueConstraint("run_id", "step_key", name="uq_orchestrator_step_key"),
         CheckConstraint("executor_type IN ('skill','api')", name="ck_orchestrator_executor"),
         CheckConstraint("cost_cents >= 0", name="ck_orchestrator_cost"),
+        CheckConstraint(
+            "status IN ('pending','queued','running','waiting_gate',"
+            "'completed','failed','skipped')",
+            name="ck_orchestrator_step_status",
+        ),
     )
     run_id: Mapped[UUID] = mapped_column(ForeignKey("orchestrator_runs.id"))
     step_key: Mapped[str]
@@ -626,3 +639,16 @@ class OrchestratorStep(Identity, Base):
     error_message: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class PlannerAttempt(PaidAttempt, Base):
+    """One authorized planner request. Settlement uses the same ledger as other providers."""
+
+    __tablename__ = "orchestrator_planner_attempts"
+    __table_args__ = (
+        UniqueConstraint("project_id", "request_key", name="uq_planner_request"),
+        CheckConstraint("reserve_cents > 0", name="ck_planner_reserve"),
+    )
+    step_id: Mapped[UUID] = mapped_column(ForeignKey("orchestrator_steps.id"), unique=True)
+    payload: Mapped[dict] = mapped_column(JSON)
+    result: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))

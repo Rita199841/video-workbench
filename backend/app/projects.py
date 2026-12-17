@@ -33,6 +33,7 @@ from app.models import (
     CostEntry,
     Member,
     PaidAttempt,
+    PlannerAttempt,
     Project,
     Reservation,
     StoryboardRun,
@@ -215,6 +216,7 @@ class Limit(BaseModel):
 
 
 PAID_RUN_REGISTRY: dict[str, type[PaidAttempt]] = {
+    "planner": PlannerAttempt,
     "analysis": AnalysisRun,
     "storyboard": StoryboardRun,
     "title_rewrite": TitleRewrite,

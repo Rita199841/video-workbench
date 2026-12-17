@@ -2,11 +2,18 @@ from functools import cached_property, lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
+
+class PlannerModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    provider: Literal["openai"]
+    model: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+    reserve_cents: int = Field(ge=1, le=10**9)
 
 
 class Settings(BaseSettings):
@@ -21,6 +28,8 @@ class Settings(BaseSettings):
     celery_result_backend: str = "redis://127.0.0.1:56379/1"
     web_origin: str | None = None
     creative_usd_cny_rate: str = ""
+    orchestrator_models: dict[str, PlannerModel] = Field(default_factory=dict)
+    orchestrator_api_key: SecretStr = Field(default=SecretStr(""), repr=False, exclude=True)
     storage_root: Path = Path(".run/storage")
 
     max_upload_mb: int = Field(default=2048, gt=0, le=1048576)
