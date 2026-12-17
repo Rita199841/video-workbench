@@ -3,6 +3,7 @@
 import { Button, Input, Modal, Select, Spin } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { TitleLibrary } from "../titles/TitleLibrary";
 import { canEdit } from "../video-tools/host-adapter";
 import { sameSource } from "../video-tools/live-host";
 import type {
@@ -227,6 +228,9 @@ export function ReviewPanel({ session, story, run, video, title, canRevise, upda
             <strong>{returned ? "退回返修" : "人工审核通过"} · 成员 {decision.actor_id.slice(0, 6)}</strong>
             <small className="vt-muted">{new Date(decision.created_at).toLocaleString("zh-CN")}</small>
             <p>{decision.message}</p>
+            {decision.action === "approved" && run.output_version_id &&
+              review.render.selected_output_version_id === run.output_version_id &&
+              <TitleLibrary project={project} session={session} disabled={blocked} outputId={run.output_version_id} />}
             {decision.exception_reason && <p>例外说明　{decision.exception_reason}</p>}
             {review.child_render_id && <Button id="vt-review-child" disabled={blocked}
               onClick={() => selectRun(review.child_render_id!)}>查看返修版 v{next}</Button>}
