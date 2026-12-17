@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 from zipfile import ZipFile
 
 import pytest
+from sqlalchemy import select
 from test_renders import ARTIFACTS
 from test_titles import TAGS, approval, get, other_project, post, render_b, selection, url
 from test_titles import analysis as analysis
@@ -22,7 +23,7 @@ from test_titles import story as story
 from test_titles import track as track
 from test_titles import upload as upload
 
-from app.models import Project
+from app.models import AuditEvent, Project
 
 CHECKS = dict.fromkeys(("video", "account", "copy", "tags", "product", "schedule"), True)
 PICK = {"action": "select", "previous_selected_id": None}
@@ -454,3 +455,46 @@ def test_project_and_role_scope_on_all_publish_actions(workspace, selected_b):
     assert post(c, guest, base + inbox, receipt(task))["status"] == "simulated"
     c.delete(f"{members}/{name}", headers=owner).raise_for_status()
     assert c.get(base + download, headers=guest).status_code == 404
+
+
+@pytest.mark.parametrize("result", ["confirmed_sent", "retry_allowed"])
+def test_manual_resolution_is_audited_and_never_dispatches(workspace, selected_b, result):
+    c, owner, guest, username, pid, session = workspace
+    base, cid, _ = selected_b
+    plan = approved(c, owner, base, cid)
+    exports = base + "/exports"
+    ids = [plan["id"]]
+    (attempt,) = post(c, owner, exports, request(plan_ids=ids), 201)["items"]
+    path = f"{base}/attempts/{attempt['attempt_id']}"
+    resolve = path + "/resolve"
+    body = request(outcome=result, reason="人工核对交接记录")
+    post(c, owner, resolve, body, 409)
+    post(c, owner, path + "/receipts", receipt(attempt, "timeout"))
+    member = {"username": username, "role": "member"}
+    assert c.put(f"projects/{pid}/members", headers=owner, json=member).status_code == 204
+    post(c, guest, resolve, body, 403)
+    post(c, owner, resolve, {**body, "reason": " "}, 422)
+    post(c, owner, resolve, {**body, "outcome": "success"}, 422)
+    closed = post(c, owner, resolve, body)
+    assert closed["status"] == result and len(closed["receipts"]) == 2
+    assert {r["outcome"] for r in closed["receipts"]} == {"timeout", result}
+    assert post(c, owner, resolve, body) == closed
+    post(c, owner, resolve, {**body, "reason": "不同依据"}, 409)
+    post(c, owner, resolve, {**body, "request_id": str(uuid4())}, 409)
+    assert len(get(c, owner, base)["batches"]) == 1
+    with session() as db:
+        event = db.scalars(select(AuditEvent).filter_by(request_key=body["request_id"])).one()
+        assert event.details["operation"] == "resolve" and event.details["result"] == result
+        assert event.details["reason"] == body["reason"] and event.actor_id
+        assert event.details["resource"] == attempt["attempt_id"]
+    if result == "confirmed_sent":
+        post(c, owner, exports, request(plan_ids=ids), 409)
+        post(c, owner, path + "/receipts", receipt(attempt), 409)
+    else:
+        (retry,) = post(c, owner, exports, request(plan_ids=ids), 201)["items"]
+        assert retry["attempt_id"] != attempt["attempt_id"]
+        late = post(c, owner, path + "/receipts", receipt(attempt))
+        assert late["status"] == "needs_review"
+        assert all(
+            b["items"][0]["status"] == "needs_review" for b in get(c, owner, base)["batches"]
+        )

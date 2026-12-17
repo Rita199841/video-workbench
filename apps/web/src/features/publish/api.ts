@@ -28,6 +28,7 @@ export interface Plan extends Media {
 
 type Draft = Pick<Plan, "candidate_id" | "previous_id" | "account" | "title" | "hashtags" | "product_url" | "scheduled_at">;
 export type Outcome = "success" | "failed" | "timeout";
+export type Resolution = "confirmed_sent" | "retry_allowed";
 export interface Attempt {
   attempt_id: string;
   plan_id: string;
@@ -35,8 +36,8 @@ export interface Attempt {
   row: number;
   video_sha256: string;
   caption_sha256: string;
-  status: "exported" | "simulated" | "failed" | "needs_review";
-  receipts: { id: string; outcome: Outcome; created_at: string; reason: string }[];
+  status: "exported" | "simulated" | "failed" | "needs_review" | Resolution;
+  receipts: { id: string; outcome: Outcome | Resolution; created_at: string; reason: string }[];
 }
 
 export interface Batch {
@@ -84,6 +85,8 @@ export function publishApi(projectId: string, call: Call) {
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 30000);
     },
+    resolve: (key: string, item: Attempt, outcome: Resolution, reason: string) =>
+      post<Attempt>("/attempts/" + item.attempt_id + "/resolve", key, { outcome, reason }),
     simulate: (key: string, item: Attempt, outcome: Outcome) =>
       post<Attempt>("/attempts/" + item.attempt_id + "/receipts", key, {
         plan_id: item.plan_id, video_sha256: item.video_sha256, caption_sha256: item.caption_sha256, outcome,

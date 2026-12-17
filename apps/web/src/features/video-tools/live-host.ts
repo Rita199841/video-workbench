@@ -1,16 +1,11 @@
 import { titleApi } from "../titles/api";
 import { publishApi } from "../publish/api";
 import { fetchAssetVideo } from "./asset-video";
-import { products } from "./host-adapter";
-import type { Asset, Product, Project, UsageScope, VideoToolsHost, WorkspaceData } from "./types";
+import type { Asset, Product, Project, ProjectInput, UsageScope, VideoToolsHost, WorkspaceData } from "./types";
 
-interface ProjectRow {
+interface ProjectRow extends ProjectInput {
   id: string;
-  name: string;
   role: Project["role"];
-  product: string;
-  claims: string[];
-  forbidden: string[];
 }
 
 interface AssetRow {
@@ -28,6 +23,8 @@ export interface Source {
   id: string;
   project_id: string;
   source_url: string;
+  source_type: "manual_url" | "viral_pool";
+  source_key: string;
   asset_version_id: string | null;
   status: "waiting_input" | "ready_for_annotation";
 }
@@ -472,9 +469,7 @@ export async function login(origin: string, username: string, password: string) 
 
   const summary = (id: string) => call<Balance>("/projects/" + id + "/cost-summary");
   async function project(row: ProjectRow): Promise<Project> {
-    if (row.product !== "lamp" && row.product !== "cup") {
-      throw new Error("此原型仅支持台灯和随行杯商品，请检查项目商品。");
-    }
+
     const [budget, rows] = await Promise.all([
       summary(row.id), call<AssetRow[]>("/assets?project_id=" + row.id),
     ]);
@@ -489,10 +484,8 @@ export async function login(origin: string, username: string, password: string) 
       const rows = await call<ProjectRow[]>("/projects");
       return { projects: await Promise.all(rows.map(project)), runs: [] };
     },
-    async createProject(name: string, product: Product) {
-      const { claims, forbidden } = products[product];
-      return project(await call<ProjectRow>("/projects",
-        json("POST", { name: name.trim(), product, claims, forbidden })));
+    async createProject(data) {
+      return project(await call<ProjectRow>("/projects", json("POST", data)));
     },
     bindReference: (projectId, url, file) => upload(projectId, file, "reference_only", url),
     submit: unavailable, review: unavailable, revise: unavailable, getBundle: unavailable,
@@ -500,11 +493,15 @@ export async function login(origin: string, username: string, password: string) 
 
   return {
     host, summary, username,
+    updateProject: (id: string, data: Partial<ProjectInput>) =>
+      call<ProjectRow>("/projects/" + id, json("PATCH", data)),
+    handoff: (id: string) =>
+      call<DecodeRun | null>("/research-items/" + id + "/track-a/handoff"),
     waitingSources: (id: string, offset: number, limit: number) =>
       call<Source[]>("/projects/" + id + "/research-items?waiting_only=true&offset=" + offset + "&limit=" + limit),
-    registerSource: (id: string, url: string, versionId?: string) =>
+    registerSource: (id: string, url: string, versionId?: string, sourceType: Source["source_type"] = "manual_url") =>
       call<Source>("/projects/" + id + "/research-items",
-        json("POST", { source_url: url, asset_version_id: versionId })),
+        json("POST", { source_url: url, source_type: sourceType, asset_version_id: versionId })),
     versions: (id: string, before?: number) =>
       call<Evidence[]>("/research-items/" + id + "/versions" + (before ? "?before_version=" + before : "")),
     saveEvidence: (id: string, previous: number, key: string, segments: Observation[]) =>

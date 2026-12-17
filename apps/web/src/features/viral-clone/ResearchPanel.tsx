@@ -1,6 +1,7 @@
 "use client";
 
 import { App, Button, Checkbox, Col, Form, Input, InputNumber, Modal, Row, Select } from "antd";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { canEdit, validUrl } from "../video-tools/host-adapter";
@@ -32,7 +33,7 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
   const [waiting, setWaiting] = useState<Source[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [sheet, setSheet] = useState<Sheet>();
-  const [analysis, setAnalysis] = useState<{ source: Source; decode?: DecodeRun }>();
+  const [analysis, setAnalysis] = useState<{ versionId: string; itemId: string; decode?: DecodeRun }>();
   const [decode, setDecode] = useState<{ sheet: Sheet; source: Source; run: DecodeRun | null }>();
   const [refresh, setRefresh] = useState(0);
 
@@ -57,6 +58,31 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
     setHasMore(page.length > pageSize);
   }
 
+  // The URL only points at the reference. Its current B handoff is owned by the server.
+  const handoffId = useSearchParams().get("handoff");
+  const versionId = reference?.versionId;
+  useEffect(() => {
+    if (!handoffId || !versionId) return;
+    let active = true;
+    session.handoff(handoffId).then(run => {
+      if (active && run?.route === "B" && run.item_id === handoffId && run.asset_version_id === versionId) {
+        setAnalysis({ versionId, itemId: handoffId, decode: run });
+      }
+    }).catch(() => { if (active) message.warning("上次承接不可用，请重新核对参考与预检。"); });
+    return () => { active = false; };
+  }, [session, versionId, handoffId, message]);
+
+  function linkHandoff(itemId?: string) {
+    const next = new URL(window.location.href);
+    if (itemId && reference) {
+      next.searchParams.set("refAssetId", reference.id);
+      next.searchParams.set("handoff", itemId);
+    } else {
+      next.searchParams.delete("handoff");
+    }
+    window.history.replaceState(null, "", next);
+  }
+
   async function openAnalysis() {
     if (!reference) return;
     const row = await execute(() => session.registerSource(project.id, url, reference.versionId),
@@ -66,7 +92,14 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
       message.error("参考版本已变更，请重新选择。");
       return;
     }
-    setAnalysis({ source: row });
+    const run = await execute(() => session.handoff(row.id), { refreshProject: false });
+    if (run === undefined) return;
+    if (run && (run.route !== "B" || run.item_id !== row.id || run.asset_version_id !== reference.versionId)) {
+      message.error("承接版本已变更，请重新核对。");
+      return;
+    }
+    if (run) linkHandoff(row.id);
+    setAnalysis({ versionId: reference.versionId, itemId: row.id, decode: run ?? undefined });
   }
 
   async function register(preflight = false) {
@@ -123,12 +156,13 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
       <DecodePanel key={decode.source.id} session={session} itemId={decode.source.id} asset={reference}
         video={decode.sheet.video} evidence={decode.sheet.versions[0]} initial={decode.run}
         close={() => setDecode(undefined)} openB={run => {
-          setAnalysis({ source: decode.source, decode: run });
+          linkHandoff(decode.source.id);
+          setAnalysis({ versionId: reference.versionId, itemId: decode.source.id, decode: run });
           setDecode(undefined);
         }} />}
-    {analysis && reference && analysis.source.asset_version_id === reference.versionId &&
-      <VideoAnalysis key={analysis.source.id} session={session} itemId={analysis.source.id} decode={analysis.decode}
-        asset={reference} close={() => setAnalysis(undefined)} />}
+    {analysis && reference && analysis.versionId === reference.versionId &&
+      <VideoAnalysis key={analysis.itemId} session={session} itemId={analysis.itemId} decode={analysis.decode}
+        asset={reference} close={() => { linkHandoff(); setAnalysis(undefined); }} />}
     {sheet && <EvidenceEditor sheet={sheet} session={session} close={() => setSheet(undefined)} />}
   </>;
 }

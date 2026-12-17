@@ -41,7 +41,7 @@ export default async function HomePage() {
           <h2 id="projects-title">项目</h2>
           <Card className="project">
             <div className="project-heading">
-              <h3>便携台灯商品演示</h3>
+              <h3>商品演示项目</h3>
               <Tag>示例</Tag>
             </div>
             <dl className="project-details">

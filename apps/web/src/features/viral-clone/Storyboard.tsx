@@ -3,7 +3,7 @@
 import { Alert, App, Button, Checkbox, Empty, Input, InputNumber, Modal, Select, Spin } from "antd";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 
-import { authorizedAssets, canEdit, money, products } from "../video-tools/host-adapter";
+import { authorizedAssets, canEdit, money } from "../video-tools/host-adapter";
 import { sameSource } from "../video-tools/live-host";
 import type {
   AnalysisReport, LiveSession, StoryBrief, StoryPage, StoryRun, StoryShot, StoryVersion,
@@ -74,12 +74,13 @@ export function Storyboard({ ref, session, analysisId, referenceVersionId, repor
   const requestKey = useRef<string | undefined>(undefined);
   const run = page?.runs.find(r => r.id === selected) ?? page?.runs[0];
   const form = input ?? {
-    audience: "", language: "英语", format: "demo", assets: [],
+    audience: "", language: project.pack_config.locale ?? "英语", format: "demo", assets: [],
     duration: Math.max(1, Math.min(60, Math.round(report.shots.at(-1)!.end_ms / 1000))),
   };
   const chosen = pool.filter(a => form.assets.includes(a.versionId));
   const brief: StoryBrief = {
-    product: project.product, claims: project.claims, forbidden: project.forbidden, aspect_ratio: "9:16",
+    product: project.product, claims: project.claims,
+    forbidden: Array.from(new Set([...project.forbidden, ...(project.pack_config.banned_words ?? [])])), aspect_ratio: "9:16",
     audience: form.audience.trim(), language: form.language.trim(),
     duration_sec: form.duration ?? 0, content_format: form.format,
   };
@@ -224,7 +225,7 @@ export function Storyboard({ ref, session, analysisId, referenceVersionId, repor
     {issue && <Alert type="error" title={issue} description="请先刷新记录，勿重复提交。" />}
     {loading ? <Spin /> : !page ? null : showForm ? <>
       <div className="vt-analysis-fields">
-        <strong>商品 Brief · {products[project.product].name} · 9:16</strong>
+        <strong>商品 Brief · {project.product} · 9:16</strong>
         <p>卖点　{brief.claims.join(" · ") || "未填写"}</p>
         <p className="vt-muted">禁词　{brief.forbidden.join(" · ") || "无"}</p>
         <label><span>目标受众</span>
@@ -293,7 +294,7 @@ function assetName(asset: Asset) {
 }
 
 function briefSummary(brief: StoryBrief) {
-  return [products[brief.product].name, brief.audience, brief.language, formats[brief.content_format],
+  return [brief.product, brief.audience, brief.language, formats[brief.content_format],
     brief.duration_sec + " 秒", brief.aspect_ratio].join(" · ");
 }
 

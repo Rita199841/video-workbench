@@ -1,12 +1,15 @@
-import { Alert, Button, Radio } from "antd";
+import { Alert, Button, Input, Radio } from "antd";
 import { useState } from "react";
-import type { Attempt, Batch, Outcome, Plan } from "./api";
+import type { Attempt, Batch, Outcome, Plan, Resolution } from "./api";
 import { Dialog, timeLabel, type DialogProps } from "./PlanDialog";
 
 export const stages = {
+  confirmed_sent: "人工确认已发", retry_allowed: "确认未发 · 可重新导出",
   exported: "已导出 · 待模拟", simulated: "模拟成功", failed: "模拟失败", needs_review: "回执待核",
 };
 const outcomes = { success: "模拟成功", failed: "模拟失败", timeout: "模拟超时" };
+
+const receiptLabels = { ...stages, ...outcomes };
 
 export function ExportDialog({ plans, ...props }: DialogProps & { plans: Plan[] }) {
   const { api, submit } = props;
@@ -40,7 +43,36 @@ export function ExportDialog({ plans, ...props }: DialogProps & { plans: Plan[] 
 // The batch already exists in this case. Do not invite a second export.
 export class DownloadError extends Error {}
 
-export function ReceiptDialog({ item, plan, ...props }: DialogProps & { item: Attempt; plan: Plan }) {
+function ResolutionDialog({ item, plan, ...props }: DialogProps & { item: Attempt; plan: Plan }) {
+  const [outcome, setOutcome] = useState<Resolution>();
+  const [reason, setReason] = useState("");
+  function save() {
+    if (!outcome || !reason.trim()) return;
+    props.submit({ attempt: item.attempt_id, outcome, reason }, async key => {
+      const result = await props.api.resolve(key, item, outcome, reason.trim());
+      return stages[result.status];
+    });
+  }
+  return <Dialog {...props} title="人工核实交接" ok="确认结案" save={save} ready={!!outcome && !!reason.trim()}>
+    <section className="vt-box dark">
+      <strong>{item.account} · 计划 v{plan.version}</strong>
+      <span>{plan.title}</span>
+      <small>尝试 {item.attempt_id}</small>
+    </section>
+    <Radio.Group value={outcome} disabled={props.busy} onChange={e => setOutcome(e.target.value)}
+      options={[{ value: "confirmed_sent", label: "确认已发" },
+        { value: "retry_allowed", label: "确认未发，允许重试" }]} />
+    <Input.TextArea aria-label="核实依据" placeholder="填写核实依据，不要填入凭据或密钥"
+      maxLength={500} disabled={props.busy} value={reason} onChange={e => setReason(e.target.value)} />
+    <p>仅记录人工结论。不会联系平台或自动重试，重新导出仍需满足全部确认条件。</p>
+  </Dialog>;
+}
+
+export function ReceiptDialog(props: DialogProps & { item: Attempt; plan: Plan }) {
+  return props.item.status === "needs_review" ? <ResolutionDialog {...props} /> : <SimulateDialog {...props} />;
+}
+
+function SimulateDialog({ item, plan, ...props }: DialogProps & { item: Attempt; plan: Plan }) {
   const [outcome, setOutcome] = useState<Outcome>();
   function save() {
     if (!outcome) return;
@@ -93,6 +125,8 @@ export function BatchCard({ batch, plans, editor, busy, receive, download }: Pro
             <span className={"vt-pill " + (review ? "warning" : "primary")}>{stages[item.status]}</span>
             {!current(plan) && <span className="vt-pill">原计划已变更</span>}
           </div>
+          {editor && plan && review && <Button size="small" disabled={busy}
+            onClick={() => receive(item, plan)}>人工结案</Button>}
           {editor && plan && item.status === "exported" && <Button size="small" disabled={busy}
             onClick={() => receive(item, plan)}>模拟回执</Button>}
         </div>
@@ -110,7 +144,7 @@ export function BatchCard({ batch, plans, editor, busy, receive, download }: Pro
           <p>视频 SHA-256 {item.video_sha256}</p>
           <p>文案 SHA-256 {item.caption_sha256}</p>
           {item.receipts.map(receipt => <p key={receipt.id}>
-            {timeLabel(receipt.created_at)} · {outcomes[receipt.outcome]} · {receipt.reason || "已记录"} · {receipt.id}
+            {timeLabel(receipt.created_at)} · {receiptLabels[receipt.outcome]} · {receipt.reason || "已记录"} · {receipt.id}
           </p>)}
         </details>
       </article>;

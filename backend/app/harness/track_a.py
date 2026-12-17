@@ -146,6 +146,17 @@ def _view(db: Session, row: TrackARun) -> DecodeView:
     return result
 
 
+@router.get("/handoff")
+def handoff(item_id: UUID, db: DB, account: Account) -> DecodeView | None:
+    """Recover only the current handoff. A new preflight supersedes the old route."""
+    item, _ = accessible_item(db, account, item_id)
+    row = latest_preflight(db, item_id)
+    if not row or row.route != "B" or row.asset_version_id != item.asset_version_id:
+        return None
+    checked_stock(db, item, row)
+    return _view(db, row)
+
+
 @router.get("/{run_id}")
 def by_version(item_id: UUID, run_id: UUID, db: DB, account: Account) -> DecodeView:
     accessible_item(db, account, item_id)

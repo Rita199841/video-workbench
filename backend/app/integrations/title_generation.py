@@ -46,21 +46,21 @@ def classify(title: str) -> str:
     return next((kind for kind, regex in _CLASSIFICATION if re.search(regex, text)), "直述描述")
 
 
-# Product identity is the existing project choice. Never guess a product from a popular tag.
-PRODUCT_NAMES = {"lamp": "台灯", "cup": "随行杯"}
-_MENTIONS = {
-    "lamp": r"台灯|落地灯|书灯|\b(?:desk|reading|table|bedside)?lamps?\b",
-    "cup": r"随行杯|保温杯|水杯|咖啡杯|马克杯|\b(?:travel|coffee|tea)?(?:cups?|mugs?|tumblers?)\b",
-}
-
-
-def product_issues(product: str, title: str, hashtags: list[str]) -> list[str]:
-    if product not in PRODUCT_NAMES:
-        return []
+def product_issues(
+    product: str, title: str, hashtags: list[str], conflicting_terms: list[str] | None = None
+) -> list[str]:
+    """Apply literal terms supplied by this project, never executable expressions."""
     text = normalize(" ".join([title, *hashtags]))
-    for other, pattern in _MENTIONS.items():
-        if other != product and re.search(pattern, text):
-            return [f"文案或标签提到其他商品（{PRODUCT_NAMES[other]}）。请核对项目并改写。"]
+    for term in conflicting_terms or ():
+        key = normalize(term)
+        if not key or key == normalize(product):
+            continue
+        if key.isascii() and key.isalnum():
+            match = re.search(r"(?<![a-z0-9])" + re.escape(key) + r"(?![a-z0-9])", text)
+        else:
+            match = key in text
+        if match:
+            return [f"文案或标签提到其他商品（{term}）。请核对项目并改写。"]
     return []
 
 
@@ -77,7 +77,7 @@ _PHRASES = {
     "痛点": r"桌面太挤|空间不够|光线不足|太暗|麻烦|携带不便|没地方放|不好收纳|"
     r"\b(?:cluttered desk|limited space|mess(?:es)?|dim light|too dark|hard to carry|"
     r"hard to clean|little space|spills?)\b",
-    "产品特点": r"圆形旋钮|折叠灯臂|可折叠|折叠|旋拧杯盖|双层杯身|"
+    "产品特点": r"圆形旋钮|可折叠|折叠|双层|"
     r"便携|调光|磨砂|圆形|木质|不锈钢|陶瓷|"
     r"\b(?:folding arm|foldable|portable|adjustable|stainless steel|ceramic|matte|"
     r"wooden|lightweight|double wall|screw lid)\b",
@@ -94,8 +94,8 @@ _EMPTY = re.compile(
     re.I,
 )
 _ACTION = re.compile(
-    r"按下|打开|开灯|开关|调节|装进|放进|放入|摆放|带走|放下|拧|倒入|合上|收起|"
-    r"亮灯|灯光点亮|轻触按键|取出|调整|摆在|调亮|调暗|切换|拧开|装水|冲洗|收纳|翻书|整理|"
+    r"按下|打开|开关|调节|装进|放进|放入|摆放|带走|放下|拧|倒入|合上|收起|"
+    r"轻触按键|取出|调整|摆在|调亮|调暗|切换|拧开|装水|冲洗|收纳|翻书|整理|"
     r"\b(?:switch|turn|press|carry|pick|place|tap|pour|pack|fold|open|close|clean)\b",
     re.I,
 )
@@ -135,7 +135,12 @@ def _phrases(text: str, claims: list[str], field: str):
         yield "片段原话", text
 
 
-def extract_points(product: str, claims: list[str], segments: list[dict]) -> list[dict]:
+def extract_points(
+    product: str,
+    claims: list[str],
+    segments: list[dict],
+    conflicting_terms: list[str] | None = None,
+) -> list[dict]:
     """Tie a point to its actual slot. Unmentioned project claims are never filler."""
     fields = {
         "claims": "锁定稿引用的项目卖点",
@@ -161,7 +166,7 @@ def extract_points(product: str, claims: list[str], segments: list[dict]) -> lis
                         not quote
                         or _NEGATED.search(quote)
                         or _EMPTY.fullmatch(quote)
-                        or product_issues(product, quote, [])
+                        or product_issues(product, quote, [], conflicting_terms)
                         or fact_issues(quote, [])
                     ):
                         continue
@@ -171,7 +176,7 @@ def extract_points(product: str, claims: list[str], segments: list[dict]) -> lis
                         if (
                             len(text) < 2
                             or len(text) > 52
-                            or key in (product, PRODUCT_NAMES.get(product))
+                            or key == normalize(product)
                             or _EMPTY.fullmatch(key)
                             or not re.search(r"[a-z\u3400-\u9fff]", key)
                             or re.search(r"[@#{}]|https?://", key)
@@ -234,9 +239,6 @@ _TAG_LINKS = (
     ("backpack", "背包"),
     ("foldable", "折叠"),
     ("switch", "开关"),
-    ("light", "灯光"),
-    ("lamp", "台灯"),
-    ("cup", "随行杯"),
 )
 
 
@@ -265,6 +267,7 @@ def _tags(
     context: set[str],
     rotation: int,
     forbidden: list[str],
+    conflicting_terms: list[str] | None = None,
 ) -> list[str]:
     zh = _ZH.search(point["text"])
     active = _tokens(point["text"])
@@ -285,7 +288,7 @@ def _tags(
     # Rotate within relevance tiers; never attach high-frequency but unrelated tags.
     ordered = _rotate(ordered, rotation)
     ordered.sort(key=lambda item: item[:2])
-    name = PRODUCT_NAMES.get(product, product) if zh else product
+    name = product
     related = sorted(
         t
         for t in active
@@ -315,7 +318,7 @@ def _tags(
         if (
             re.fullmatch(r"#\w{1,127}", tag)
             and not fact_issues(tag, forbidden)
-            and not product_issues(product, "", [tag])
+            and not product_issues(product, "", [tag], conflicting_terms)
         ):
             chosen.setdefault(normalize(tag), tag)
         if len(chosen) == 5:
@@ -580,7 +583,7 @@ _SPECIFIC = {
 def _values(product: str, point: dict) -> dict[str, str]:
     text = point["text"]
     zh = bool(_ZH.search(text))
-    result = {"product": PRODUCT_NAMES.get(product, product) if zh else product, "point": text}
+    result = {"product": product, "point": text}
     if point["kind"] == "场景":
         if zh:
             settings = {
@@ -726,6 +729,7 @@ def generate_pool(
     tags: list[dict],
     forbidden: list[str],
     rotation: int = 0,
+    conflicting_terms: list[str] | None = None,
 ) -> list[dict]:
     """Interleave grounded angles before ranking; never manufacture a five-item quota."""
     points = [p for p in points if not fact_issues(p["quote"], forbidden)]
@@ -748,8 +752,12 @@ def generate_pool(
             key = normalize(title)
             if key in seen:
                 continue
-            hashtags = _tags(product, point, tags, context, rotation + layer + i, forbidden)
-            if blockers(title, hashtags, forbidden) or product_issues(product, title, hashtags):
+            hashtags = _tags(
+                product, point, tags, context, rotation + layer + i, forbidden, conflicting_terms
+            )
+            if blockers(title, hashtags, forbidden) or product_issues(
+                product, title, hashtags, conflicting_terms
+            ):
                 continue
             seen.add(key)
             item.update(

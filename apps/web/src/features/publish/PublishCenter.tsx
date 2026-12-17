@@ -1,6 +1,6 @@
 import { Alert, App, Button, Checkbox, Input, Modal, Spin, Tabs } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { canEdit, products } from "../video-tools/host-adapter";
+import { canEdit } from "../video-tools/host-adapter";
 import type { LiveSession } from "../video-tools/live-host";
 import type { Project } from "../video-tools/types";
 import type { Attempt, Batch, Overview, Plan } from "./api";
@@ -36,7 +36,7 @@ function Workspace({ project, session, candidateId, close }: Omit<Props, "disabl
   const api = useMemo(() => session.publishing(project.id), [session, project.id]);
   const editor = canEdit(project.role);
   const { message } = App.useApp();
-  const product = products[project.product].name;
+  const product = project.product;
   const [data, setData] = useState<Overview>();
   const [tab, setTab] = useState("plans");
   const [search, setSearch] = useState("");
@@ -114,13 +114,14 @@ function Workspace({ project, session, candidateId, close }: Omit<Props, "disabl
   const byId = new Map(plans.map(p => [p.id, p]));
   const live = plans.filter(p => p.status !== "superseded");
   const history = plans.filter(p => p.status === "superseded");
+  const canRetry = (item?: Attempt) => item?.status === "failed" || item?.status === "retry_allowed";
   const attempts = new Map<string, Attempt>();
   for (const batch of batches) for (const item of batch.items) {
     const prior = attempts.get(item.plan_id);
-    if (!prior || prior.status === "failed" || item.status === "needs_review") attempts.set(item.plan_id, item);
+    if (!prior || canRetry(prior) || item.status === "needs_review") attempts.set(item.plan_id, item);
   }
   const ready = (plan: Plan) => plan.status === "confirmed" && !plan.blockers.length &&
-    (!attempts.has(plan.id) || attempts.get(plan.id)?.status === "failed");
+    (!attempts.has(plan.id) || canRetry(attempts.get(plan.id)));
   const eligible = live.filter(ready);
   const chosen = eligible.filter(p => picked.includes(p.id));
   const visible = live.filter(p => (p.account + " " + p.label + " " + p.title).toLowerCase().includes(search.trim().toLowerCase()));

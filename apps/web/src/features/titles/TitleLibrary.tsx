@@ -1,6 +1,6 @@
 import { Alert, App, Button, Modal, Select, Spin, Tabs } from "antd";
 import { useEffect, useMemo, useState } from "react";
-import { canEdit, products } from "../video-tools/host-adapter";
+import { canEdit } from "../video-tools/host-adapter";
 import { PublishCenter } from "../publish/PublishCenter";
 import type { LiveSession } from "../video-tools/live-host";
 import type { Project } from "../video-tools/types";
@@ -115,7 +115,7 @@ function Workspace({ session, project, outputId, close, execute }: Props & { clo
     <div className="vt-drawer vt-stack vt-titles">
       <div className="vt-row">
         <div className="vt-inline">
-          <span className="vt-pill">{products[project.product].name}</span>
+          <span className="vt-pill">{project.product}</span>
           {stats && <span>本项目共 <b>{stats.pairs}</b> 个成片配对 · <b>{stats.distinct}</b> 种不同文案</span>}
           {!writable && <span className="vt-muted">仅查看</span>}
         </div>

@@ -15,7 +15,7 @@ export function ResultPreviewDrawer({ run, onClose }: { run: Run; onClose: () =>
   const [feedback, setFeedback] = useState("");
   const version = run.versions[index];
   const insufficient = project.availableCents < revisionCents;
-  const detail = project.product === "cup" ? "旋拧杯盖特写" : "触控开关特写";
+  const detail = "细节特写";
   const quickChips = [
     ["换特写实拍", `第3秒画面换为${detail}，突出操作手感`],
     ["字幕改短两行", "00:03 处字幕缩短为两行，突出核心卖点"],

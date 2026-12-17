@@ -77,8 +77,8 @@ def _blockers(
     db: Session, project: Project, row: TitleCandidate, context: dict, config
 ) -> list[str]:
     # Rewrites cannot change the tags or the reference.
-    issues = rules.blockers(".", row.hashtags, project.forbidden)
-    issues.extend(gen.product_issues(project.product, "", row.hashtags))
+    issues = rules.blockers(".", row.hashtags, project.banned_words)
+    issues.extend(gen.product_issues(project.product, "", row.hashtags, project.conflicting_terms))
     ref = titles._reference(db, project.id, row.reference_id)
     if ref and titles._conflict(project, ref.product_id):
         issues.append("参考商品与项目不符。")
@@ -97,8 +97,10 @@ def _blockers(
 def _checks(
     db: Session, project: Project, row: TitleCandidate, text: str
 ) -> tuple[list[str], list[str]]:
-    issues = rules.blockers(text, row.hashtags, project.forbidden)
-    issues.extend(gen.product_issues(project.product, text, row.hashtags))
+    issues = rules.blockers(text, row.hashtags, project.banned_words)
+    issues.extend(
+        gen.product_issues(project.product, text, row.hashtags, project.conflicting_terms)
+    )
     ref = titles._reference(db, project.id, row.reference_id)
     if ref and titles._conflict(project, ref.product_id):
         issues.append("参考商品与项目不符。请更换参考。")

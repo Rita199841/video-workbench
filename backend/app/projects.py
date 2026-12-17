@@ -1,9 +1,18 @@
+import json
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self, TypedDict
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    StringConstraints,
+    model_validator,
+    with_config,
+)
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -23,16 +32,69 @@ from app.models import (
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 cost_reviews = APIRouter(prefix="/cost-entries", tags=["costs"])
-Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
+Label = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=128, pattern=r"^[^\x00]*$"),
+]
 Cents = Annotated[int, Field(strict=True, ge=0, le=10**12)]
+
+
+@with_config(ConfigDict(extra="forbid"))
+class PackConfig(TypedDict, total=False):
+    locale: Annotated[str, StringConstraints(strip_whitespace=True, max_length=32)]
+    brief: str | dict[str, JsonValue]
+    tone: Annotated[str, StringConstraints(strip_whitespace=True, max_length=128)]
+    banned_words: list[Label]
+    conflicting_terms: list[Label]
+    governance: dict[str, JsonValue]
+    extensions: dict[str, JsonValue]
+
+
+def checked_pack(pack: PackConfig) -> PackConfig:
+    payload = json.dumps(pack, ensure_ascii=False, allow_nan=False)
+    if len(payload.encode()) > 32768 or "\\u0000" in payload:
+        raise ValueError("项目配置不能含空字符或超过 32 KiB。")
+    if any(len(pack.get(k, [])) > 64 for k in ("banned_words", "conflicting_terms")):
+        raise ValueError("每组词最多 64 项。")
+    return pack
 
 
 class ProjectData(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: Label
-    product: Literal["lamp", "cup"]
+    product: Label
+    pack_config: PackConfig = Field(default_factory=dict)
     claims: list[Label] = Field(default_factory=list, max_length=32)
     forbidden: list[Label] = Field(default_factory=list, max_length=64)
+
+    @model_validator(mode="after")
+    def check(self) -> Self:
+        checked_pack(self.pack_config)
+        for field in ("locale", "tone"):
+            if self.pack_config.get(field) == "":
+                del self.pack_config[field]
+        if len(set(self.forbidden + self.pack_config.get("banned_words", []))) > 64:
+            raise ValueError("项目与配置合计最多 64 个不同禁词。")
+        return self
+
+
+class ProjectPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: Label | None = None
+    product: Label | None = None
+    claims: list[Label] | None = Field(default=None, max_length=32)
+    forbidden: list[Label] | None = Field(default=None, max_length=64)
+    pack_config: PackConfig | None = None
+
+    @model_validator(mode="after")
+    def nonempty(self) -> Self:
+        if not self.model_fields_set or any(
+            getattr(self, f) is None for f in self.model_fields_set
+        ):
+            raise ValueError("请提供非空的更新字段。")
+        if self.pack_config is not None:
+            checked_pack(self.pack_config)
+        return self
 
 
 class ProjectView(ProjectData):
@@ -54,6 +116,7 @@ def view(project: Project, role: str) -> ProjectView:
         product=project.product,
         claims=project.claims,
         forbidden=project.forbidden,
+        pack_config=project.pack_config,
         role=role,
     )
 
@@ -83,6 +146,28 @@ def create_project(data: ProjectData, db: DB, account: Account) -> ProjectView:
 @router.get("/{project_id}")
 def project_detail(db: DB, member: Access) -> ProjectView:
     return view(db.get_one(Project, member.project_id), member.role)
+
+
+@router.patch("/{project_id}")
+def update_project(data: ProjectPatch, db: DB, member: Access) -> ProjectView:
+    require_editor(member)
+    project = db.get_one(Project, member.project_id, with_for_update={"key_share": True})
+    db.refresh(member, with_for_update={"read": True})
+    require_editor(member)
+    changes = data.model_dump(exclude_unset=True)
+    if "pack_config" in changes:
+        # Partial at the pack's top level. A supplied list or JSON subdocument replaces that field.
+        changes["pack_config"] = {**project.pack_config, **changes["pack_config"]}
+    try:
+        validated = ProjectData.model_validate(
+            {**view(project, member.role).model_dump(exclude={"id", "role"}), **changes}
+        )
+    except ValueError as exc:
+        raise HTTPException(422, "合并后的配置或禁词超过限制。") from exc
+    for key in changes:
+        setattr(project, key, getattr(validated, key))
+    log_event(db, member, "project.updated", project.id, fields=sorted(changes))
+    return view(project, member.role)
 
 
 @router.put("/{project_id}/members", status_code=204)

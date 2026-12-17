@@ -91,8 +91,10 @@ def _copy(project: Project, title: str, tags: list[str]) -> str:
     text = pack.caption(title, tags)
     # Keep joined emoji intact in the exact caption. Check words without joiners.
     title = title.replace("\u200d", "")
-    issues = rules.blockers(title, tags, project.forbidden)
-    issues.extend(title_generation.product_issues(project.product, title, tags))
+    issues = rules.blockers(title, tags, project.banned_words)
+    issues.extend(
+        title_generation.product_issues(project.product, title, tags, project.conflicting_terms)
+    )
     if issues:
         raise HTTPException(422, " ".join(issues))
     return sha256(text.encode()).hexdigest()
@@ -448,7 +450,10 @@ def export(db: DB, member: Access, store: Store, data: schema.Export) -> schema.
         _plan(db, project.id, pid)
     if db.scalar(
         select(PublishAttempt.id)
-        .where(PublishAttempt.plan_id.in_(data.plan_ids), PublishAttempt.status != "failed")
+        .where(
+            PublishAttempt.plan_id.in_(data.plan_ids),
+            PublishAttempt.status.not_in(("failed", "retry_allowed")),
+        )
         .limit(1)
     ):
         raise HTTPException(409, "计划已有交接记录。请查看原批次或核实待处理的回执。")
@@ -522,15 +527,17 @@ def simulate(attempt_id: UUID, db: DB, member: Access, data: schema.Simulate) ->
         raise HTTPException(404, "找不到本项目的交接尝试。")
     plan = _plan(db, project.id, attempt.plan_id)
     if not prior:
+        if attempt.status == "confirmed_sent":
+            raise HTTPException(409, "已人工确认发出。不能再添加模拟回执。")
         previous_status = attempt.status
         attempt.status, reason = _outcome(db, project, plan, attempt, data)
-        if previous_status == "failed" and attempt.status == "needs_review":
+        if previous_status in ("failed", "retry_allowed") and attempt.status == "needs_review":
             # A later report casts doubt on the failure that allowed this retry.
             for retry in db.scalars(
                 select(PublishAttempt).where(
                     PublishAttempt.plan_id == plan.id,
                     PublishAttempt.id != attempt.id,
-                    PublishAttempt.status != "failed",
+                    PublishAttempt.status.not_in(("failed", "retry_allowed", "confirmed_sent")),
                 )
             ):
                 retry.status = "needs_review"
@@ -550,5 +557,40 @@ def simulate(attempt_id: UUID, db: DB, member: Access, data: schema.Simulate) ->
         )
         db.add(receipt)
         record(attempt.id, receipt_id=str(receipt.id), result=attempt.status)
+    batch = _batches(db, project.id, attempt.batch_id)[0]
+    return next(item for item in batch.items if item.attempt_id == attempt.id)
+
+
+@router.post("/attempts/{attempt_id}/resolve")
+def resolve(attempt_id: UUID, db: DB, member: Access, data: schema.Resolve) -> schema.Item:
+    """Record a human finding only. Retry still needs a fresh, valid export."""
+    project, prior, record = _command(db, member, data, "resolve", attempt_id)
+    attempt = db.scalar(
+        select(PublishAttempt)
+        .join(PublishBatch)
+        .where(PublishBatch.project_id == project.id, PublishAttempt.id == attempt_id)
+    )
+    if not attempt:
+        raise HTTPException(404, "找不到本项目的交接尝试。")
+    if not prior:
+        if attempt.status != "needs_review":
+            raise HTTPException(409, "仅可核实待核的交接尝试。")
+        attempt.status = data.outcome
+        receipt = PublishReceipt(
+            id=uuid4(),
+            attempt_id=attempt.id,
+            actor_id=member.user_id,
+            reported={"outcome": data.outcome, "manual": True, "plan_id": str(attempt.plan_id)},
+            reason=data.reason,
+        )
+        db.add(receipt)
+        record(
+            attempt.id,
+            receipt_id=str(receipt.id),
+            previous_status="needs_review",
+            result=attempt.status,
+            reason=data.reason,
+            plan_id=str(attempt.plan_id),
+        )
     batch = _batches(db, project.id, attempt.batch_id)[0]
     return next(item for item in batch.items if item.attempt_id == attempt.id)

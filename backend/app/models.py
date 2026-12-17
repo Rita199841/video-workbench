@@ -12,6 +12,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -39,6 +40,9 @@ class LoginSession(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+PACK_JSON = JSON().with_variant(JSONB(), "postgresql")
+
+
 class Project(Identity, Base):
     __tablename__ = "projects"
     name: Mapped[str]
@@ -46,6 +50,15 @@ class Project(Identity, Base):
     product: Mapped[str]
     claims: Mapped[list[str]] = mapped_column(JSON)
     forbidden: Mapped[list[str]] = mapped_column(JSON)
+    pack_config: Mapped[dict] = mapped_column(PACK_JSON, default=dict, server_default="{}")
+
+    @property
+    def banned_words(self) -> list[str]:
+        return list(dict.fromkeys([*self.forbidden, *self.pack_config.get("banned_words", [])]))
+
+    @property
+    def conflicting_terms(self) -> list[str]:
+        return self.pack_config.get("conflicting_terms", [])
 
 
 class Member(Base):
@@ -126,6 +139,14 @@ class AssetVersion(Identity, Base):
 
 class ResearchItem(Identity, Base):
     __tablename__ = "research_items"
+    __table_args__ = (
+        CheckConstraint(
+            "source_type IN ('manual_url','viral_pool')", name="ck_research_source_type"
+        ),
+        Index("ix_research_source_key", "project_id", "source_key"),
+    )
+    source_type: Mapped[str] = mapped_column(default="manual_url", server_default="manual_url")
+    source_key: Mapped[str]
     project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
     actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     source_url: Mapped[str]
@@ -546,7 +567,9 @@ class PublishAttempt(Identity, Base):
         UniqueConstraint("batch_id", "row", name="uq_publish_row"),
         UniqueConstraint("batch_id", "plan_id", name="uq_publish_batch_plan"),
         CheckConstraint(
-            "status IN ('exported','simulated','failed','needs_review')", name="ck_publish_attempt"
+            "status IN ('exported','simulated','failed','needs_review',"
+            "'confirmed_sent','retry_allowed')",
+            name="ck_publish_attempt",
         ),
     )
     batch_id: Mapped[UUID] = mapped_column(ForeignKey("publish_batches.id"))
@@ -562,3 +585,36 @@ class PublishReceipt(Identity, Base):
     reported: Mapped[dict] = mapped_column(JSON)
     reason: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class OrchestratorRun(Identity, Base):
+    __tablename__ = "orchestrator_runs"
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
+    goal: Mapped[str]
+    status: Mapped[str]
+    current_gate: Mapped[str | None]
+    pack_snapshot: Mapped[dict] = mapped_column(PACK_JSON, default=dict)
+    context_json: Mapped[dict] = mapped_column(PACK_JSON, default=dict)
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class OrchestratorStep(Identity, Base):
+    __tablename__ = "orchestrator_steps"
+    __table_args__ = (
+        UniqueConstraint("run_id", "step_key", name="uq_orchestrator_step_key"),
+        CheckConstraint("executor_type IN ('skill','api')", name="ck_orchestrator_executor"),
+        CheckConstraint("cost_cents >= 0", name="ck_orchestrator_cost"),
+    )
+    run_id: Mapped[UUID] = mapped_column(ForeignKey("orchestrator_runs.id"))
+    step_key: Mapped[str]
+    executor_type: Mapped[str]
+    executor_name: Mapped[str]
+    status: Mapped[str]
+    input_ref: Mapped[str | None]
+    output_ref: Mapped[str | None]
+    cost_cents: Mapped[int | None] = mapped_column(BigInteger)
+    error_message: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)

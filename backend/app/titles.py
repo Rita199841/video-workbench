@@ -98,7 +98,9 @@ def _deliveries(db: Session, project: Project, output: UUID | None = None) -> di
             )
             lines.append(f"{source} · {shot['category_code']} · {line['text']} · {line['visual']}")
         oid = mix.output_version_id
-        points = gen.extract_points(project.product, project.claims, segments)
+        points = gen.extract_points(
+            project.product, project.claims, segments, project.conflicting_terms
+        )
         items[oid] = Delivery(
             schema.TitleOutput(
                 line="A",
@@ -138,7 +140,9 @@ def _deliveries(db: Session, project: Project, output: UUID | None = None) -> di
             words = dict.fromkeys((shot["subtitle"], shot["voiceover"], shot["visual"]))
             lines.append(f"{source} · " + " · ".join(t for t in words if t))
         oid = render.output_version_id
-        points = gen.extract_points(project.product, project.claims, segments)
+        points = gen.extract_points(
+            project.product, project.claims, segments, project.conflicting_terms
+        )
         items[oid] = Delivery(
             schema.TitleOutput(
                 line="B",
@@ -186,14 +190,18 @@ def _resources(pid: UUID, kind: str = "history"):
 
 def _conflict(project: Project, product: str) -> bool:
     key = rules.normalize(product)
-    return key in {"lamp", "cup"} and key != project.product
+    return key != rules.normalize(project.product) and key in {
+        rules.normalize(t) for t in project.conflicting_terms
+    }
 
 
 def _view(row: TitleCandidate, project: Project, ref: TitleResource | None) -> schema.CandidateView:
     result = schema.CandidateView.model_validate(row)
     result.hook_family = family_for(row.title, row.hook_family)
-    result.blockers = rules.blockers(row.title, row.hashtags, project.forbidden)
-    result.blockers.extend(gen.product_issues(project.product, row.title, row.hashtags))
+    result.blockers = rules.blockers(row.title, row.hashtags, project.banned_words)
+    result.blockers.extend(
+        gen.product_issues(project.product, row.title, row.hashtags, project.conflicting_terms)
+    )
     if ref:
         result.reference = schema.Reference(**_resource(ref))
         if _conflict(project, ref.product_id):

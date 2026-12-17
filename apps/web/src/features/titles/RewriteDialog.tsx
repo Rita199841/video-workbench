@@ -1,6 +1,6 @@
 import { Alert, Button, Checkbox, Modal, Radio, Spin } from "antd";
 import { useEffect, useRef, useState } from "react";
-import { money, products } from "../video-tools/host-adapter";
+import { money } from "../video-tools/host-adapter";
 import type { Project } from "../video-tools/types";
 import type { Candidate, Direction, Output, RewritePage, RewriteRun, TitleApi } from "./api";
 
@@ -158,7 +158,7 @@ export function RewriteDialog({ item, api, project, output, busy, error, cancel,
       {page && context && !readOnly && <>
         <section className="vt-box dark">
           <div className="vt-row">
-            <b>{quote ? "外发文本预览" : "成片依据"} · {products[project.product].name}（{context.product}）</b>
+            <b>{quote ? "外发文本预览" : "成片依据"} · {context.product}</b>
             <span className="vt-muted">{quote ? "含上方原稿和标签，不发送音视频" : "请逐条核对草稿"}</span>
           </div>
           <div className="vt-rewrite-evidence">

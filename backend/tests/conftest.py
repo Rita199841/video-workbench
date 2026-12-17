@@ -56,6 +56,9 @@ def workspace(tmp_path):
                     headers=owner,
                     json={
                         "name": "示例",
+                        "pack_config": {
+                            "conflicting_terms": ["cup", "travelmug", "水杯", "随行杯"]
+                        },
                         "product": "lamp",
                         "claims": ["便携"],
                         "forbidden": ["治近视"],
