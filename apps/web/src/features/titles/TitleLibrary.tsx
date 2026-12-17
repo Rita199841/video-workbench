@@ -116,7 +116,7 @@ function Workspace({ session, project, outputId, close, execute }: Props & { clo
       <div className="vt-row">
         <div className="vt-inline">
           <span className="vt-pill">{project.product}</span>
-          {stats && <span>本项目共 <b>{stats.pairs}</b> 个成片配对 · <b>{stats.distinct}</b> 种不同文案</span>}
+          {stats && <span>当前有效 <b>{stats.pairs}</b> 个成片配对 · <b>{stats.distinct}</b> 种不同文案</span>}
           {!writable && <span className="vt-muted">仅查看</span>}
         </div>
         <div className="vt-inline">
@@ -130,12 +130,12 @@ function Workspace({ session, project, outputId, close, execute }: Props & { clo
       {error && !action && <Alert type="error" showIcon title={error} />}
       {!data ? !error && <Spin /> : <>
         {data.outputs.length ? <div className="vt-inline">
-          <label htmlFor="vt-title-output">已选成片</label>
+          <label htmlFor="vt-title-output">交付成片</label>
           <Select className="vt-title-grow" id="vt-title-output" value={current?.output_version_id}
             disabled={busy} placeholder="选择通过 G2 的交付版本"
             options={data.outputs.map(row => ({ value: row.output_version_id, label: outputLabel(row) }))}
             onChange={view} />
-          {current && <span className="vt-muted">本版 {active.length} 个候选 · {selected ? "已选定标题" : "待选定"}</span>}
+          {current && <span className="vt-muted">本版 {active.length} 个候选 · {current.historical ? (selected ? "历史选定" : "历史交付") : (selected ? "已选定标题" : "待选定")}</span>}
           {selected && writable && <PublishCenter project={project} session={session} disabled={busy} candidateId={selected.id} />}
         </div> : <p className="vt-muted">先在 A 线混剪或 B 线复刻完成审核并选定成片。现在可整理项目参考、句式与标签。</p>}
         {current?.historical && <Alert type="info" showIcon title="历史交付可回看、导出候选 CSV。已建计划在发布中心保留原成片和文案。" />}
@@ -185,7 +185,7 @@ function Workspace({ session, project, outputId, close, execute }: Props & { clo
             {!active.length && <p className="vt-muted">此成片尚无候选文案。</p>}
             {!!active.length && !filtered.length && <p className="vt-muted">没有符合该类型的候选，请调整筛选条件。</p>}
             <div className="vt-title-grid">
-              {filtered.map(item => <CandidateCard item={item} key={item.id}>
+              {filtered.map(item => <CandidateCard item={item} key={item.id} historical={current.historical}>
                 {writable && <div className="vt-inline vt-title-actions">
                   {item.status === "selected" ?
                     <Button size="small" disabled={busy} onClick={() => open({ type: "decide", choice: "unselect", item })}>
