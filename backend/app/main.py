@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from app import assets, auth, projects, titles
+from app import assets, auth, projects, publishing, titles
 from app.asset_access import router as asset_access_router
 from app.core.config import get_settings
 from app.harness.render_audio import router as render_audio_router
@@ -34,6 +34,7 @@ if origin := get_settings().web_origin:
 for api in (auth.router, projects.router, projects.cost_reviews, assets.router, titles.router):
     app.include_router(api, prefix="/api/v1")
 
+app.include_router(publishing.router, prefix="/api/v1")
 app.include_router(rewrite_router, prefix="/api/v1")
 app.include_router(research_router, prefix="/api/v1")
 app.include_router(track_a_router, prefix="/api/v1")

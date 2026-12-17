@@ -1,4 +1,5 @@
 import { titleApi } from "../titles/api";
+import { publishApi } from "../publish/api";
 import { fetchAssetVideo } from "./asset-video";
 import { products } from "./host-adapter";
 import type { Asset, Product, Project, UsageScope, VideoToolsHost, WorkspaceData } from "./types";
@@ -387,7 +388,9 @@ function json(method: string, value: unknown): RequestInit {
   return { method, body: JSON.stringify(value), headers: { "Content-Type": "application/json" } };
 }
 
-async function request<T>(origin: string, path: string, init?: RequestInit, csv = false): Promise<T> {
+type FileResponse = boolean | "mp4" | "zip";
+
+async function request<T>(origin: string, path: string, init?: RequestInit, file: FileResponse = false): Promise<T> {
   const response = await fetch(origin + "/api/v1" + path, {
     ...init, cache: "no-store", redirect: "error", credentials: "omit",
   });
@@ -395,9 +398,10 @@ async function request<T>(origin: string, path: string, init?: RequestInit, csv 
     const detail = (await response.json().catch(() => null))?.detail;
     throw new Error(typeof detail === "string" ? detail : "请求未完成，请检查输入或重新登录。");
   }
-  if (csv) {
-    if (response.headers.get("Content-Type")?.split(";")[0] !== "text/csv") {
-      throw new Error("导出未返回候选表，请刷新后重试。");
+  if (file) {
+    const expected = file === true ? "text/csv" : file === "mp4" ? "video/mp4" : "application/zip";
+    if (response.headers.get("Content-Type")?.split(";")[0] !== expected) {
+      throw new Error("返回的文件格式异常，请刷新后重试。");
     }
     return await response.blob() as T;
   }
@@ -413,9 +417,9 @@ export async function login(origin: string, username: string, password: string) 
     origin, "/auth/login", json("POST", { username, password }),
   );
   // The token lives only in this tools layout. Never pass it through the URL or storage.
-  const call = <T>(path: string, init?: RequestInit, csv = false) => request<T>(origin, path, {
+  const call = <T>(path: string, init?: RequestInit, file: FileResponse = false) => request<T>(origin, path, {
     ...init, headers: { ...init?.headers, Authorization: "Bearer " + access_token },
-  }, csv);
+  }, file);
 
   async function renderFile(run: RenderRun | Mix, file: RenderFile, signal: AbortSignal): Promise<Blob> {
     if (!/^[a-zA-Z0-9_-]+$/.test(run.id) || run.status !== "waiting_review" || !run.output_version_id) {
@@ -575,6 +579,7 @@ export async function login(origin: string, username: string, password: string) 
         signal: AbortSignal.timeout(60000),
       }),
     titles: (projectId: string) => titleApi(projectId, call),
+    publishing: (projectId: string) => publishApi(projectId, call),
     renderFile,
     renderReview: (id: string, signal: AbortSignal) =>
       call<RenderReview>("/renders/" + id + "/review", { signal }),

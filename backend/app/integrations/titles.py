@@ -48,6 +48,20 @@ _COUNTS = {"views", "orders", "likes", "comments", "shares", "count"}
 _MEASURES = {"ctr", "gmv", "completion_rate", "avg_gmv"}
 
 
+_UNSAFE = re.compile(
+    r"//|\bwww\.|\bdata:\s*[\w.+-]+/|;base64,|@[\w.-]"
+    r"|(?<!\w)/(?=\S)|(?:~|[a-z]:|\.{1,2})[/\\]|\\\\"
+    r"|\b(?:bearer\s+|sk-[\w-]{12,}|(?:api[_-]?key|password|token)\s*[:=])"
+    r"|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|[\ud800-\udfff]",
+    re.I,
+)
+
+
+def unsafe_text(value: str) -> bool:
+    """Reject common paths, account names, links or tokens at text handoff boundaries."""
+    return bool(_UNSAFE.search(unicodedata.normalize("NFKC", value).replace("\u200d", "")))
+
+
 def normalize(text: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
 

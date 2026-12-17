@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { TitleLibrary } from "../titles/TitleLibrary";
+import { PublishCenter } from "../publish/PublishCenter";
 import { createMockHost, money } from "./host-adapter";
 import type { LiveSession } from "./live-host";
 import { ProjectAccess, SignIn } from "./ProjectAccess";
@@ -167,6 +168,7 @@ function ToolsShell({ online, children, session, clearSession }: Props & {
             {project && <ProjectAccess key={project.id} project={project} session={session}
               busy={busy} execute={execute} />}
             {project && <TitleLibrary key={"titles-" + project.id} project={project} session={session} disabled={busy} execute={execute} />}
+            {project && <PublishCenter key={"publish-" + project.id} project={project} session={session} disabled={busy} />}
             <Button size="small" disabled={busy} onClick={async () => {
               try { await session.logout(); }
               catch { message.warning("已清除本机登录，服务端会话可能尚未失效。"); }
