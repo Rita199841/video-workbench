@@ -2,11 +2,10 @@
 
 import logging
 from datetime import UTC, datetime, timedelta
-from hashlib import sha256
-from io import BytesIO
+from hashlib import file_digest, sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Annotated, Literal
+from typing import Annotated, BinaryIO, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
@@ -16,10 +15,11 @@ from sqlalchemy.orm import Session
 
 from app import assets
 from app.auth import DB, Account, log_event, membership, require_editor
+from app.core.config import get_settings
 from app.harness import paid, track_a
 from app.integrations.storage import StorageAdapter
 from app.integrations.track_a import mix
-from app.media_response import PRIVATE, media_response
+from app.media_response import PRIVATE, checked_copy, media_response
 from app.models import AssetVersion, Member, ResearchItem, TrackAMix, TrackARun, now
 from app.research import Offset, StrictInput, accessible_item
 
@@ -375,11 +375,12 @@ def _render(
     clips: dict[UUID, AssetVersion],
     shots: list[dict],
     audio_id: UUID | None,
-) -> tuple[bytes, list[int]]:
+) -> tuple[Path, list[int]]:
     paths = {}
     for key, clip in clips.items():
         path = folder / f"{key}.mp4"
-        path.write_bytes(assets.read_original(store, clip))
+        with path.open("wb") as dest:
+            assets.copy_original(store, clip, dest)
         paths[key] = path
     cuts = []
     for shot in shots:
@@ -390,9 +391,16 @@ def _render(
     actual = mix.render(cuts, output, paths[audio_id] if audio_id else None)
     if actual != [shot["frames"] for shot in shots]:
         raise ValueError("逐段验帧失败。")
-    if not 0 < output.stat().st_size <= mix.MAX_BYTES:
+    if not 0 < output.stat().st_size <= get_settings().output_bytes:
         raise ValueError("成片大小异常。")
-    return output.read_bytes(), actual
+    return output, actual
+
+
+def _discard(store: StorageAdapter, key: str) -> None:
+    try:
+        store.delete(key)
+    except (OSError, ValueError):
+        logger.warning("Could not discard an incomplete mix artifact")
 
 
 def execute(db: Session, store: StorageAdapter, mix_id: UUID) -> None:
@@ -417,10 +425,19 @@ def execute(db: Session, store: StorageAdapter, mix_id: UUID) -> None:
     log_event(db, _actor(row), "track_a.mix_started", mix_id)
     db.commit()
 
+    output = uuid4()
+    key = _key(project, output)
     try:
         with TemporaryDirectory(prefix="track-a-") as tmp:
-            data, frames = _render(Path(tmp), store, clips, shots, audio_id)
+            path, frames = _render(Path(tmp), store, clips, shots, audio_id)
+            size = path.stat().st_size
+            with path.open("rb") as data:
+                digest = file_digest(data, "sha256").hexdigest()
+                data.seek(0)
+                store.put(key, data)
+            checked_copy(store, key, size, digest)
     except (OSError, ValueError, HTTPException):
+        _discard(store, key)
         row = _lock(db, mix_id, "running")
         if row:
             _failure(db, row, "混剪或验帧失败。请检查素材完整性、入点、原声音轨及 FFmpeg。")
@@ -429,19 +446,19 @@ def execute(db: Session, store: StorageAdapter, mix_id: UUID) -> None:
 
     row = _lock(db, mix_id, "running")
     if not row:
+        _discard(store, key)
         return
-    output = uuid4()
     try:
         _verify(db, row)
-        store.put(_key(project, output), BytesIO(data))
     except (HTTPException, ValueError, OSError):
+        _discard(store, key)
         _failure(db, row, "混剪结果未保存。请核对项目权限、素材版本与存储。")
         db.commit()
         return
     row.status, row.finished_at = "waiting_review", now()
     row.actual_frames = frames
     row.output_version_id = output
-    row.mp4_size, row.mp4_sha256 = len(data), sha256(data).hexdigest()
+    row.mp4_size, row.mp4_sha256 = size, digest
     log_event(
         db,
         _actor(row),
@@ -492,19 +509,23 @@ def video(
     if not row:
         raise HTTPException(404, "找不到此混剪版本。")
     membership(row.project_id, db, account)
-    return media_response(request, read_preview(store, row), "video/mp4")
+    return media_response(request, lambda out: read_preview(store, row, out))
 
 
-def read_preview(store: StorageAdapter, row: TrackAMix) -> bytes:
+def read_preview(store: StorageAdapter, row: TrackAMix, target: BinaryIO | None = None) -> None:
     """Approval, selection and playback must verify the same complete artifact."""
     if row.status != "waiting_review" or not row.output_version_id:
         raise HTTPException(409, "混剪预览尚未就绪。")
     try:
-        if row.mp4_size and 0 < row.mp4_size <= mix.MAX_BYTES:
-            with store.open(_key(row.project_id, row.output_version_id)) as stream:
-                data = stream.read(row.mp4_size + 1)
-            if len(data) == row.mp4_size and sha256(data).hexdigest() == row.mp4_sha256:
-                return data
+        if row.mp4_size and 0 < row.mp4_size <= get_settings().output_bytes:
+            checked_copy(
+                store,
+                _key(row.project_id, row.output_version_id),
+                row.mp4_size,
+                row.mp4_sha256,
+                target,
+            )
+            return
     except (OSError, ValueError):
         pass
     raise HTTPException(409, "预览文件不可读或校验失败。")

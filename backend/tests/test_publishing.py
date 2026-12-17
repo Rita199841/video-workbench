@@ -428,8 +428,19 @@ def test_same_size_tamper_prevents_partial_export_and_download(
     assert not get(c, owner, base)["batches"]
     path.write_bytes(raw)
     batch = post(c, owner, base + "/exports", export, 201)
-    path.write_bytes(damaged)
-    assert c.get(f"{base}/exports/{batch['id']}/download", headers=owner).status_code == 409
+    video = plan_path + "/video"
+    download = f"{base}/exports/{batch['id']}/download"
+    part = c.get(video, headers={**owner, "Range": "bytes=18-63"})
+    assert part.status_code == 206 and part.content == raw[18:64]
+    for broken in (damaged, raw[:-1], None):
+        if broken is None:
+            path.unlink()
+        else:
+            path.write_bytes(broken)
+        for endpoint in (video, download):
+            failed = c.get(endpoint, headers={**owner, "Range": "bytes=0-63"})
+            assert failed.status_code == 409
+            assert failed.headers["content-type"] == "application/json"
 
 
 def test_project_and_role_scope_on_all_publish_actions(workspace, selected_b):

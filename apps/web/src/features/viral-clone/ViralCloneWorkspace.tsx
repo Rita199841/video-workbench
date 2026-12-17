@@ -76,7 +76,7 @@ function CloneForm({ refId }: { refId: string | null }) {
             <div className="vt-row">
               <span className="vt-pane-title">1. 参考视频（MP4 校验）</span>
               <label className="vt-inline vt-muted">
-                {live ? "32 MiB 内，最长 5 分钟" : <><Switch size="small" checked={missing} onChange={setMissing} />缺 MP4</>}
+                {live ? "最长 5 分钟，外部分析限 32 MiB" : <><Switch size="small" checked={missing} onChange={setMissing} />缺 MP4</>}
               </label>
             </div>
             <div>

@@ -2693,6 +2693,11 @@
             "title": "Expires In",
             "type": "integer"
           },
+          "proxy": {
+            "default": false,
+            "title": "Proxy",
+            "type": "boolean"
+          },
           "sha256": {
             "title": "Sha256",
             "type": "string"
@@ -4919,7 +4924,6 @@
           },
           "size_bytes": {
             "exclusiveMinimum": 0.0,
-            "maximum": 33554432.0,
             "title": "Size Bytes",
             "type": "integer"
           }
@@ -6363,6 +6367,16 @@
               "format": "uuid",
               "title": "Version Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "preview",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Preview",
+              "type": "boolean"
             }
           }
         ],

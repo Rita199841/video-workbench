@@ -23,17 +23,8 @@ x-analysis: &analysis
 services:
   api:
     <<: *analysis
-  worker:
+  worker-ai:
     <<: *analysis
   web:
     environment:
       VIDEO_TOOLS_API_ORIGIN: ${VIDEO_TOOLS_API_ORIGIN:-http://127.0.0.1:8000}
-  analysis-scheduler:
-    image: video-workbench-backend:local
-    command: ["celery", "-A", "app.workers.celery_app:celery_app", "beat", "-s", "/tmp/analysis-beat"]
-    environment:
-      REDIS_URL: redis://redis:6379/0
-      CELERY_RESULT_BACKEND: redis://redis:6379/1
-    depends_on:
-      worker:
-        condition: service_healthy

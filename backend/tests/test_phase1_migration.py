@@ -15,13 +15,14 @@ from sqlalchemy.schema import CreateSchema, DropSchema
 
 from app.core import database
 from app.core.config import get_settings
-from app.models import AnalysisRun, Asset, AssetVersion, Reservation, Upload, now
+from app.models import AnalysisRun, Asset, Reservation, Upload, now
 from app.research import source_key
 
 PREVIOUS = "0015_publishing"
 REVISION = "0016_phase1_foundation"
 SETTLEMENT = "0017_paid_settlement"
 SNAPSHOT = "0018_publish_snapshot"
+MEDIA = "0019_large_media"
 INI = str(Path(__file__).resolve().parents[1] / "alembic.ini")
 
 
@@ -34,7 +35,11 @@ def test_phase1_sql_roundtrip():
     command.downgrade(cfg, f"{SETTLEMENT}:{REVISION}", sql=True)
     command.upgrade(cfg, f"{SETTLEMENT}:{SNAPSHOT}", sql=True)
     command.downgrade(cfg, f"{SNAPSHOT}:{SETTLEMENT}", sql=True)
+    command.upgrade(cfg, f"{SNAPSHOT}:{MEDIA}", sql=True)
+    command.downgrade(cfg, f"{MEDIA}:{SNAPSHOT}", sql=True)
     sql = output.getvalue()
+    assert "ADD COLUMN proxy_720" in sql and "DROP COLUMN proxy_720" in sql
+    assert sql.count("TYPE BIGINT") >= 3
     assert "ADD COLUMN video_storage_key" in sql and "DROP COLUMN video_storage_key" in sql
     assert "ADD COLUMN run_kind" in sql and "DROP COLUMN estimated" in sql
     for name in ("orchestrator_runs", "orchestrator_steps"):
@@ -137,16 +142,16 @@ def check_settlement_roundtrip(cfg, local, params):
         hold = Reservation(project_id=pid, request_key=f"analysis:{rid}", amount_cents=50)
         db.add_all([asset, ticket, hold])
         db.flush()
-        version = AssetVersion(
-            asset_id=asset.id,
-            upload_id=ticket.id,
-            storage_key="sample",
-            sha256="0" * 64,
-            size_bytes=1,
-            duration_ms=1000,
+        # Insert against the actual 0016 columns, before 0019 introduces proxy_720.
+        vid = uuid4()
+        db.execute(
+            text(
+                "INSERT INTO asset_versions "
+                "(id,asset_id,upload_id,storage_key,sha256,size_bytes,duration_ms,created_at) "
+                "VALUES (:v,:a,:u,'sample',:sha,1,1000,now())"
+            ),
+            {"v": vid, "a": asset.id, "u": ticket.id, "sha": "0" * 64},
         )
-        db.add(version)
-        db.flush()
         db.add(
             AnalysisRun(
                 id=rid,
@@ -161,14 +166,30 @@ def check_settlement_roundtrip(cfg, local, params):
                 charge_id=cid,
                 status="needs_reconciliation",
                 item_id=db.scalar(text("SELECT id FROM research_items LIMIT 1")),
-                asset_version_id=version.id,
-                asset_sha256=version.sha256,
+                asset_version_id=vid,
+                asset_sha256="0" * 64,
             )
         )
     command.upgrade(cfg, SETTLEMENT)
     command.upgrade(cfg, SNAPSHOT)
     with local.connect() as db:
         assert db.scalar(text("SELECT version_num FROM alembic_version")) == SNAPSHOT
+    command.upgrade(cfg, MEDIA)
+    with local.begin() as db:
+        assert db.scalar(text("SELECT size_bytes FROM asset_versions")) == 1
+        db.execute(text("UPDATE uploads SET size_bytes = 2147483648"))
+        db.execute(text("UPDATE asset_versions SET size_bytes = 2147483648"))
+    with pytest.raises(DBAPIError, match="Large media"):
+        command.downgrade(cfg, SNAPSHOT)
+    with local.begin() as db:
+        db.execute(text("UPDATE uploads SET size_bytes = 1"))
+        db.execute(text("UPDATE asset_versions SET size_bytes = 1, proxy_720 = '{}'"))
+    with pytest.raises(DBAPIError, match="proxy metadata"):
+        command.downgrade(cfg, SNAPSHOT)
+    with local.begin() as db:
+        db.execute(text("UPDATE asset_versions SET proxy_720 = NULL"))
+    command.downgrade(cfg, SNAPSHOT)
+    assert "proxy_720" not in {c["name"] for c in inspect(local).get_columns("asset_versions")}
     command.downgrade(cfg, SETTLEMENT)
     with local.connect() as db:
         assert "video_storage_key" not in {

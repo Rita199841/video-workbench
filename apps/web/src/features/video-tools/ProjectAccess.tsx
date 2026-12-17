@@ -147,7 +147,7 @@ export function ProjectAccess({ project, session, busy, execute }: Props) {
             <Checkbox checked={confirmed} onChange={e => setConfirmed(e.target.checked)}>
               我确认该 MP4 为项目自有实拍，允许用于制作
             </Checkbox>
-            <label>上传自有实拍（最多 32 MiB，5 分钟）
+            <label>上传自有实拍（MP4，最长 5 分钟，大小以服务端配置为准）
               <input type="file" accept="video/mp4,.mp4" disabled={!confirmed || busy}
                 onChange={async e => {
                   const file = e.target.files?.[0];

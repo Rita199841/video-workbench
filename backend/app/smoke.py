@@ -50,11 +50,12 @@ def check_queue() -> None:
     if celery_app.conf.task_always_eager:
         raise RuntimeError("The smoke check requires a real worker and broker")
     value = f"smoke-{uuid4().hex}"
-    result = echo.apply_async(args=(value,), retry=False)
-    if result.get(timeout=20) != value:
-        raise RuntimeError("Celery did not return the original smoke value")
-    result.forget()
-    print(f"Celery task {result.id}: worker round trip OK")
+    for queue in ("video-workbench", "track_a_mix"):
+        result = echo.apply_async(args=(value,), queue=queue, retry=False)
+        if result.get(timeout=20) != value:
+            raise RuntimeError(f"Celery round trip failed on {queue}")
+        result.forget()
+        print(f"Celery task {result.id}: {queue} round trip OK")
 
 
 def check_http(api_url: str, web_url: str) -> None:

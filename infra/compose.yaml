@@ -13,6 +13,10 @@ x-backend: &backend
     REDIS_URL: redis://redis:6379/0
     CELERY_RESULT_BACKEND: redis://redis:6379/1
     STORAGE_ROOT: /srv/storage
+    MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-2048}
+    MAX_MIX_OUTPUT_MB: ${MAX_MIX_OUTPUT_MB:-2048}
+    MIX_OUTPUT_WIDTH: "${MIX_OUTPUT_WIDTH:-1080}"
+    HYPIT_OUTPUT_WIDTH: "${HYPIT_OUTPUT_WIDTH:-720}"
 
 services:
   postgres:
@@ -63,9 +67,10 @@ services:
       timeout: 4s
       retries: 15
 
-  worker:
+  worker-ai: &worker
+    restart: unless-stopped
     <<: *backend
-    command: ["celery", "-A", "app.workers.celery_app:celery_app", "worker", "--concurrency=1", "--loglevel=INFO"]
+    command: ["celery", "-A", "app.workers.celery_app:celery_app", "worker", "-Q", "video-workbench", "--concurrency=2", "--loglevel=INFO"]
     volumes:
       - media:/srv/storage
     depends_on:
@@ -78,6 +83,23 @@ services:
       interval: 5s
       timeout: 8s
       retries: 12
+
+  worker-mix:
+    <<: *worker
+    command: ["celery", "-A", "app.workers.celery_app:celery_app", "worker", "-Q", "track_a_mix", "--concurrency=1", "--loglevel=INFO"]
+
+  beat:
+    image: video-workbench-backend:local
+    restart: unless-stopped
+    command: ["celery", "-A", "app.workers.celery_app:celery_app", "beat", "-s", "/tmp/workbench-beat", "--loglevel=INFO"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    depends_on:
+      worker-ai:
+        condition: service_healthy
+      worker-mix:
+        condition: service_healthy
 
   web:
     build:

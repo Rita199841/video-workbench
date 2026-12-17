@@ -166,7 +166,7 @@ def test_unauthorized_settings_never_send(transport, monkeypatch, setting, value
 
 
 def test_invalid_video_never_sends(transport, monkeypatch):
-    monkeypatch.setattr(ai, "_MAX_MP4", len(VIDEO))
+    monkeypatch.setattr(ai, "MAX_INLINE_MP4", len(VIDEO))
     for data, duration in [(b"missing", 10), (VIDEO + b"x", 10), (VIDEO, 0), (VIDEO, 300001)]:
         with pytest.raises(ai.CreativeAIError) as error:
             ai.analyze(data, duration, ai.ModelSettings())

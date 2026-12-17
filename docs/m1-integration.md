@@ -40,7 +40,7 @@ API_BASE_URL=http://127.0.0.1:8000 VIDEO_TOOLS_API_ORIGIN=http://127.0.0.1:8000 
 
 - `POST /auth/login` 接收 username、password。其余业务调用通过 Authorize 提供登录返回的访问令牌。另有 `GET /auth/me` 和 `POST /auth/logout`。
 - `GET/POST /projects` 和 `GET /projects/{id}` 按登录成员过滤。创建者为项目管理员。管理员通过 `PUT /projects/{id}/members` 传入 `{"username":"demo_member","role":"member"}`，可将角色改为 editor。移除使用 `DELETE /projects/{id}/members/{username}`，下次业务请求重新核验成员关系。
-- 申请 `POST /uploads` 后，向 `PUT /uploads/{id}/content` 发送原始 video/mp4 请求体，再 `POST /uploads/{id}/complete`。上传票据限申请人、1 小时、单文件 32 MiB。确认时检查 SHA-256、视频流、时长上限 5 分钟并实际解码。最终文件写入本地独立版本键，成功后清理暂存文件。重复确认返回同一版本。
+- 申请 `POST /uploads` 后，向 `PUT /uploads/{id}/content` 发送原始 video/mp4 请求体，再 `POST /uploads/{id}/complete`。上传票据限申请人、1 小时、单文件默认 2048 MiB（`MAX_UPLOAD_MB`）。确认时检查 SHA-256、视频流、时长上限 5 分钟并实际解码。最终文件写入本地独立版本键，成功后清理暂存文件。重复确认返回同一版本。
 - 仅 editor 与 admin 可登记来源或上传任何范围的 MP4。创建、传输与完成上传均检查权限。普通成员可用 `GET /projects/{id}/research-items?asset_version_id=…` 查询已绑定参考。成员可用 `GET /assets?project_id=…`、`GET /assets/{id}` 和 `GET /asset-versions/{id}/content`。不得把仅参考素材用作成片或可编辑底片。
 - `GET/PUT /projects/{id}/cost-budget` 使用整数分。新项目上限为零。仅项目管理员可改预算，不能降至已确认、预估及预留合计以下。`GET /projects/{id}/cost-summary` 从同一个数据库快照返回已确认、预估、已预留、待核实笔数、按类型分组的待核笔数和可用额度。读取不加行锁，变更余额时继续使用项目预算行锁和请求键。
 - `GET/POST /projects/{id}/cost-entries` 支持成员查询、编辑及以上人工登记。提交 event_key、tool、evidence 和可选的 amount_cents。金额未知时省略或填 null，零费用须在凭据中说明依据。外部已发生支出可以超过预算。

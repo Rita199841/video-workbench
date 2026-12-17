@@ -5,14 +5,17 @@ import io
 import json
 import unicodedata
 from hashlib import sha256
+from typing import BinaryIO
 from uuid import UUID
 from zipfile import ZipFile, ZipInfo
 
 from fastapi import HTTPException
 
+from app.core.config import get_settings
 from app.integrations import titles
+from app.integrations.storage import StorageAdapter
+from app.media_response import checked_copy
 
-MAX_BYTES = 256 * 1024**2
 _HEADER = ("视频路径", "标题", "标签", "备注")
 _IDS = ("attempt_id", "plan_id", "output_version_id", "candidate_id")
 
@@ -55,33 +58,31 @@ def _identity(row: dict) -> dict:
     return {**ids, "version": version}
 
 
-def _too_large() -> HTTPException:
-    return HTTPException(413, "发布包超过 256 MiB。请分批导出。")
-
-
-def pack(batch_id: UUID, rows: list[dict], videos: list[bytes]) -> bytes:
-    """Build the entire batch in memory only after verifying each signed-off pair."""
-    if not isinstance(batch_id, UUID) or not rows or len(rows) != len(videos):
+def pack(batch_id: UUID, rows: list[dict], store: StorageAdapter, output: BinaryIO) -> None:
+    """Write one checked object at a time into a private, seekable ZIP64 archive."""
+    if not isinstance(batch_id, UUID) or not 1 <= len(rows) <= 10:
         raise HTTPException(422, "请核对导出批次及成片数量。")
-    if any(not isinstance(v, bytes) or len(v) < 1024 for v in videos):
-        raise HTTPException(409, "成片缺失或文件过小。请核对交付文件。")
-    if sum(map(len, videos)) >= MAX_BYTES:
-        raise _too_large()
+    for row in rows:
+        size = row.get("video_size")
+        if type(size) is not int or size < 1024:
+            raise HTTPException(409, "成片缺失或文件过小。请核对交付文件。")
+        if size > get_settings().output_bytes:
+            raise HTTPException(413, "成片超过交付上限。")
 
     table = io.StringIO(newline="")
     writer = csv.writer(table)
     writer.writerow(_HEADER)
     records, seen = [], set()
-    for index, (row, video) in enumerate(zip(rows, videos, strict=True), 1):
+    for index, row in enumerate(rows, 1):
         record = _identity(row)
         attempt = record["attempt_id"]
         if attempt in seen:
             raise HTTPException(422, "同一交接尝试不能重复打包。")
         seen.add(attempt)
         text = caption(row.get("title"), row.get("hashtags"))
-        video_hash = sha256(video).hexdigest()
+        video_hash = row["video_sha256"]
         caption_hash = sha256(text.encode()).hexdigest()
-        if video_hash != row.get("video_sha256") or caption_hash != row.get("caption_sha256"):
+        if caption_hash != row.get("caption_sha256"):
             raise HTTPException(409, f"第 {index} 行成片或文案摘要与确认版本不符。")
         path = f"videos/{attempt}.mp4"
         writer.writerow([path, row["title"], " ".join(row["hashtags"]), f"attempt_id={attempt}"])
@@ -97,13 +98,19 @@ def pack(batch_id: UUID, rows: list[dict], videos: list[bytes]) -> bytes:
         )
 
     manifest = {"schema": "publish-pack/v1", "batch_id": str(batch_id), "rows": records}
-    output = io.BytesIO()
     with ZipFile(output, "w") as archive:
         # Explicit ZipInfo avoids machine timestamps and preserves replayed bytes.
         archive.writestr(ZipInfo("DraftPilot.csv"), table.getvalue().encode("utf-8-sig"))
         archive.writestr(ZipInfo("manifest.json"), json.dumps(manifest, sort_keys=True).encode())
-        for record, video in zip(records, videos, strict=True):
-            archive.writestr(ZipInfo(record["video_path"]), video)
-    if output.tell() > MAX_BYTES:
-        raise _too_large()
-    return output.getvalue()
+        for record, row in zip(records, rows, strict=True):
+            info = ZipInfo(record["video_path"])
+            info.file_size = row["video_size"]  # zipfile selects ZIP64 before writing the header.
+            with archive.open(info, "w") as target:
+                try:
+                    checked_copy(
+                        store, row["storage_key"], row["video_size"], row["video_sha256"], target
+                    )
+                except (OSError, ValueError) as exc:
+                    raise HTTPException(
+                        409, f"第 {record['row']} 行视频无法读取或校验失败。"
+                    ) from exc

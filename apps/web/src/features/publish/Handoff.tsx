@@ -17,8 +17,13 @@ export function ExportDialog({ plans, ...props }: DialogProps & { plans: Plan[] 
     const plan_ids = plans.map(plan => plan.id);
     submit({ plan_ids }, async key => {
       const batch = await api.pack(key, plan_ids);
+      // Large export preparation may outlast the user gesture needed by the disk picker.
+      const large = plans.reduce((total, plan) => total + plan.video_size, 0) >= 256 * 1024 ** 2;
+      if (large && "showSaveFilePicker" in window && !navigator.userActivation?.isActive) {
+        return "交接包已生成。请在「交接批次」点击下载，选择磁盘保存位置。";
+      }
       try {
-        await api.download(batch);
+        await api.download(batch, large);
       } catch (e) {
         throw new DownloadError(e instanceof Error ? e.message : "下载失败。");
       }

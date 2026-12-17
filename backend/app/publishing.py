@@ -4,6 +4,8 @@ import json
 from collections import defaultdict
 from datetime import datetime
 from hashlib import sha256
+from tempfile import TemporaryFile
+from typing import BinaryIO
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -377,7 +379,7 @@ def preview(plan_id: UUID, request: Request, db: DB, member: Access, store: Stor
     project = db.get_one(Project, member.project_id)
     plan = _plan(db, project.id, plan_id)
     _verify(project, plan)
-    return media_response(request, publish_media.read_video(store, plan), "video/mp4")
+    return media_response(request, lambda out: publish_media.read_video(store, plan, out))
 
 
 @router.post("/plans/{plan_id}/confirm")
@@ -401,12 +403,17 @@ def confirm(
 
 
 def _archive(
-    db: Session, store: Store, project: Project, batch: schema.Batch, *, replay: bool
-) -> bytes:
+    db: Session,
+    store: Store,
+    project: Project,
+    batch: schema.Batch,
+    output: BinaryIO,
+    *,
+    replay: bool,
+) -> None:
     if not batch.items:
         raise HTTPException(409, "批次缺少有效任务。")
-    sources = {}
-    total = 0
+    records = []
     for item in batch.items:
         plan = _plan(db, project.id, item.plan_id)
         if replay:
@@ -416,15 +423,6 @@ def _archive(
             _integrity(plan)
         else:
             _verify(project, plan, approved=True)
-        total += plan.snapshot["video_size"]
-        if total > pack.MAX_BYTES:
-            raise HTTPException(413, "交接包过大。请拆分批次。")
-        sources[item.plan_id] = plan
-    records = []
-    videos = []
-    for item in batch.items:
-        plan = sources[item.plan_id]
-        videos.append(publish_media.read_video(store, plan))
         records.append(
             dict(
                 attempt_id=str(item.attempt_id),
@@ -432,10 +430,11 @@ def _archive(
                 candidate_id=str(plan.candidate_id),
                 output_version_id=str(plan.output_version_id),
                 version=plan.version,
+                storage_key=plan.video_storage_key,
                 **plan.snapshot,
             )
         )
-    return pack.pack(batch.id, records, videos)
+    pack.pack(batch.id, records, store, output)
 
 
 @router.post("/exports", status_code=201)
@@ -462,7 +461,8 @@ def export(db: DB, member: Access, store: Store, data: schema.Export) -> schema.
     db.flush()
     result = _batches(db, project.id, batch.id)[0]
     # A failed check rolls back the whole transaction. No server-side package copy.
-    _archive(db, store, project, result, replay=False)
+    with TemporaryFile() as output:
+        _archive(db, store, project, result, output, replay=False)
     record(batch.id, count=len(data.plan_ids))
     return result
 
@@ -472,14 +472,11 @@ def download(batch_id: UUID, db: DB, member: Access, store: Store) -> Response:
     require_editor(member)
     project = db.get_one(Project, member.project_id)
     batch = _batches(db, project.id, batch_id)[0]
-    content = _archive(db, store, project, batch, replay=True)
-    return Response(
-        content,
-        media_type="application/zip",
-        headers={
-            **PRIVATE,
-            "Content-Disposition": f'attachment; filename="handoff-{batch_id}.zip"',
-        },
+    return media_response(
+        None,
+        lambda out: _archive(db, store, project, batch, out, replay=True),
+        "application/zip",
+        disposition=f'attachment; filename="handoff-{batch_id}.zip"',
     )
 
 

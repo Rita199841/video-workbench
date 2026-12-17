@@ -13,15 +13,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from app.core.config import get_settings
+
 FPS = 30
-WIDTH, HEIGHT = 1080, 1920
-MAX_BYTES = 32 * 1024 * 1024
 _LOCAL = ("-protocol_whitelist", "file")
 _MOV = (*_LOCAL, "-f", "mov", "-threads", "2")
 _FFMPEG = ("ffmpeg", "-nostdin", "-xerror", "-filter_threads", "2")
 _OUTPUT = (
     "-map_metadata", "-1", "-map_chapters", "-1", "-movie_timescale", "30000",
-    "-video_track_timescale", "30000", "-fs", str(MAX_BYTES),
+    "-video_track_timescale", "30000",
 )
 
 
@@ -33,6 +33,11 @@ class Shot:
     frames: int
 
 
+def dimensions() -> tuple[int, int]:
+    width = int(get_settings().mix_output_width)
+    return width, width * 16 // 9
+
+
 def _run(program: str, *args: str | Path) -> bytes:
     result = subprocess.run(
         [program, "-v", "error", "-max_alloc", "134217728", *args],
@@ -40,7 +45,7 @@ def _run(program: str, *args: str | Path) -> bytes:
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
-        timeout=180,
+        timeout=600,
         env={"PATH": os.environ.get("PATH", os.defpath)},
     )
     return result.stdout
@@ -59,7 +64,7 @@ def _span(path: Path, stream: str) -> int:
 
 
 def _check(path: Path, frames: int, voiced: bool = False) -> int:
-    if not 0 < path.stat().st_size <= MAX_BYTES:
+    if not 0 < path.stat().st_size <= get_settings().output_bytes:
         raise ValueError("混剪文件为空或超过大小限制。")
     # Count decoded pictures, not the frame count advertised by the MP4 header.
     data = _run(
@@ -75,7 +80,7 @@ def _check(path: Path, frames: int, voiced: bool = False) -> int:
         or video["codec_type"] != "video"
         or video["codec_name"] != "h264"
         or video["pix_fmt"] != "yuv420p"
-        or (video["width"], video["height"]) != (WIDTH, HEIGHT)
+        or (video["width"], video["height"]) != dimensions()
         or video["avg_frame_rate"] != f"{FPS}/1"
         or actual != frames
         or not all(
@@ -108,17 +113,19 @@ def _cut(shot: Shot, path: Path) -> int:
     rate = max(FPS, shot.frames * 1000 / available)
     seek = max(0, shot.start_ms - 1000)
     offset = (shot.start_ms - seek) / 1000
+    width, height = dimensions()
     filters = (
         f"fps={rate:.9f}:start_time={offset:.3f}:round=up:eof_action=pass,"
         f"settb=1/{FPS},setpts=N,"
         "crop='min(iw,ih*9/16/sar)':'min(ih,iw*16/9*sar)',"
-        f"scale={WIDTH}:{HEIGHT},setsar=1"
+        f"scale={width}:{height},setsar=1"
     )
     _run(
         *_FFMPEG, "-ss", f"{seek / 1000:.3f}", *_MOV, "-i", shot.source.absolute(),
         "-map", "0:V:0", "-an", "-vf", filters, "-r", str(FPS), "-frames:v", str(shot.frames),
         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-threads", "2", "-bf", "0",
-        "-preset", "veryfast", "-crf", "20", *_OUTPUT, path,
+        "-preset", "veryfast", "-crf", "20", *_OUTPUT,
+        "-fs", str(get_settings().output_bytes), path,
     )
     return _check(path, shot.frames)
 
@@ -141,7 +148,8 @@ def _assemble(directory: Path, parts: list[Path], frames: int, audio: Path | Non
     final = directory / "review.mp4"
     _run(
         *_FFMPEG, *_LOCAL, "-f", "concat", "-safe", "1", "-i", manifest,
-        *sound, "-c:v", "copy", "-movflags", "+faststart", *_OUTPUT, final,
+        *sound, "-c:v", "copy", "-movflags", "+faststart", *_OUTPUT,
+        "-fs", str(get_settings().output_bytes), final,
     )
     _check(final, frames, voiced=audio is not None)
     return final
@@ -161,7 +169,7 @@ def render(shots: list[Shot], output: Path, audio: Path | None = None) -> list[i
             for shot, part in zip(shots, parts, strict=True):
                 counts.append(_cut(shot, part))
                 size += part.stat().st_size
-                if size > MAX_BYTES:
+                if size > get_settings().output_bytes:
                     raise ValueError("混剪片段总大小超限。请缩短方案。")
             final = _assemble(directory, parts, frames, audio)
             os.link(final, output)

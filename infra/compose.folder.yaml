@@ -1,10 +1,11 @@
-# Use with infra/compose.yaml. Both processes need the same objects and signing material.
+# Use with infra/compose.yaml. Only the API signs URLs. Workers share the original media.
 x-media: &media
   environment:
     TRACK_B_MEDIA_SIGNING_KEY_FILE: /run/secrets/media-signing.key
     WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:3000}
   volumes:
-    - type: bind
+    - &folder
+      type: bind
       source: ${MEDIA_DIRECTORY:?Set MEDIA_DIRECTORY to an existing absolute directory}
       target: /srv/storage
       bind:
@@ -19,8 +20,10 @@ x-media: &media
 services:
   api:
     <<: *media
-  worker:
-    <<: *media
+  worker-ai:
+    volumes: [*folder]
+  worker-mix:
+    volumes: [*folder]
   web:
     environment:
       VIDEO_TOOLS_API_ORIGIN: ${VIDEO_TOOLS_API_ORIGIN:-http://127.0.0.1:8000}

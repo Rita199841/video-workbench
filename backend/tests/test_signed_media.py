@@ -308,3 +308,33 @@ def test_revoke_every_session_and_preview_without_affecting_others(workspace, mo
     login = client.post("auth/login", json={"username": name, "password": password})
     assert login.status_code == (401 if disable else 200)
     assert all(client.get(url).status_code == 404 for url in urls)
+
+
+def test_proxy_is_preview_only_and_bound_to_version(workspace, folder, movie):
+    client, owner, _, _, _, session = workspace
+    base, version, original = movie
+    previous = preview(client, base, owner)
+    proxy = b"synthetic-preview"
+    with session() as db, db.begin():
+        row = db.get_one(AssetVersion, UUID(version))
+        key = assets.proxy_key(row)
+        (folder / key).write_bytes(proxy)
+        row.proxy_720 = meta = {
+            "key": key,
+            "size": len(proxy),
+            "sha256": hashlib.sha256(proxy).hexdigest(),
+        }
+    assert client.get(previous).status_code == 404
+    access = client.get(base + "/access", headers=owner).json()
+    assert access["proxy"] and access["sha256"] == meta["sha256"]
+    signed = preview(client, base, owner)
+    assert client.get(signed).content == proxy
+    assert client.get(base + "/content?preview=true", headers=owner).content == proxy
+    assert client.get(base + "/content", headers=owner).content == original
+    (folder / key).write_bytes(bytes(len(proxy)))
+    assert client.get(signed).status_code == 404
+    with session() as db, db.begin():
+        row = db.get_one(AssetVersion, UUID(version))
+        row.proxy_720 = {**meta, "key": f"projects/{uuid4()}/proxy-720p.mp4"}
+    assert client.get(base + "/access", headers=owner).status_code == 404
+    assert client.get(base + "/content", headers=owner).content == original

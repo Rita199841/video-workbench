@@ -30,8 +30,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
 
-  backend:
-    name: Backend checks
+  backend-suite:
+    name: Backend suite (${{ matrix.database }})
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, postgres]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -67,12 +71,24 @@ jobs:
           fi
           ffprobe -version
           ffmpeg -version
-      - run: uv run --locked pytest
+      - if: matrix.database == 'sqlite'
+        run: uv run --locked pytest
       - run: uv run --locked alembic upgrade head
       - run: uv run --locked alembic check
-      - run: M1_TEST_POSTGRES=1 uv run --locked pytest
+      - if: matrix.database == 'postgres'
+        run: M1_TEST_POSTGRES=1 uv run --locked pytest
       - run: uv run --locked python -m app.export_openapi --check
       - run: uv run --locked alembic upgrade head --sql
+
+  # Preserve the existing required check and give each database its own 10-minute budget.
+  backend:
+    name: Backend checks
+    needs: backend-suite
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: test "${{ needs.backend-suite.result }}" = success
 
   compose:
     name: Compose smoke
@@ -92,13 +108,36 @@ jobs:
           MEDIA_DIRECTORY="$RUNNER_TEMP/media" MEDIA_KEY_FILE="$RUNNER_TEMP/media.key" \
             ANALYSIS_KEY_FILE="$RUNNER_TEMP/swanyo.key" \
             docker compose -f infra/compose.yaml -f infra/compose.folder.yaml -f infra/compose.analysis.yaml config --quiet
+      - name: Validate dedicated render worker and combined overrides
+        env:
+          HYPIT_WORKER_IMAGE: workbench-hypit:check
+        run: |
+          docker compose -f infra/compose.yaml -f infra/compose.hypit.yaml config --quiet
+          MEDIA_DIRECTORY="$RUNNER_TEMP/media" MEDIA_KEY_FILE="$RUNNER_TEMP/media.key" \
+            ANALYSIS_KEY_FILE="$RUNNER_TEMP/swanyo.key" \
+            docker compose -f infra/compose.yaml -f infra/compose.folder.yaml \
+              -f infra/compose.analysis.yaml -f infra/compose.hypit.yaml config --quiet
       - run: docker compose up -d --build --wait --wait-timeout 120
       - run: >
           docker compose exec -T api python -m app.smoke
           --api-url http://127.0.0.1:8000 --web-url http://web:3000
       - run: |
-          docker compose exec -T worker ffmpeg -version
-          docker compose exec -T worker ffprobe -version
+          docker compose exec -T worker-mix ffmpeg -version
+          docker compose exec -T worker-mix ffprobe -version
+      - name: Verify all five periodic recoveries run on the AI worker
+        run: |
+          for i in {1..30}; do
+            logs=$(docker compose logs --no-color worker-ai)
+            count=0
+            for task in track_a_mix render video_analysis title_rewrite storyboard; do
+              if grep -q "Task video_workbench\.${task}\.recover\[.*succeeded" <<< "$logs"; then
+                count=$((count + 1))
+              fi
+            done
+            if [ "$count" = 5 ]; then exit 0; fi
+            sleep 3
+          done
+          exit 1
       - if: failure()
         run: docker compose logs --no-color --tail 100
       - if: always()

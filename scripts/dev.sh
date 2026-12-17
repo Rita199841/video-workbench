@@ -13,8 +13,15 @@ case "${1:-}" in
   api)
     exec uv run --directory backend --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
     ;;
-  worker)
-    exec uv run --directory backend --locked celery -A app.workers.celery_app:celery_app worker --concurrency=1 --loglevel=INFO
+  worker|worker-ai)
+    exec uv run --directory backend --locked celery -A app.workers.celery_app:celery_app worker -Q video-workbench --concurrency=2 --hostname='ai@%h' --loglevel=INFO
+    ;;
+  worker-mix)
+    exec uv run --directory backend --locked celery -A app.workers.celery_app:celery_app worker -Q track_a_mix --concurrency=1 --hostname='mix@%h' --loglevel=INFO
+    ;;
+  beat)
+    mkdir -p .run
+    exec uv run --directory backend --locked celery -A app.workers.celery_app:celery_app beat -s "$PWD/.run/beat" --loglevel=INFO
     ;;
   render-worker)
     exec uv run --directory backend --locked celery -A app.workers.celery_app:celery_app worker \
@@ -24,7 +31,7 @@ case "${1:-}" in
     exec pnpm --dir apps/web dev --hostname 127.0.0.1
     ;;
   *)
-    printf 'Usage: %s {infra|migrate|api|worker|render-worker|web}\n' "$0" >&2
+    printf 'Usage: %s {infra|migrate|api|worker-ai|worker-mix|beat|render-worker|web}\n' "$0" >&2
     exit 2
     ;;
 esac

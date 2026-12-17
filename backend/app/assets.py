@@ -1,12 +1,12 @@
-"""Small local MP4 uploads. Final versions never share an object key with staging."""
+"""Streamed local MP4 uploads. Final versions never share an object key with staging."""
 
 import hashlib
 import json
 import math
 import subprocess
 from datetime import timedelta
-from tempfile import NamedTemporaryFile, SpooledTemporaryFile
-from typing import Annotated, Literal
+from tempfile import NamedTemporaryFile, TemporaryFile
+from typing import Annotated, BinaryIO, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
@@ -17,12 +17,11 @@ from starlette.concurrency import run_in_threadpool
 from app.auth import DB, Account, active_session, log_event, membership, require_editor
 from app.core.config import get_settings
 from app.integrations.storage import LocalStorage
-from app.media_response import PRIVATE
+from app.media_response import PRIVATE, checked_copy, media_response
 from app.models import Asset, AssetVersion, Member, Upload, now
 from app.research import Source, register_source
 
 router = APIRouter(tags=["assets"])
-MAX_BYTES = 32 * 1024 * 1024
 Scope = Literal["reference_only", "internal_original", "licensed_editable"]
 
 
@@ -37,7 +36,7 @@ class StartUpload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     project_id: UUID
     name: str = Field(min_length=5, max_length=180, pattern=r"(?i)^[^/\\\x00-\x1f]+\.mp4$")
-    size_bytes: int = Field(gt=0, le=MAX_BYTES, strict=True)
+    size_bytes: int = Field(gt=0, strict=True)
     scope: Scope = "reference_only"
     reference_url: HttpUrl | None = None
 
@@ -72,10 +71,16 @@ def asset_view(asset: Asset, version: AssetVersion) -> AssetView:
     )
 
 
+def check_upload_size(size: int) -> None:
+    if size > get_settings().upload_bytes:
+        raise HTTPException(413, f"上传文件超过 {get_settings().max_upload_mb} MiB。")
+
+
 @router.post("/uploads", status_code=201)
 def start(data: StartUpload, db: DB, account: Account) -> Ticket:
     member = membership(data.project_id, db, account)
     require_editor(member)
+    check_upload_size(data.size_bytes)
     if data.scope == "reference_only" and not data.reference_url:
         raise HTTPException(422, "仅参考素材须登记来源链接。")
     if data.reference_url and (data.reference_url.username or data.reference_url.password):
@@ -149,8 +154,9 @@ async def transfer(
         return result
 
     session_digest, expected_size = await run_in_threadpool(prepare)
+    check_upload_size(expected_size)
     digest = hashlib.sha256()
-    with SpooledTemporaryFile(max_size=2**20) as temp:
+    with TemporaryFile() as temp:
         async for chunk in request.stream():
             if temp.tell() + len(chunk) > expected_size:
                 raise HTTPException(413, "超过声明大小。")
@@ -191,7 +197,7 @@ def verify_mp4(path: str) -> int:
             ],
             check=True,
             capture_output=True,
-            timeout=10,
+            timeout=45,
         )
         info = json.loads(probe.stdout)
         duration = float(info["format"]["duration"])
@@ -216,7 +222,7 @@ def verify_mp4(path: str) -> int:
             ],
             check=True,
             stderr=subprocess.DEVNULL,
-            timeout=30,
+            timeout=900,
         )
         return math.ceil(duration * 1000)
     except FileNotFoundError as exc:
@@ -234,6 +240,7 @@ def complete(
     if previous:
         return asset_view(db.get_one(Asset, previous.asset_id), previous)
     ensure_open(db, upload)
+    check_upload_size(upload.size_bytes)
     if not upload.sha256:
         raise HTTPException(409, "请先上传文件内容。")
 
@@ -255,23 +262,21 @@ def complete(
     key = original_key(asset, version_id)
     with NamedTemporaryFile(suffix=".mp4") as temp:
         try:
-            with store.open(staging(upload)) as source:
-                while chunk := source.read(1024 * 1024):
-                    temp.write(chunk)
+            checked_copy(store, staging(upload), upload.size_bytes, upload.sha256, temp)
         except FileNotFoundError as exc:
             raise HTTPException(409, "暂存文件已失效。请重新上传。") from exc
+        except (ValueError, OSError) as exc:
+            raise HTTPException(409, "暂存文件校验失败。") from exc
         temp.seek(0)
         if temp.read(8)[4:] != b"ftyp":
             raise HTTPException(422, "文件缺少 MP4 标识。")
-        temp.seek(0)
-        if hashlib.file_digest(temp, "sha256").hexdigest() != upload.sha256:
-            raise HTTPException(409, "暂存文件校验失败。")
         duration_ms = verify_mp4(temp.name)
         temp.seek(0)
         store.put(key, temp)
-    with store.open(key) as final:
-        if hashlib.file_digest(final, "sha256").hexdigest() != upload.sha256:
-            raise HTTPException(409, "最终文件校验失败。")
+    try:
+        checked_copy(store, key, upload.size_bytes, upload.sha256)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(409, "最终文件校验失败。") from exc
     version = AssetVersion(
         id=version_id,
         upload_id=upload.id,
@@ -326,7 +331,7 @@ def preview_denied() -> HTTPException:
 
 def preview_version(db: DB, version_id: UUID) -> tuple[Asset, AssetVersion]:
     version = db.get(AssetVersion, version_id)
-    if not version or not 0 < version.size_bytes <= MAX_BYTES:
+    if not version or not 0 < version.size_bytes <= get_settings().upload_bytes:
         raise preview_denied()
     asset = db.get(Asset, version.asset_id)
     if not asset or version.storage_key != original_key(asset, version.id):
@@ -334,24 +339,57 @@ def preview_version(db: DB, version_id: UUID) -> tuple[Asset, AssetVersion]:
     return asset, version
 
 
-def read_original(store: Store, version: AssetVersion) -> bytes:
-    # Return the very bytes that passed validation, including on a partial read.
+def copy_original(store: Store, version: AssetVersion, target: BinaryIO) -> None:
+    check_upload_size(version.size_bytes)
     try:
-        with store.open(version.storage_key) as source:
-            data = source.read(version.size_bytes + 1)
+        checked_copy(store, version.storage_key, version.size_bytes, version.sha256, target)
     except (OSError, ValueError, RuntimeError):
         raise preview_denied() from None
-    if len(data) != version.size_bytes or hashlib.sha256(data).hexdigest() != version.sha256:
+
+
+def proxy_key(version: AssetVersion) -> str:
+    return version.storage_key.removesuffix("original.mp4") + "proxy-720p.mp4"
+
+
+def preview_target(version: AssetVersion) -> tuple[str, int, str]:
+    proxy = version.proxy_720
+    if proxy is None:
+        return version.storage_key, version.size_bytes, version.sha256
+    if (
+        not isinstance(proxy, dict)
+        or proxy.get("key") != proxy_key(version)
+        or type(proxy.get("size")) is not int
+        or not 0 < proxy["size"] <= get_settings().upload_bytes
+        or not isinstance(proxy.get("sha256"), str)
+        or len(proxy["sha256"]) != 64
+    ):
         raise preview_denied()
-    return data
+    return proxy["key"], proxy["size"], proxy["sha256"]
+
+
+def web_preview(request: Request, store: Store, version: AssetVersion) -> Response:
+    def write(target: BinaryIO):
+        try:
+            checked_copy(store, *preview_target(version), target)
+        except (OSError, ValueError, RuntimeError):
+            raise preview_denied() from None
+
+    return media_response(request, write)
 
 
 @router.get("/asset-versions/{version_id}/content", response_class=Response)
-def content(version_id: UUID, db: DB, account: Account, store: Store) -> Response:
+def content(
+    version_id: UUID,
+    db: DB,
+    account: Account,
+    store: Store,
+    request: Request,
+    preview: bool = False,
+) -> Response:
     asset, version = preview_version(db, version_id)
     membership(asset.project_id, db, account)
-    return Response(
-        read_original(store, version),
-        media_type="video/mp4",
-        headers={**PRIVATE, "Content-Disposition": "attachment"},
+    if preview:
+        return web_preview(request, store, version)
+    return media_response(
+        request, lambda out: copy_original(store, version, out), disposition="attachment"
     )

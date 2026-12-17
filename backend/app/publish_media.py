@@ -1,15 +1,16 @@
 """Read the exact G2 artifact selected by the project, never a source clip or client path."""
 
 import re
-from hashlib import sha256
+from typing import BinaryIO
 from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.harness import renders, track_a_mix
 from app.integrations.storage import StorageAdapter
-from app.integrations.track_a import mix
+from app.media_response import checked_copy
 from app.models import PublishPlan, RenderRun, TitleCandidate, TrackAMix
 
 
@@ -33,7 +34,7 @@ def metadata(db: Session, project_id: UUID, candidate: TitleCandidate) -> dict:
         raise HTTPException(409, "请核对成片版本和审核结论。")
     if isinstance(row, TrackAMix):
         selected = row.selected
-        size, digest, limit = row.mp4_size, row.mp4_sha256, mix.MAX_BYTES
+        size, digest, limit = row.mp4_size, row.mp4_sha256, get_settings().output_bytes
     else:
         root = db.get(RenderRun, row.root_delivery_task_id)
         selected = (
@@ -44,7 +45,7 @@ def metadata(db: Session, project_id: UUID, candidate: TitleCandidate) -> dict:
         video = row.artifacts.get("video") if isinstance(row.artifacts, dict) else None
         if not isinstance(video, dict):
             raise HTTPException(409, "成片缺少视频交付记录。")
-        size, digest, limit = video.get("size"), video.get("sha256"), renders.FILES["video"][1]
+        size, digest, limit = video.get("size"), video.get("sha256"), get_settings().output_bytes
     if not selected:
         raise HTTPException(409, "该版本不是当前选定的成片。")
     _check_meta(size, digest, limit)
@@ -75,18 +76,14 @@ def check_snapshot(plan: PublishPlan) -> None:
     s = plan.snapshot
     if plan.video_storage_key != storage_key(plan.project_id, plan.output_version_id, s["line"]):
         raise HTTPException(409, "计划视频位置与确认版本不符。")
-    limit = mix.MAX_BYTES if s["line"] == "A" else renders.FILES["video"][1]
+    limit = get_settings().output_bytes
     _check_meta(s["video_size"], s["video_sha256"], limit)
 
 
-def read_video(store: StorageAdapter, plan: PublishPlan) -> bytes:
+def read_video(store: StorageAdapter, plan: PublishPlan, target: BinaryIO | None = None) -> None:
     check_snapshot(plan)
-    size = plan.snapshot["video_size"]
+    s = plan.snapshot
     try:
-        with store.open(plan.video_storage_key) as stream:
-            data = stream.read(size + 1)
-        if len(data) == size and sha256(data).hexdigest() == plan.snapshot["video_sha256"]:
-            return data
-    except (OSError, ValueError):
-        pass
-    raise HTTPException(409, "计划视频缺失或校验失败。请核对原交付文件。")
+        checked_copy(store, plan.video_storage_key, s["video_size"], s["video_sha256"], target)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(409, "计划视频缺失或校验失败。请核对原交付文件。") from exc

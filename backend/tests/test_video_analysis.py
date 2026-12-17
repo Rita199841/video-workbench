@@ -317,15 +317,24 @@ def test_revocation_during_media_read_blocks_dispatch(workspace, analysis, monke
     members = f"projects/{pid}/members"
     c.put(members, headers=owner, json={"username": name, "role": "editor"})
     rid = c.post(path, headers=guest, json=data).json()["id"]
-    read = service.assets.read_original
+    read = service.assets.copy_original
 
     def revoke_before_claim(*args):
         result = read(*args)
         assert c.delete(f"{members}/{name}", headers=owner).status_code == 204
         return result
 
-    monkeypatch.setattr(service.assets, "read_original", revoke_before_claim)
+    monkeypatch.setattr(service.assets, "copy_original", revoke_before_claim)
     result = execute(rid)
     assert result["status"] == "failed" and result["charge_id"] is None
+    assert c.get(path, headers=owner).json()["budget"]["reserved_cents"] == 0
+    invoke.assert_not_called()
+
+
+def test_inline_limit_is_independent_and_checked_before_reserving(workspace, analysis, monkeypatch):
+    c, owner, *_ = workspace
+    path, data, _, invoke, _ = analysis
+    monkeypatch.setattr(service.provider, "MAX_INLINE_MP4", 1)
+    assert c.post(path, headers=owner, json=data).status_code == 413
     assert c.get(path, headers=owner).json()["budget"]["reserved_cents"] == 0
     invoke.assert_not_called()

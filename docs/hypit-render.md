@@ -33,14 +33,24 @@
 - 专用 Worker 需要 macOS 或 Linux、Node.js、本地 Hypit CLI 及配套本地运行时、Chrome 或 Chromium、FFmpeg（含 libass）和 FFprobe。此次在 macOS 上使用 Hypit 0.3.8。字体使用 Hiragino Sans GB 或 Noto Sans CJK SC，请核实目标语言覆盖。默认 Compose 镜像未打包此运行时。
 - 将命令加入 Worker 的 PATH。需要指定路径时在 Worker **进程环境**中导出 `HYPIT_BIN` 和 `HYPIT_CHROME`。CLI 子进程使用临时 HOME，不继承模型密钥。保证临时目录可写、路径较短并有足够空间。只启动一个渲染 Worker，队列为 `hypit_render`，并发 1。不要对公网开放存储目录或调试端口。
 
-在仓库根目录迁移，分别在独立终端启动以下服务。已有普通 Worker 和单实例 Beat 时复用它们。浏览器使用 [127.0.0.1](http://127.0.0.1:3000/tools/viral-clone) 或 HTTPS，视频校验需要 Web Crypto。
+专用容器需要自行准备与 API 同一提交的镜像，包含上述工具、字体和后端依赖。将镜像名设置为 `HYPIT_WORKER_IMAGE`，在仓库根目录运行以下命令。默认共享命名卷，使用私有文件夹时同时叠加 `compose.folder.yaml`，让 API 和各 Worker 共用 `MEDIA_DIRECTORY`。仅使用命名卷时请取消设置该变量。
+
+```sh
+docker compose --env-file .env -f infra/compose.yaml -f infra/compose.hypit.yaml config --quiet
+docker compose --env-file .env -f infra/compose.yaml -f infra/compose.hypit.yaml up -d --build --wait
+docker compose --env-file .env -f infra/compose.yaml -f infra/compose.hypit.yaml logs worker-hypit
+```
+
+确认专用 Worker 日志已就绪并订阅 `hypit_render`。默认 API 镜像无需 Chrome 或 Hypit。B 线使用 `HYPIT_OUTPUT_WIDTH` 控制 9∶16 输出，默认 720，可选 1080 或 2160。MP4 上限与 A 线共用 `MAX_MIX_OUTPUT_MB`。工程包含完整素材，下载前请核对磁盘空间。
+
+源码方式请在仓库根目录迁移，分别在独立终端启动以下服务。已有普通 Worker 和单实例 Beat 时复用它们。浏览器使用 [127.0.0.1](http://127.0.0.1:3000/tools/viral-clone) 或 HTTPS，视频校验需要 Web Crypto。
 
 ```sh
 ./scripts/dev.sh migrate
 WEB_ORIGIN=http://127.0.0.1:3000 HYPIT_RENDER_ENABLED=1 ./scripts/dev.sh api
-./scripts/dev.sh worker
+./scripts/dev.sh worker-ai
 HYPIT_RENDER_ENABLED=1 ./scripts/dev.sh render-worker
-uv run --directory backend --locked celery -A app.workers.celery_app:celery_app beat -s "$PWD/.run/analysis-beat"
+./scripts/dev.sh beat
 API_BASE_URL=http://127.0.0.1:8000 VIDEO_TOOLS_API_ORIGIN=http://127.0.0.1:8000 ./scripts/dev.sh web
 ```
 

@@ -4,7 +4,7 @@
 
 ## 试用与复核
 
-1. 在 [Live 爆款复刻](http://127.0.0.1:3000/tools/viral-clone) 登录并选项目。只保存来源链接会停在 `waiting_input`。绑定同项目、同来源的 `reference_only` 视频版本，最大 32 MiB、最长 5 分钟。只选有权交给外部服务处理的内容。
+1. 在 [Live 爆款复刻](http://127.0.0.1:3000/tools/viral-clone) 登录并选项目。只保存来源链接会停在 `waiting_input`。绑定同项目、同来源的 `reference_only` 视频版本，外部分析使用的内联参考片最大 32 MiB、最长 5 分钟，本地原片上传默认上限 2048 MiB。只选有权交给外部服务处理的内容。
 2. 打开「AI 智能拆解」。核对原片、时长、模型、项目可用余额和单次预留。打开面板不会调用模型。外发前，编辑需明确勾选视频及音轨的处理权限和本次费用授权。缺配置、余额不足或拆解类费用待核实都会暂停新拆解。
 3. 提交后可关闭面板。返回同一原片可刷新或查看历史任务。点击镜头回看原片，校正台词、字幕、转场、时间和假设。修改切点会同步相邻段。逐镜核实后清除待核实标记，点击「锁定拆解」。**未锁定的人工修改仅在当前页面内保留。**
 4. 重新登录，切换「查看 AI 原稿」和「返回确认稿」。只有确认稿可作为后续脚本输入。本阶段不自动写脚本、制作或发布。
@@ -30,12 +30,12 @@ API 与 Worker 使用同一数据库、Redis、媒体目录和模型配置。原
 mkdir -p .run
 
 WEB_ORIGIN=http://127.0.0.1:3000 ./scripts/dev.sh api
-./scripts/dev.sh worker
-uv run --directory backend --locked celery -A app.workers.celery_app:celery_app beat -s "$PWD/.run/analysis-beat"
+./scripts/dev.sh worker-ai
+./scripts/dev.sh beat
 API_BASE_URL=http://127.0.0.1:8000 VIDEO_TOOLS_API_ORIGIN=http://127.0.0.1:8000 ./scripts/dev.sh web
 ```
 
-Compose 部署可叠加 [私有素材目录](media-folder.md)。在宿主机配置 `MEDIA_DIRECTORY`、`MEDIA_KEY_FILE` 和独立的 `ANALYSIS_KEY_FILE` 绝对路径，确保容器 UID 10001 可读两个私密文件。分析覆盖文件只向 API 和 Worker 只读挂载模型密钥，并启动独立调度器。仅使用默认媒体卷时可省略 `-f infra/compose.folder.yaml`。远程浏览器需要相应调整 `WEB_ORIGIN` 与 `VIDEO_TOOLS_API_ORIGIN`。
+Compose 部署可叠加 [私有素材目录](media-folder.md)。在宿主机配置 `MEDIA_DIRECTORY`、`MEDIA_KEY_FILE` 和独立的 `ANALYSIS_KEY_FILE` 绝对路径，确保容器 UID 10001 可读两个私密文件。分析覆盖文件只向 API 和 worker-ai 只读挂载模型密钥，复用默认部署中的单实例 Beat。仅使用默认媒体卷时可省略 `-f infra/compose.folder.yaml`。远程浏览器需要相应调整 `WEB_ORIGIN` 与 `VIDEO_TOOLS_API_ORIGIN`。
 
 ```sh
 docker compose --env-file .env -f infra/compose.yaml -f infra/compose.folder.yaml -f infra/compose.analysis.yaml config --quiet

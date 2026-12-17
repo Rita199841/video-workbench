@@ -55,6 +55,10 @@ function Artifacts({ session, run, editor, story, canRevise, selectRun, update }
     setLoading(action);
     setError("");
     try {
+      if (file === "project") {
+        await session.downloadProject(run, task.signal);
+        return;
+      }
       const blob = await session.renderFile(run, file, task.signal);
       if (task.signal.aborted) return;
       const url = URL.createObjectURL(blob);
@@ -211,7 +215,7 @@ export function HypitRender({ session, story, script }: Props) {
       {editor && <Button id="vt-render-start" type="primary" size="small" disabled={!allowed}
         onClick={() => { setSubmissionError(""); setConfirm(true); }}>生成审核片</Button>}
     </div>
-    <small>9:16 · 720 × 1280 · 30 fps · 静音或配音与音乐 · 本机单任务渲染 · 模型费 ¥0</small>
+    <small>9:16 · 分辨率按渲染配置 · 30 fps · 静音或配音与音乐 · 本机单任务渲染 · 模型费 ¥0</small>
     {!page && !error && <Spin size="small" />}
     {error && <span className="vt-danger" role="alert">{error}</span>}
     {page && !page.enabled && <span>本机渲染未启用，已有审核片仍可查看。</span>}

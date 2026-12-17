@@ -118,7 +118,7 @@ class Upload(Identity, Base):
     name: Mapped[str]
     scope: Mapped[str]
     reference_url: Mapped[str | None]
-    size_bytes: Mapped[int]
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
     sha256: Mapped[str | None]
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
@@ -137,8 +137,9 @@ class AssetVersion(Identity, Base):
     asset_id: Mapped[UUID] = mapped_column(ForeignKey("assets.id"), index=True)
     upload_id: Mapped[UUID] = mapped_column(ForeignKey("uploads.id"), unique=True)
     storage_key: Mapped[str] = mapped_column(unique=True)
+    proxy_720: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     sha256: Mapped[str]
-    size_bytes: Mapped[int]
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
     duration_ms: Mapped[int]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
@@ -248,7 +249,7 @@ class TrackAMix(Identity, Base):
     error: Mapped[str | None]
     output_version_id: Mapped[UUID | None] = mapped_column(unique=True)
     actual_frames: Mapped[list[int]] = mapped_column(JSON, default=list)
-    mp4_size: Mapped[int | None]
+    mp4_size: Mapped[int | None] = mapped_column(BigInteger)
     mp4_sha256: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

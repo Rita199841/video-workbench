@@ -1,6 +1,7 @@
 """One durable authorization per reference version and paid attempt."""
 
 import logging
+from io import BytesIO
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Response
@@ -33,6 +34,12 @@ def _settings() -> provider.ModelSettings | None:
         return provider.ModelSettings()
     except (ValueError, OSError):
         return None
+
+
+def _check_inline_size(media: AssetVersion) -> None:
+    # The external provider only accepts inline base64 JSON. Never send the Web proxy.
+    if media.size_bytes > provider.MAX_INLINE_MP4:
+        raise HTTPException(413, "外部分析仅接受 32 MiB 内的参考片。请另行上传压缩版。")
 
 
 def _reference(db: Session, item: ResearchItem, version_id: UUID) -> AssetVersion:
@@ -117,6 +124,7 @@ def start(
             raise HTTPException(409, "请求编号已用于不同的拆解或授权。")
         return RunView.model_validate(prior)
     media = _reference(db, item, data.asset_version_id)
+    _check_inline_size(media)
     config = _settings()
     paid.check_quote(
         config, data.approved_provider, data.approved_model, data.approved_reserve_cents
@@ -199,7 +207,10 @@ def execute(db: Session, store: StorageAdapter, run_id: UUID) -> None:
             or run.skill_version != SKILL_VERSION
         ):
             raise HTTPException(409, "参考片或执行版本已变动。")
-        data, duration = assets.read_original(store, media), media.duration_ms
+        _check_inline_size(media)
+        with BytesIO() as inline:
+            assets.copy_original(store, media, inline)
+            data, duration = inline.getvalue(), media.duration_ms
         return (
             lambda: provider.analyze(data, duration, config),
             lambda raw: Report.model_validate(raw).checked(duration),

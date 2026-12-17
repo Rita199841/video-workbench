@@ -12,7 +12,7 @@ from sqlalchemy import select
 from app import assets
 from app.auth import DB, Account, log_event, membership
 from app.integrations.media_signing import MediaSettings
-from app.media_response import PRIVATE, media_response
+from app.media_response import PRIVATE
 from app.models import AssetVersion, LoginSession, Member, User, now
 
 router = APIRouter(prefix="/asset-versions/{version_id}", tags=["assets"])
@@ -21,6 +21,7 @@ TTL = 300
 
 class PreviewAccess(BaseModel):
     url: str | None
+    proxy: bool = False
     expires_in: int
     sha256: str
     size_bytes: int
@@ -28,10 +29,8 @@ class PreviewAccess(BaseModel):
 
 def _sign(key: bytes, version: AssetVersion, digest: str, expiry: int) -> str:
     # The server-owned key includes project, asset and version. Never expose the session digest.
-    message = (
-        f"preview:v1\n{version.storage_key}\n{version.sha256}\n{version.size_bytes}\n"
-        f"{digest}\n{expiry}"
-    )
+    media_key, size, sha = assets.preview_target(version)
+    message = f"preview:v1\n{media_key}\n{sha}\n{size}\n{digest}\n{expiry}"
     return hmac.digest(key, message.encode(), "sha256").hex()
 
 
@@ -45,8 +44,9 @@ def issue_preview(version_id: UUID, db: DB, account: Account, response: Response
         key = MediaSettings().signing_key()
     except (OSError, ValueError, RuntimeError):
         raise HTTPException(503, "素材签名配置异常。", headers=PRIVATE) from None
+    _, size, sha = assets.preview_target(version)
     access = PreviewAccess(
-        url=None, expires_in=0, sha256=version.sha256, size_bytes=version.size_bytes
+        url=None, expires_in=0, sha256=sha, size_bytes=size, proxy=version.proxy_720 is not None
     )
     if key is None:
         return access
@@ -106,4 +106,4 @@ def read_preview(version_id: UUID, request: Request, db: DB, store: assets.Store
     )
     if not any(hmac.compare_digest(_sign(key, version, d, int(exp)), sig) for d in digests):
         raise assets.preview_denied()
-    return media_response(request, assets.read_original(store, version), "video/mp4")
+    return assets.web_preview(request, store, version)

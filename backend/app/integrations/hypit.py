@@ -13,9 +13,15 @@ from tempfile import TemporaryDirectory, gettempdir
 from uuid import UUID
 from zipfile import ZipFile
 
+from app.core.config import get_settings
 from app.integrations.hypit_audio import FPS, RATE, AudioPlan, frame_at, prepare, verify_mix
 
 DEFAULT_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+
+
+def dimensions() -> tuple[int, int]:
+    width = int(get_settings().hypit_output_width)
+    return width, width * 16 // 9
 
 
 def _tools() -> tuple[str, str, str, str]:
@@ -147,6 +153,7 @@ def _mute(directory: Path, ffmpeg: str, source: Path, target: str) -> None:
         "-movflags",
         "+faststart",
         target,
+        timeout=300,
     )
 
 
@@ -258,6 +265,7 @@ def _compile(
                 f'during={{edit.word-{i}}} frame={{full}} z="20" fit="contain"/>'
             )
 
+    width, height = dimensions()
     lines = [
         '<?svml using="@hypit/markup@1"?>',
         "<svml>",
@@ -270,10 +278,10 @@ def _compile(
         '<import as="html" from="@hypit/html-video@1"/>',
         *(['<import as="audio" from="@hypit/audio-track@1"/>'] if audio else []),
         '<import as="look" source="./look.svs"/>',
-        '<space:Canvas id="canvas" width="720" height="1280"/>',
+        f'<space:Canvas id="canvas" width="{width}" height="{height}"/>',
         '<space:Frame id="full" within={canvas.bounds} left="0%" top="0%" '
         'right="100%" bottom="100%"/>',
-        '<space:Extent id="size" width="720" height="1280"/>',
+        f'<space:Extent id="size" width="{width}" height="{height}"/>',
         f'<time:Clock id="clock" frame-rate="{FPS}"/>',
         *media,
         f'<time:Timeline id="edit" clock={{clock}} end="{frame}f">',
@@ -394,12 +402,13 @@ def _verify(
         )
     )
     streams = info["streams"]
+    width, height = dimensions()
     if (
         len(streams) != (2 if voiced else 1)
         or streams[0].get("codec_type") != "video"
         or streams[0].get("codec_name") != "h264"
-        or streams[0].get("width") != 720
-        or streams[0].get("height") != 1280
+        or streams[0].get("width") != width
+        or streams[0].get("height") != height
         or streams[0].get("avg_frame_rate") != f"{FPS}/1"
         or streams[0].get("nb_frames") != str(frames)
     ):
@@ -445,7 +454,7 @@ def _decode(directory: Path, ffmpeg: str, frames: int, *, voiced: bool) -> None:
         "-",
     )
     if not voiced:
-        _run(directory, *decode)
+        _run(directory, *decode, timeout=600)
         return
     # A valid, full-length AAC stream can still contain only silence.
     with TemporaryDirectory(dir=directory) as tmp:
@@ -464,6 +473,7 @@ def _decode(directory: Path, ffmpeg: str, frames: int, *, voiced: bool) -> None:
             "-f",
             "s16le",
             str(pcm),
+            timeout=600,
         )
         verify_mix(pcm, frames)
 
