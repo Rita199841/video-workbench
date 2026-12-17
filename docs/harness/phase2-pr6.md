@@ -34,7 +34,7 @@ M1_TEST_POSTGRES=1 uv run --directory backend --locked pytest
 pnpm --dir apps/web typecheck
 pnpm --dir apps/web build
 docker compose -f infra/compose.yaml up -d --build --wait --wait-timeout 120
-docker compose -f infra/compose.yaml exec -T api python -m app.smoke
+docker compose -f infra/compose.yaml exec -T api python -m app.smoke --web-url http://web:3000
 ```
 
-镜像以运行用户检查 `/srv/skills` 中全部内置清单和 schema 指针。Compose 冒烟再次打印注册名，并验证默认队列与混剪队列往返。接口测试模拟消息投递，实际执行 Celery 任务函数、FFmpeg、私有存储和签名读取。最终计数与对应提交的 CI 链接见 PR 验收记录。
+镜像以运行用户检查 `/srv/skills` 中全部内置清单和 schema 指针。Compose 冒烟再次打印注册名，并验证默认队列与混剪队列往返。接口测试模拟消息投递，实际执行 Celery 任务函数、FFmpeg、私有存储和签名读取。本地 SQLite 通过 620 项，跳过 1 项仅适用于 PostgreSQL 的迁移测试。PostgreSQL 通过 621 项。两套数据库各通过 20 项子测试。Ruff、OpenAPI 一致性、Alembic 检查与离线升级 SQL、前端 8 项测试、类型检查、生产构建和 Compose 配置校验通过。实际容器冒烟与对应提交的 CI 链接见 PR 验收记录。
