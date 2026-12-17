@@ -13,7 +13,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, SecretStr
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.database import make_engine
@@ -71,7 +71,10 @@ def unauthorized() -> HTTPException:
 
 @router.post("/login")
 def login(data: Credentials, db: DB, response: Response) -> AccessToken:
-    user = db.scalar(select(User).where(User.username == data.username, User.active))
+    # Serialize issuing and revoking sessions for the same account.
+    user = db.scalar(
+        select(User).where(User.username == data.username, User.active).with_for_update()
+    )
     password = data.password.get_secret_value()
     if len(password) > 256:
         raise unauthorized()
@@ -136,6 +139,11 @@ def membership(project_id: UUID, db: DB, account: Account) -> Member:
 Access = Annotated[Member, Depends(membership)]
 
 
+def require_admin(member: Member) -> None:
+    if member.role != "admin":
+        raise HTTPException(403, "需要项目管理员权限。")
+
+
 def require_editor(member: Member) -> None:
     if member.role not in {"editor", "admin"}:
         raise HTTPException(403, "需要项目编辑权限。")
@@ -162,15 +170,42 @@ def log_event(
     )
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="通过管理终端创建工作台账号")
+def revoke_sessions(db: Session, username: str, *, disable: bool = False) -> int:
+    """Host administrator operation, never exposed to project-level roles."""
+    user = db.scalar(select(User).filter_by(username=username).with_for_update())
+    if user is None:
+        raise ValueError("账号不存在。")
+    if disable:
+        user.active = False
+    # Both bearer authentication and signed preview URLs require a live session digest.
+    result = db.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
+    return result.rowcount
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="通过管理终端管理工作台账号。默认创建账号")
     parser.add_argument("username")
-    username = parser.parse_args().username
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--disable", action="store_true", help="停用账号并吊销所有会话")
+    group.add_argument("--revoke-sessions", action="store_true", help="吊销所有会话。保留账号状态")
+    args = parser.parse_args()
+    if args.disable or args.revoke_sessions:
+        try:
+            with Session(engine()) as db, db.begin():
+                count = revoke_sessions(db, args.username, disable=args.disable)
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
+        print(f"{args.username} 已清除 {count} 个会话。" + ("账号已停用。" if args.disable else ""))
+        return
     password = getpass("密码至少 12 个字符: ")
     if password != getpass("再次输入密码: "):
         raise SystemExit("两次密码不一致。")
-    data = Credentials(username=username, password=password)
+    data = Credentials(username=args.username, password=password)
     with Session(engine()) as db, db.begin():
         if db.scalar(select(User).where(User.username == data.username)):
             raise SystemExit("账号已存在。")
         db.add(make_user(data.username, password))
+
+
+if __name__ == "__main__":
+    main()

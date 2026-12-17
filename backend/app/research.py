@@ -79,9 +79,16 @@ def view(row: ResearchItem) -> ItemView:
 
 @router.get("/projects/{project_id}/research-items")
 def items(
-    db: DB, member: Access, limit: Limit = 50, offset: Offset = 0, waiting_only: bool = False
+    db: DB,
+    member: Access,
+    limit: Limit = 50,
+    offset: Offset = 0,
+    waiting_only: bool = False,
+    asset_version_id: UUID | None = None,
 ) -> list[ItemView]:
     query = select(ResearchItem).where(ResearchItem.project_id == member.project_id)
+    if asset_version_id is not None:
+        query = query.where(ResearchItem.asset_version_id == asset_version_id)
     if waiting_only:
         query = query.where(ResearchItem.asset_version_id.is_(None))
     rows = db.scalars(
@@ -92,6 +99,7 @@ def items(
 
 @router.post("/projects/{project_id}/research-items")
 def register(data: Source, db: DB, member: Access) -> ItemView:
+    require_editor(member)
     return register_source(data, db, member)
 
 

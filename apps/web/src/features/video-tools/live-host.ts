@@ -157,13 +157,16 @@ export interface Charge extends ChargeInput {
   id: string;
   reported_cents: number | null;
   revision: number;
-  billing_status: "confirmed" | "pending";
+  billing_status: "confirmed" | "pending" | "estimated";
+  run_kind: string | null;
 }
 
 export interface Balance {
   limit_cents: number;
   available_cents: number;
   confirmed_cents: number;
+  estimated_cents: number;
+  pending_by_kind: Record<string, number>;
   reserved_cents: number;
   pending_count: number;
 }
@@ -499,6 +502,11 @@ export async function login(origin: string, username: string, password: string) 
       call<DecodeRun | null>("/research-items/" + id + "/track-a/handoff"),
     waitingSources: (id: string, offset: number, limit: number) =>
       call<Source[]>("/projects/" + id + "/research-items?waiting_only=true&offset=" + offset + "&limit=" + limit),
+    boundSource: async (id: string, version: string) => {
+      const [row] = await call<Source[]>("/projects/" + id + "/research-items?asset_version_id=" + version);
+      if (!row) throw new Error("该参考尚未登记，请联系项目编辑。");
+      return row;
+    },
     registerSource: (id: string, url: string, versionId?: string, sourceType: Source["source_type"] = "manual_url") =>
       call<Source>("/projects/" + id + "/research-items",
         json("POST", { source_url: url, source_type: sourceType, asset_version_id: versionId })),

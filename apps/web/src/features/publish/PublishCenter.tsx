@@ -16,7 +16,7 @@ interface Props {
 }
 
 type Action = { type: "write"; previous?: Plan; candidateId?: string }
-  | { type: "confirm"; plan: Plan }
+  | { type: "confirm" | "preview"; plan: Plan }
   | { type: "export"; plans: Plan[] }
   | { type: "simulate"; item: Attempt; plan: Plan };
 
@@ -152,6 +152,8 @@ function Workspace({ project, session, candidateId, close }: Omit<Props, "disabl
           <strong>{plan.title}</strong>
           <span className="pub-tags">{plan.hashtags.join(" ")}</span>
         </div>
+        {!editor && !old && plan.status !== "stale" && <Button size="small" disabled={busy}
+          onClick={() => open({ type: "preview", plan })}>预览成片</Button>}
         {!old && editor && <div className="vt-inline">
           {source && <Button size="small" disabled={busy}
             onClick={() => open({ type: "write", previous: plan, candidateId: source.candidate_id })}>修订计划</Button>}
@@ -214,6 +216,7 @@ function Workspace({ project, session, candidateId, close }: Omit<Props, "disabl
         </>}
         {editor && action?.type === "write" && <PlanEditor {...dialog} sources={data.sources} product={product}
           initial={action.candidateId} previous={action.previous} />}
+        {action?.type === "preview" && <ConfirmPlan {...dialog} plan={action.plan} product={product} readOnly />}
         {editor && action?.type === "confirm" && <ConfirmPlan {...dialog} plan={action.plan} product={product} />}
         {editor && action?.type === "export" && <ExportDialog {...dialog} plans={action.plans} />}
         {editor && action?.type === "simulate" && <ReceiptDialog {...dialog} item={action.item} plan={action.plan} />}

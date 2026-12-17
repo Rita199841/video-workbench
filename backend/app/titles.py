@@ -178,6 +178,10 @@ def _target(db: Session, project: Project, output: UUID) -> Delivery:
         .where(ResearchItem.project_id == project.id, TrackAMix.output_version_id == output)
         .with_for_update(of=ResearchItem)
     )
+    return _read_target(db, project, output)
+
+
+def _read_target(db: Session, project: Project, output: UUID) -> Delivery:
     item = _deliveries(db, project, output).get(output)
     if not item:
         raise HTTPException(409, "请刷新并选择本项目当前已通过审核、已选定的成片。")

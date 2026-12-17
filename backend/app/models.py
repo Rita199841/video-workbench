@@ -93,12 +93,18 @@ class CostEntry(Identity, Base):
     __table_args__ = (
         UniqueConstraint("project_id", "event_key"),
         CheckConstraint("amount_cents IS NULL OR amount_cents >= 0"),
+        CheckConstraint(
+            "NOT estimated OR (amount_cents IS NOT NULL AND run_kind IS NOT NULL)",
+            name="ck_cost_estimate",
+        ),
     )
     project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"))
     actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     event_key: Mapped[str]
     tool: Mapped[str]
     evidence: Mapped[str]
+    run_kind: Mapped[str | None]
+    estimated: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     reported_cents: Mapped[int | None] = mapped_column(BigInteger)
     revision: Mapped[int] = mapped_column(default=0)
     amount_cents: Mapped[int | None] = mapped_column(BigInteger)
@@ -264,7 +270,7 @@ class AuditEvent(Identity, Base):
 
 
 class PaidAttempt(Identity):
-    """One project reservation and, after dispatch, at most one pending charge."""
+    """One project reservation and, after dispatch, at most one charge."""
 
     project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"))
     actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))

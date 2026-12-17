@@ -101,6 +101,8 @@ def test_binding_is_project_source_and_scope_specific(workspace, upload):
     c, owner, guest, name, pid, _ = workspace
     path = f"projects/{pid}/research-items"
     c.put(f"projects/{pid}/members", headers=owner, json={"username": name, "role": "member"})
+    assert c.post(path, headers=guest, json={"source_url": URL}).status_code == 403
+    c.put(f"projects/{pid}/members", headers=owner, json={"username": name, "role": "editor"})
     initial = c.post(path, headers=guest, json={"source_url": URL}).json()
     asset = upload(user=guest)
     data = {"source_url": URL, "asset_version_id": asset["version_id"]}
@@ -114,6 +116,10 @@ def test_binding_is_project_source_and_scope_specific(workspace, upload):
     for wrong in ({"source_url": URL + "/another"}, {"asset_version_id": original["version_id"]}):
         assert c.post(path, headers=owner, json={**data, **wrong}).status_code == 422
     assert c.get(path, headers=owner).json() == [item]
+    c.put(f"projects/{pid}/members", headers=owner, json={"username": name, "role": "member"})
+    assert c.post(path, headers=guest, json=data).status_code == 403
+    lookup = path + "?asset_version_id=" + asset["version_id"]
+    assert c.get(lookup, headers=guest).json() == [item]
 
 
 def test_evidence_permissions_and_idempotency(workspace, upload):

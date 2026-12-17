@@ -5,7 +5,7 @@
 ## 试用与复核
 
 1. 在 [Live 爆款复刻](http://127.0.0.1:3000/tools/viral-clone) 登录并选项目。只保存来源链接会停在 `waiting_input`。绑定同项目、同来源的 `reference_only` 视频版本，最大 32 MiB、最长 5 分钟。只选有权交给外部服务处理的内容。
-2. 打开「AI 智能拆解」。核对原片、时长、模型、项目可用余额和单次预留。打开面板不会调用模型。外发前，编辑需明确勾选视频及音轨的处理权限和本次费用授权。缺配置、余额不足或有费用待核实都会暂停新调用。
+2. 打开「AI 智能拆解」。核对原片、时长、模型、项目可用余额和单次预留。打开面板不会调用模型。外发前，编辑需明确勾选视频及音轨的处理权限和本次费用授权。缺配置、余额不足或拆解类费用待核实都会暂停新拆解。
 3. 提交后可关闭面板。返回同一原片可刷新或查看历史任务。点击镜头回看原片，校正台词、字幕、转场、时间和假设。修改切点会同步相邻段。逐镜核实后清除待核实标记，点击「锁定拆解」。**未锁定的人工修改仅在当前页面内保留。**
 4. 重新登录，切换「查看 AI 原稿」和「返回确认稿」。只有确认稿可作为后续脚本输入。本阶段不自动写脚本、制作或发布。
 5. 管理员在「项目素材与预算 → 费用明细与凭据」核对原记录，依据供应商账单和获批的换算规则填写人民币整数分与理由。核账和内容确认相互独立。金额未知时保留待核实，零费用也需要凭据。
@@ -45,10 +45,10 @@ docker compose --env-file .env -f infra/compose.yaml -f infra/compose.folder.yam
 ## 调用边界与故障恢复
 
 - Worker 在发出请求前复核项目成员、账号、素材 SHA-256、预算及配置。向 Swanyo 固定 HTTPS 主机发送整份 MP4（包括其音轨和内嵌元数据）、时间信息、任务指令和输出结构。请求提示以 3 fps 采样。无需对外开放媒体目录或签名 URL。不会另传来源链接、商品 Brief、其他素材、登录令牌或项目资料。
-- 接口均在 `/api/v1` 下。对 `/research-items/{item_id}/video-analysis` 使用 GET 查历史和预算，POST 传 `request_key`、`asset_version_id`、`approved_provider`、`approved_model`、`approved_reserve_cents` 和明确的 `allow_external=true`。响应 202 表示已受理。相同请求键和授权内容返回已有任务。每个项目最多一个排队或执行中的任务。
+- 接口均在 `/api/v1` 下。对 `/research-items/{item_id}/video-analysis` 使用 GET 查历史和预算，POST 传 `request_key`、`asset_version_id`、`approved_provider`、`approved_model`、`approved_reserve_cents` 和明确的 `allow_external=true`。响应 202 表示已受理。相同请求键和授权内容返回已有任务。每个项目最多一个排队或执行中的拆解任务。
 - 数据库先持久化任务和预留，队列只接收任务 ID。Beat 每分钟安排检查，超过一分钟的未领取任务可重新投递。排队满 15 分钟或外发前已确定失败则释放预留。执行开始后不自动重发。运行超过 5 分钟未返回的任务转待核账。若状态一直不变，先查 Redis、Worker、Beat 和数据库，再查供应商记录。
-- 模型成功且通过 [Skill 校验](../skills/video-analysis/SKILL.md) 后进入 `waiting_review`。用 `POST /video-analysis/{run_id}/confirm` 提交完整 `report` 及 `confirmed=true`，锁定一次。原稿保留。字段见 [OpenAPI](../contracts/openapi.json)。
-- 外发后成功、429、超时或报告异常均保留预留并记一条待核实费用。能取得的美元金额、标识和用量随任务保存，不自动折算。管理员用 `POST /cost-entries/{entry_id}/reconcile` 在原记录核实，首次核实同时释放对应预留。无可用结果的 `needs_reconciliation` 任务转 `failed`，如需再试须重新授权。网络错误时先刷新任务和账目，勿直接创建新请求。
+- 模型成功、费用可结算且通过 [Skill 校验](../skills/video-analysis/SKILL.md) 后进入 `waiting_review`。用 `POST /video-analysis/{run_id}/confirm` 提交完整 `report` 及 `confirmed=true`，锁定一次。原稿保留。字段见 [OpenAPI](../contracts/openapi.json)。
+- 外发后的费用按[自动核销与预算](m1-integration.md#自动核销与预算)结算。成功取得有效用量时释放预留。费用回执不明时保留预留，暂停同类新请求。管理员核实后，有效报告恢复待审。无有效报告的任务转为失败。
 
 ## 离线验证
 

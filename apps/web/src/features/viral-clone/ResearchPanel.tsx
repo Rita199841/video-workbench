@@ -83,9 +83,16 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
     window.history.replaceState(null, "", next);
   }
 
+  const editor = canEdit(project.role);
+  function sourceForPanel() {
+    if (editor) return session.registerSource(project.id, url, reference?.versionId);
+    if (!reference) throw new Error("仅项目编辑或管理员可登记来源。");
+    return session.boundSource(project.id, reference.versionId);
+  }
+
   async function openAnalysis() {
     if (!reference) return;
-    const row = await execute(() => session.registerSource(project.id, url, reference.versionId),
+    const row = await execute(sourceForPanel,
       { refreshProject: false });
     if (!row) return;
     if (row.project_id !== project.id || row.asset_version_id !== reference.versionId) {
@@ -104,7 +111,7 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
 
   async function register(preflight = false) {
     const result = await execute(async () => {
-      const row = await session.registerSource(project.id, url, reference?.versionId);
+      const row = await sourceForPanel();
       setRefresh(n => n + 1);
       if (!reference) return { row };
       if (row.project_id !== project.id || row.asset_version_id !== reference.versionId) {
@@ -140,7 +147,7 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
         AI 智能拆解
       </Button>
     </form>
-    <Button block disabled={busy || !validUrl(url)}
+    <Button block disabled={busy || !validUrl(url) || (!reference && !editor)}
       onClick={() => register()}>
       {reference ? "打开逐镜拆解" : "保存参考链接"}
     </Button>

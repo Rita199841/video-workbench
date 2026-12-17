@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app import publish_media, titles
 from app import publish_schema as schema
 from app.assets import Store
-from app.auth import DB, Access, log_event
+from app.auth import DB, Access, log_event, require_editor
 from app.integrations import publish_pack as pack
 from app.integrations import title_generation
 from app.integrations import titles as rules
@@ -122,11 +122,14 @@ def _source(db: Session, project: Project, row: TitleCandidate, target: Delivery
     )
 
 
-def _current(db: Session, project: Project, cid: UUID) -> tuple[TitleCandidate, schema.Source]:
+def _current(
+    db: Session, project: Project, cid: UUID, *, lock: bool = True
+) -> tuple[TitleCandidate, schema.Source]:
     row = titles._active(db, project.id, cid)
     if row.status != "selected":
         raise HTTPException(409, "请先为当前成片选定一条标题。")
-    target = titles._target(db, project, row.output_version_id)
+    lookup = titles._target if lock else titles._read_target
+    target = lookup(db, project, row.output_version_id)
     source = _source(db, project, row, target)
     if source.blockers:
         raise HTTPException(409, " ".join(source.blockers))
@@ -250,10 +253,12 @@ def _sources(db: Session, project: Project) -> dict[UUID, schema.Source]:
     return sources
 
 
-def _verify(db: Session, project: Project, plan: PublishPlan, *, approved=False) -> TitleCandidate:
+def _verify(
+    db: Session, project: Project, plan: PublishPlan, *, approved=False, lock=True
+) -> TitleCandidate:
     if plan.superseded_at or (approved and not plan.confirmed_at):
         raise HTTPException(409, "仅可使用当前版本。请先完成本计划的 G3。")
-    row, source = _current(db, project, plan.candidate_id)
+    row, source = _current(db, project, plan.candidate_id, lock=lock)
     if issues := _issues(project, plan, source):
         raise HTTPException(409, " ".join(issues))
     return row
@@ -382,9 +387,9 @@ def save(db: DB, member: Access, data: schema.Save) -> schema.Plan:
 
 @router.get("/plans/{plan_id}/video", response_class=Response)
 def preview(plan_id: UUID, request: Request, db: DB, member: Access, store: Store) -> Response:
-    project = titles._edit(db, member)
+    project = db.get_one(Project, member.project_id)
     plan = _plan(db, project.id, plan_id)
-    row = _verify(db, project, plan)
+    row = _verify(db, project, plan, lock=False)
     return media_response(
         request, publish_media.read_video(db, store, project.id, row), "video/mp4"
     )
@@ -410,15 +415,17 @@ def confirm(
     return _view(project, plan, _sources(db, project))
 
 
-def _archive(db: Session, store: Store, project: Project, batch: schema.Batch) -> bytes:
+def _archive(
+    db: Session, store: Store, project: Project, batch: schema.Batch, *, lock: bool
+) -> bytes:
     if not batch.items:
         raise HTTPException(409, "批次缺少有效任务。")
     sources = {}
     total = 0
-    # Acquire G2 locks in a stable order and check the whole batch before reading media.
+    # Only a new export takes G2 locks. Both paths verify every plan before reading media.
     for item in sorted(batch.items, key=lambda i: i.plan_id):
         plan = _plan(db, project.id, item.plan_id)
-        candidate = _verify(db, project, plan, approved=True)
+        candidate = _verify(db, project, plan, approved=True, lock=lock)
         total += plan.snapshot["video_size"]
         if total > pack.MAX_BYTES:
             raise HTTPException(413, "交接包过大。请拆分批次。")
@@ -465,16 +472,17 @@ def export(db: DB, member: Access, store: Store, data: schema.Export) -> schema.
     db.flush()
     result = _batches(db, project.id, batch.id)[0]
     # A failed check rolls back the whole transaction. No server-side package copy.
-    _archive(db, store, project, result)
+    _archive(db, store, project, result, lock=True)
     record(batch.id, count=len(data.plan_ids))
     return result
 
 
 @router.get("/exports/{batch_id}/download", response_class=Response)
 def download(batch_id: UUID, db: DB, member: Access, store: Store) -> Response:
-    project = titles._edit(db, member)
+    require_editor(member)
+    project = db.get_one(Project, member.project_id)
     batch = _batches(db, project.id, batch_id)[0]
-    content = _archive(db, store, project, batch)
+    content = _archive(db, store, project, batch, lock=False)
     return Response(
         content,
         media_type="application/zip",

@@ -256,7 +256,7 @@ def start(
         .limit(1)
     ):
         raise HTTPException(409, "请先采纳或弃用当前待审改写。")
-    paid.ensure_idle(db, project.id)
+    paid.ensure_idle(db, project.id, TitleRewrite)
     run = TitleRewrite(
         id=uuid4(),
         project_id=project.id,
@@ -267,7 +267,7 @@ def start(
         **fields,
     )
     run.reservation_id = projects.reserve(
-        db, member, f"title_rewrite:{run.id}", run.reserve_cents
+        db, member, f"title_rewrite:{run.id}", run.reserve_cents, kind="title_rewrite"
     ).id
     db.add(run)
     log_event(

@@ -75,9 +75,8 @@ def asset_view(asset: Asset, version: AssetVersion) -> AssetView:
 @router.post("/uploads", status_code=201)
 def start(data: StartUpload, db: DB, account: Account) -> Ticket:
     member = membership(data.project_id, db, account)
-    if data.scope != "reference_only":
-        require_editor(member)
-    elif not data.reference_url:
+    require_editor(member)
+    if data.scope == "reference_only" and not data.reference_url:
         raise HTTPException(422, "仅参考素材须登记来源链接。")
     if data.reference_url and (data.reference_url.username or data.reference_url.password):
         raise HTTPException(422, "来源链接不能包含登录凭据。")
@@ -104,8 +103,7 @@ def owned_ticket(upload_id: UUID, db: DB, account: Account) -> tuple[Upload, Mem
     if not upload:
         raise HTTPException(404, "上传记录不存在。")
     member = membership(upload.project_id, db, account)
-    if upload.scope != "reference_only":
-        require_editor(member)
+    require_editor(member)
     return upload, member
 
 
@@ -144,8 +142,7 @@ async def transfer(
         if not ticket or ticket.creator_id != account.user_id:
             raise HTTPException(404, "上传记录不存在。")
         member = membership(ticket.project_id, db, account)
-        if ticket.scope != "reference_only":
-            require_editor(member)
+        require_editor(member)
         ensure_open(db, ticket)
         result = account.digest, ticket.size_bytes
         db.rollback()

@@ -33,7 +33,7 @@ interface BriefInput {
 function blocked(page: StoryPage, editor: boolean) {
   if (!editor) return "仅项目编辑和管理员可生成分镜、另存和锁稿。";
   if (page.runs.some(processing)) return "任务已进入队列，关闭后仍会继续。";
-  if (page.budget.pending_count) return "请管理员先在「项目素材与预算」核实费用。";
+  if (page.budget.pending_by_kind.storyboard) return "请管理员先在「项目素材与预算」核实分镜费用。";
   if (!page.configured || page.provider !== "swanyo" || !page.model || page.reserve_cents <= 0) {
     return "AI 分镜未启用，请检查服务端配置和分镜预留金额。";
   }
@@ -276,7 +276,7 @@ export function Storyboard({ ref, session, analysisId, referenceVersionId, repor
         {typeof run.usage.amount_usd === "string" && <span>回执 USD {run.usage.amount_usd}</span>}
         {run.charge_id && <span className="vt-muted">费用 {run.charge_id.slice(0, 8)}</span>}
       </div>
-      {page.budget.pending_count > 0 && <span className="vt-muted">有待核实费用，仍可审核分镜。</span>}
+      {page.budget.pending_by_kind.storyboard > 0 && <span className="vt-muted">有待核实费用，仍可审核分镜。</span>}
       {run.error && <Alert type="warning" title={run.error} />}
       {processing(run) && <Spin tip="等待分镜生成"><div style={{ height: 128 }} /></Spin>}
       {run.latest && <StoryEditor key={run.latest.id} session={session} run={run} latest={run.latest}
@@ -318,7 +318,7 @@ function Consent({ quote, brief, assets, busy, cancel, submit }: {
       <ul>{assets.map(a => <li key={a.versionId}>{assetName(a)}</li>)}</ul>
       <b>预留 {money(quote.reserve_cents)} · 可用余额 {money(quote.budget.available_cents)}</b>
       <Checkbox id="vt-story-consent" checked={consent} onChange={e => setConsent(e.target.checked)}>
-        允许上述资料外发并同意付费生成一次，实际费用可能超出预留，事后须核账
+        允许上述资料外发并同意付费生成一次。有用量但无人民币金额时，按配置汇率折算或按本次预留额预估。实际费用可能超出预留。
       </Checkbox>
     </div>
   </Modal>;

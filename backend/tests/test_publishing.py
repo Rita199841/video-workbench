@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 from zipfile import ZipFile
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 from test_renders import ARTIFACTS
 from test_titles import TAGS, approval, get, other_project, post, render_b, selection, url
 from test_titles import analysis as analysis
@@ -445,6 +445,7 @@ def test_project_and_role_scope_on_all_publish_actions(workspace, selected_b):
     members = f"projects/{pid}/members"
     c.put(members, headers=owner, json={"username": name, "role": "member"}).raise_for_status()
     assert len(get(c, guest, base)["plans"]) == 1
+    assert c.get(base + plan_path + "/video", headers=guest).status_code == 200
     post(c, guest, base + "/plans", proposal(cid, account="@demo2"), 403)
     post(c, guest, base + plan_path + "/confirm", approval_data(row), 403)
     post(c, guest, base + "/exports", export, 403)
@@ -498,3 +499,41 @@ def test_manual_resolution_is_audited_and_never_dispatches(workspace, selected_b
         assert all(
             b["items"][0]["status"] == "needs_review" for b in get(c, owner, base)["batches"]
         )
+
+
+def test_summary_preview_and_download_never_request_row_locks(workspace, selected_b):
+    c, owner, _, _, pid, session = workspace
+    base, cid, _ = selected_b
+    plan = approved(c, owner, base, cid)
+    batch = post(c, owner, base + "/exports", request(plan_ids=[plan["id"]]), 201)
+    paths = [
+        f"projects/{pid}/cost-summary",
+        f"projects/{pid}/cost-budget",
+        f"{base}/plans/{plan['id']}/video",
+        f"{base}/exports/{batch['id']}/download",
+    ]
+    statements = []
+
+    def track(conn, cursor, statement, parameters, context, executemany):
+        if statement.lstrip().upper().startswith("SELECT"):
+            statements.append(" ".join(statement.upper().split()))
+
+    with session() as db:
+        connection = db.get_bind()
+        event.listen(connection, "before_cursor_execute", track)
+        try:
+            for path in paths:
+                statements.clear()
+                assert c.get(path, headers=owner).status_code == 200
+                assert statements
+                for query in statements:
+                    for lock in ("FOR UPDATE", "FOR NO KEY UPDATE", "FOR SHARE", "FOR KEY SHARE"):
+                        assert lock not in query, (path, query)
+            if connection.dialect.name == "postgresql":
+                # Positive control: the same accounting path still locks on a write.
+                statements.clear()
+                data = {"limit_cents": 500}
+                assert c.put(paths[1], headers=owner, json=data).status_code == 200
+                assert any("FOR UPDATE" in sql and "COST_BUDGETS" in sql for sql in statements)
+        finally:
+            event.remove(connection, "before_cursor_execute", track)

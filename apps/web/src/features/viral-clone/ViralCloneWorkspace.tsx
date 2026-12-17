@@ -4,7 +4,7 @@ import { Alert, Button, Input, Select, Switch } from "antd";
 import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { authorizedAssets, cloneCents, money, scopes, validUrl } from "../video-tools/host-adapter";
+import { authorizedAssets, canEdit, cloneCents, money, scopes, validUrl } from "../video-tools/host-adapter";
 import { Icon, Scene } from "../video-tools/Scene";
 import type { Asset } from "../video-tools/types";
 import { useVideoTools } from "../video-tools/VideoToolsProvider";
@@ -106,7 +106,7 @@ function CloneForm({ refId }: { refId: string | null }) {
                   if (file) void uploadMp4(file);
                 }} />
                 <Button block icon={<Icon name="upload" />} onClick={() => upload.current?.click()}
-                  disabled={missing || !validUrl(url) || busy}>手动上传 MP4</Button>
+                  disabled={missing || !validUrl(url) || busy || !canEdit(project.role)}>手动上传 MP4</Button>
               </div>
             </div>
             {session && <ResearchPanel session={session} url={url} reference={ready ? reference : undefined}

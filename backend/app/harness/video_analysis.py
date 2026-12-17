@@ -121,10 +121,12 @@ def start(
     paid.check_quote(
         config, data.approved_provider, data.approved_model, data.approved_reserve_cents
     )
-    paid.ensure_idle(db, pid)
+    paid.ensure_idle(db, pid, AnalysisRun)
     assert config is not None
     run_id = uuid4()
-    allocation = projects.reserve(db, member, f"analysis:{run_id}", config.reserve_cents)
+    allocation = projects.reserve(
+        db, member, f"analysis:{run_id}", config.reserve_cents, kind="analysis"
+    )
     run = AnalysisRun(
         id=run_id,
         project_id=pid,

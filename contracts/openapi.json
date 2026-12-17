@@ -850,6 +850,7 @@
           "billing_status": {
             "enum": [
               "pending",
+              "estimated",
               "confirmed"
             ],
             "title": "Billing Status",
@@ -901,6 +902,17 @@
             "title": "Revision",
             "type": "integer"
           },
+          "run_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Kind"
+          },
           "tool": {
             "maxLength": 128,
             "minLength": 1,
@@ -919,6 +931,7 @@
           "created_at",
           "reported_cents",
           "revision",
+          "run_kind",
           "billing_status"
         ],
         "title": "EntryView",
@@ -5415,9 +5428,20 @@
             "title": "Currency",
             "type": "string"
           },
+          "estimated_cents": {
+            "title": "Estimated Cents",
+            "type": "integer"
+          },
           "limit_cents": {
             "title": "Limit Cents",
             "type": "integer"
+          },
+          "pending_by_kind": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Pending By Kind",
+            "type": "object"
           },
           "pending_count": {
             "title": "Pending Count",
@@ -5439,7 +5463,9 @@
           "available_cents",
           "reserved_cents",
           "confirmed_cents",
-          "pending_count"
+          "estimated_cents",
+          "pending_count",
+          "pending_by_kind"
         ],
         "title": "Summary",
         "type": "object"
@@ -7816,6 +7842,23 @@
               "default": false,
               "title": "Waiting Only",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "asset_version_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asset Version Id"
             }
           }
         ],

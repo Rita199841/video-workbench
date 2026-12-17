@@ -172,7 +172,7 @@ def start(
     paid.check_quote(
         _settings(), data.approved_provider, data.approved_model, data.approved_reserve_cents
     )
-    paid.ensure_idle(db, pid)
+    paid.ensure_idle(db, pid, StoryboardRun)
     run = StoryboardRun(
         id=uuid4(),
         project_id=pid,
@@ -182,7 +182,9 @@ def start(
         **snapshot,
     )
     _inputs(db, run)
-    reservation = projects.reserve(db, member, f"storyboard:{run.id}", run.reserve_cents)
+    reservation = projects.reserve(
+        db, member, f"storyboard:{run.id}", run.reserve_cents, kind="storyboard"
+    )
     run.reservation_id = reservation.id
     db.add(run)
     log_event(
