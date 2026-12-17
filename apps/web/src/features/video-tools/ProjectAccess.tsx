@@ -1,25 +1,34 @@
 "use client";
 
-import { App, Button, Checkbox, Form, Input, InputNumber, Modal } from "antd";
+import { Alert, App, Button, Checkbox, Form, Input, InputNumber, Modal } from "antd";
 import { useEffect, useState } from "react";
 import { canEdit, money, scopes } from "./host-adapter";
 import { login, type Balance, type Charge, type ChargeInput, type LiveSession } from "./live-host";
 import type { Project } from "./types";
 
-export function SignIn({ origin, onLogin }: { origin: string; onLogin: (s: LiveSession) => void }) {
-  const { message } = App.useApp();
+export function SignIn({ origin, online, onLogin }: { origin: string; online: boolean; onLogin: (s: LiveSession) => void }) {
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   return (
-    <div className="vt">
-      <main className="vt-empty-wrap" style={{ maxWidth: 420 }}>
-        <h2>登录视频工作台</h2>
-        <p className="vt-muted">使用管理员创建的账号。登录后可管理项目、素材与预算，暂不开放制作。</p>
+    <div className="vt wb-login">
+      <main className="wb-signin">
+        <div className="wb-cover">
+          <div className="wb-logo"><i />视频工作台</div>
+          <div className="wb-film" aria-hidden><span /><span /><span /></div>
+          <div><h1>从灵感到成片</h1><p>参考拆解　/　视频生产　/　审核交付</p></div>
+        </div>
+        <div className="wb-login-form">
+        <span className="wb-muted">{online ? "●  API 已连接" : "API 暂不可达，请检查服务"}</span>
+        <h2>登录工作台</h2>
+        <p className="wb-muted">使用管理员分配的账号进入项目</p>
+        {error && <Alert type="error" title={error} />}
         <Form layout="vertical" onFinish={async ({ username, password }) => {
+          setError("");
           setBusy(true);
           try {
             onLogin(await login(origin, username, password));
           } catch (e) {
-            message.error(e instanceof Error ? e.message : "登录失败。");
+            setError(e instanceof Error ? e.message : "登录失败。");
           } finally {
             setBusy(false);
           }
@@ -32,6 +41,7 @@ export function SignIn({ origin, onLogin }: { origin: string; onLogin: (s: LiveS
           </Form.Item>
           <Button type="primary" htmlType="submit" loading={busy} block>登录工作台</Button>
         </Form>
+        </div>
       </main>
     </div>
   );

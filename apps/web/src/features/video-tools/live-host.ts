@@ -1,3 +1,4 @@
+import { sourceInput, workbenchApi } from "../workbench/api";
 import { titleApi } from "../titles/api";
 import { publishApi } from "../publish/api";
 import { blobSHA256, fetchAssetVideo, saveZip } from "./asset-video";
@@ -396,6 +397,9 @@ async function request<T>(origin: string, path: string, init?: RequestInit, file
   });
   if (!response.ok) {
     const detail = (await response.json().catch(() => null))?.detail;
+    if (Array.isArray(detail)) {
+      throw new Error(detail.slice(0, 3).map(issue => (issue.loc ?? []).slice(1).join(".") + " " + issue.msg).join(" · "));
+    }
     throw new Error(typeof detail === "string" ? detail : "请求未完成，请检查输入或重新登录。");
   }
   if (file) {
@@ -417,7 +421,7 @@ export async function login(origin: string, username: string, password: string) 
   const { access_token } = await request<{ access_token: string }>(
     origin, "/auth/login", json("POST", { username, password }),
   );
-  // The token lives only in this tools layout. Never pass it through the URL or storage.
+  // The token lives only in the root layout. Never pass it through the URL or storage.
   const call = <T>(path: string, init?: RequestInit, file: FileResponse = false) => request<T>(origin, path, {
     ...init, headers: { ...init?.headers, Authorization: "Bearer " + access_token },
   }, file);
@@ -496,6 +500,7 @@ export async function login(origin: string, username: string, password: string) 
 
   return {
     host, summary, username,
+    workbench: (id: string) => workbenchApi(id, call),
     updateProject: (id: string, data: Partial<ProjectInput>) =>
       call<ProjectRow>("/projects/" + id, json("PATCH", data)),
     handoff: (id: string) =>
@@ -509,7 +514,7 @@ export async function login(origin: string, username: string, password: string) 
     },
     registerSource: (id: string, url: string, versionId?: string, sourceType: Source["source_type"] = "manual_url") =>
       call<Source>("/projects/" + id + "/research-items",
-        json("POST", { source_url: url, source_type: sourceType, asset_version_id: versionId })),
+        json("POST", sourceInput(url, sourceType, versionId))),
     versions: (id: string, before?: number) =>
       call<Evidence[]>("/research-items/" + id + "/versions" + (before ? "?before_version=" + before : "")),
     saveEvidence: (id: string, previous: number, key: string, segments: Observation[]) =>

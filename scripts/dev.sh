@@ -11,6 +11,7 @@ case "${1:-}" in
     exec uv run --directory backend --locked alembic upgrade head
     ;;
   api)
+    export WEB_ORIGIN="${WEB_ORIGIN:-http://127.0.0.1:3000}"
     exec uv run --directory backend --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
     ;;
   worker|worker-ai)
@@ -28,6 +29,7 @@ case "${1:-}" in
       -Q hypit_render --pool=solo --concurrency=1 --hostname='hypit@%h' --loglevel=INFO
     ;;
   web)
+    export VIDEO_TOOLS_API_ORIGIN="${VIDEO_TOOLS_API_ORIGIN:-http://127.0.0.1:8000}"
     exec pnpm --dir apps/web dev --hostname 127.0.0.1
     ;;
   *)

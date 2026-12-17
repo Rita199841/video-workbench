@@ -8,6 +8,7 @@ import { authorizedAssets, canEdit, cloneCents, money, scopes, validUrl } from "
 import { Icon, Scene } from "../video-tools/Scene";
 import type { Asset } from "../video-tools/types";
 import { useVideoTools } from "../video-tools/VideoToolsProvider";
+import type { Channel } from "../workbench/api";
 import { ResearchPanel } from "./ResearchPanel";
 
 const slots = [
@@ -29,6 +30,7 @@ function CloneForm({ refId }: { refId: string | null }) {
   const pool = authorizedAssets(project);
   const hiddenCount = project.assets.filter(asset => asset.scope === "reference_only").length;
 
+  const [channel, setChannel] = useState<Channel>("manual_url");
   const [referenceVersion, setReferenceVersion] = useState(initial?.versionId);
   const [url, setUrl] = useState(initial?.referenceUrl ?? "");
   const [missing, setMissing] = useState(false);
@@ -53,7 +55,11 @@ function CloneForm({ refId }: { refId: string | null }) {
   }
 
   async function uploadMp4(file: File) {
-    const asset = await execute(() => host.bindReference(project.id, url, file));
+    const asset = await execute(async () => {
+      // Complete-upload binds an existing unbound research item by normalized URL.
+      if (channel === "viral_pool") await session.registerSource(project.id, url, undefined, channel);
+      return host.bindReference(project.id, url, file);
+    });
     if (asset) bind(asset);
   }
 
@@ -109,7 +115,7 @@ function CloneForm({ refId }: { refId: string | null }) {
                   disabled={missing || !validUrl(url) || busy || !canEdit(project.role)}>手动上传 MP4</Button>
               </div>
             </div>
-            {session && <ResearchPanel session={session} url={url} reference={ready ? reference : undefined}
+            {session && <ResearchPanel channel={channel} setChannel={setChannel} session={session} url={url} reference={ready ? reference : undefined}
               onSelect={value => { setUrl(value); setReferenceVersion(undefined); }} />}
             {!ready && (
               <Alert type="warning" showIcon title="waiting_input · 等待参考 MP4"
