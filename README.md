@@ -33,6 +33,10 @@ docker compose --env-file .env -f infra/compose.yaml exec -T api \
 
 Compose 先等待 PostgreSQL，再运行一次 Alembic 迁移，迁移成功后启动 API 和 Worker。数据库与本地素材使用命名卷。Redis 保存开发队列的临时消息和结果。用 `docker compose --env-file .env -f infra/compose.yaml down` 停止服务并保留命名卷。
 
+## Skill 清单与项目上下文
+
+登录后访问 `GET /api/v1/harness/skills` 获取内置能力的只读摘要。详见 [清单字段](skills/README.md) 和 [Harness 接入说明](backend/app/harness/README.md)。后端镜像需要同时包含 `backend/` 和 `skills/`，手动构建时在仓库根目录运行 `docker build -f backend/Dockerfile -t video-workbench-backend:local .`。Compose 已使用相同的构建上下文。
+
 ## 任务队列和大文件
 
 | 默认服务 | 消费队列 | 工作范围 |

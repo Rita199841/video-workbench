@@ -3,7 +3,8 @@ name: video-workbench
 x-backend: &backend
   image: video-workbench-backend:local
   build:
-    context: ../backend
+    context: ..
+    dockerfile: backend/Dockerfile
   environment:
     POSTGRES_HOST: postgres
     POSTGRES_PORT: 5432

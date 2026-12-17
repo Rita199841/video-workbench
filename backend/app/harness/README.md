@@ -1,11 +1,68 @@
 # Harness
 
-按 MVP 为业务步骤提供 Skill 注册、上下文装配、执行、人工暂停与恢复接口。
-实现时复用任务、权限、预算和审核服务，并记录输入与 Skill 版本。
-[视频拆解](../../../skills/video-analysis/SKILL.md) 由 `video_analysis.py` 调度，`analysis_schema.py` 校验报告与人工确认稿。
-[原创分镜](../../../skills/script-storyboard/SKILL.md) 由 `storyboard.py` 读取锁定拆解，`story_schema.py` 校验授权素材、逐镜内容和版本。
+## 阶段 1 的边界
 
-[标题创意改写](../../../docs/title-library.md#ai-创意改写) 由 `title_rewrite.py` 装配获授权的文本上下文，沿用成片选版、事实校验和人工留版。
-三项任务通过 `paid.py` 共享项目互斥、外发前检查、单次执行、费用记录与超时恢复。
-[静音审核片](../../../docs/hypit-render.md) 由 `renders.py` 校验锁稿与授权，专用 Worker 通过 `integrations/hypit.py` 编译和渲染，按成片版本归档。
-目前使用固定入口。通用 Skill 注册与跨步骤调度仍待接入。
+[注册表](registry.py) 只读发现业务 Skill，[上下文拼装器](context_builder.py) 只读汇总现有项目。两者均不会导入插件代码、执行提示词、创建任务、联系模型或更改审核状态。阶段 1 的编排记录仍使用已有的只读查询接口。
+
+### Skill Registry
+
+从仓库根目录的 `skills/*/manifest.yaml` 加载，在容器内对应 `/srv/skills`。字段说明和五项声明见 [Skill 目录](../../../skills/README.md)。
+
+- `load_registry(root)` 执行独立扫描，返回按名称排序的只读映射。使用安全 YAML 加载、重复键检测和 Pydantic 严格字段校验。清单错误、重名、越界、引用文件缺失或 JSON Pointer 无法定位时整次加载失败。错误指明包名，禁止忽略坏包后继续。
+- `registered_skills()` 在每个进程第一次读取时加载并缓存。新增或更新声明后重启相应进程，容器部署需重新构建镜像。加载另一目录做兼容检查时显式传入 `load_registry(root)`，不会修改默认目录或缓存。
+- 校验清单所指 JSON 文件与片段的结构，不递归解析外部 `$ref`，不请求网络。具体业务数据仍由各执行器的输入输出校验负责。
+- 登录后使用 `GET /api/v1/harness/skills`，未登录或失效会话返回 401。响应为数组，仅含 `name`、`version`、`description`、`track`、`model_slot`、`requires_gate`。不提供文件、提示词、项目详情或执行接口。
+
+从仓库根目录验证本地声明和容器打包。
+
+```sh
+uv run --directory backend --locked python -c 'from app.harness.registry import load_registry; print(sorted(load_registry()))'
+uv run --directory backend --locked pytest tests/test_skill_registry.py tests/test_context_builder.py
+docker build -f backend/Dockerfile -t video-workbench-backend:local .
+docker compose -f infra/compose.yaml config --quiet
+```
+
+后端镜像从仓库根目录构建。`backend/Dockerfile.dockerignore` 限定打包范围。构建时切换至运行用户读取清单，容器冒烟再确认内置五项齐全。
+
+### Context Builder
+
+`build_project_context(db, project_id)` 为内部函数。调用方先用现有项目成员校验取得可信的项目 ID。只有登录态时不能直接构建任意项目上下文。函数使用调用方的 Session，只执行查询，不主动刷新、加行锁、提交或创建快照。项目不存在时抛出 `NoResultFound`。
+
+```python
+from app.harness.context_builder import build_project_context
+from app.harness.registry import registered_skills
+
+# member 已由当前项目的 Access 依赖验证
+skill = registered_skills()["track-a-decode"]
+context = build_project_context(db, member.project_id)
+snapshot = context.model_dump(mode="json")
+```
+
+返回对象和嵌套数据均只读。导出 JSON 获得独立副本，调用方的修改不会写回项目。统计口径如下。
+
+| 字段 | 口径 |
+| --- | --- |
+| `project_id`、`name`、`product`、`claims`、`pack_config`、`banned_words` | 沿用项目资料，合并原有禁词与配置禁词，保序去重 |
+| `assets_by_scope`、`editable_assets` | 按素材计数，不因版本或代理增加而重复。仅自有和授权可编辑两类计入可剪辑数量，参考片单列 |
+| `track_a` | 每个参考条目只统计最新且仍匹配当前原片的预检，区分 A、B、待分流和缺料。混剪按版本统计，已选版本独立计数，不因新预检消失 |
+| `track_b` | 分析、分镜和渲染按任务状态统计。两线成片优先显示实际审核决定，B 线按根交付计数已选版本 |
+| `publishing` | 复用发布中心对草稿、已确认、已过期或失效、已替换的判断。交接尝试按状态汇总，批次与计划都须属于当前项目。导出、模拟与实际核实分开 |
+
+未出现的状态按零计。统计不含存储键、账号、令牌、素材正文和费用明细。项目自定义字段仍是业务数据，外发前必须按任务挑选最小必要的字段。
+
+### 阶段 2 接入约定
+
+1. 主 Agent 先验证项目权限，按名称定位清单，记录所选版本，按项目读取当时的上下文。若需持久化，使用既有 `orchestrator_runs.pack_snapshot` 和 `context_json`。本阶段不写这些字段。
+2. 按任务补充已核验的素材、脚本、成片版本和证据引用。数量不能证明某段素材足够或已获授权。项目词表从 `pack_config.extensions.roles` 和 `category_codes` 读取。清单版本不改写既有执行器的历史版本标识。
+3. `model_slot` 仅说明能力偏好，`requires_gate` 标识产物交接关联的人工关口。不得据此调用模型、授权付款、选片或发布。现有任务继续经固定入口复核预算、权限、审核、幂等和版本。
+4. 只把经校验的结果引用交给下一步。接入新 Skill 前单独审核执行器和外发范围，避免从清单、提示词或用户数据导入代码。
+
+## 既有固定入口
+
+| 业务 | 业务实现 |
+| --- | --- |
+| A 线预检与混剪 | [预检](track_a.py)、[混剪](track_a_mix.py)、[审核](track_a_review.py) |
+| B 线参考拆解 | [视频分析](video_analysis.py)、[报告校验](analysis_schema.py) |
+| 脚本分镜 | [原创分镜](storyboard.py)、[锁稿校验](story_schema.py) |
+| B 线制作和返修 | [渲染](renders.py)、[专用适配器](../integrations/hypit.py) |
+| 标题和发布 | [创意改写](title_rewrite.py)、[共享费用服务](paid.py)、[发布计划](../publishing.py) |

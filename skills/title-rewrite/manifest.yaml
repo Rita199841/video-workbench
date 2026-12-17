@@ -1,0 +1,10 @@
+name: title-rewrite
+version: 1.0.0
+description: 基于指定成片版本的证据和项目约束改写一条候选标题，保留人工采纳与发布确认。
+track: shared
+model_slot: creative_copy
+requires_gate: G3
+input_schema: schema.json#/input_schema
+output_schema: schema.json#/output_schema
+prompt_file: SKILL.md
+references: []

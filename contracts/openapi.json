@@ -4697,6 +4697,67 @@
         "title": "Simulate",
         "type": "object"
       },
+      "SkillInfo": {
+        "additionalProperties": false,
+        "description": "Only these discovery fields may cross the API boundary.",
+        "properties": {
+          "description": {
+            "maxLength": 500,
+            "minLength": 4,
+            "title": "Description",
+            "type": "string"
+          },
+          "model_slot": {
+            "enum": [
+              "orchestrator",
+              "vision_analyst",
+              "creative_copy",
+              "fast_utility"
+            ],
+            "title": "Model Slot",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "requires_gate": {
+            "enum": [
+              "none",
+              "G1",
+              "G2",
+              "G3"
+            ],
+            "title": "Requires Gate",
+            "type": "string"
+          },
+          "track": {
+            "enum": [
+              "a",
+              "b",
+              "shared"
+            ],
+            "title": "Track",
+            "type": "string"
+          },
+          "version": {
+            "pattern": "^\\d+\\.\\d+\\.\\d+$",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "description",
+          "track",
+          "model_slot",
+          "requires_gate"
+        ],
+        "title": "SkillInfo",
+        "type": "object"
+      },
       "Soundtrack": {
         "additionalProperties": false,
         "properties": {
@@ -6647,6 +6708,36 @@
         "summary": "Reconcile",
         "tags": [
           "costs"
+        ]
+      }
+    },
+    "/api/v1/harness/skills": {
+      "get": {
+        "operationId": "list_skills_api_v1_harness_skills_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SkillInfo"
+                  },
+                  "title": "Response List Skills Api V1 Harness Skills Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Skills",
+        "tags": [
+          "harness"
         ]
       }
     },

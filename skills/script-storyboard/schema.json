@@ -1,0 +1,172 @@
+{
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "analysis_run_id": {
+        "type": "string",
+        "minLength": 1,
+        "format": "uuid"
+      },
+      "brief": {
+        "type": "object",
+        "properties": {
+          "product": {
+            "type": "string",
+            "minLength": 1
+          },
+          "claims": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 32
+          },
+          "forbidden": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 0,
+            "maxItems": 64
+          },
+          "audience": {
+            "type": "string",
+            "minLength": 1
+          },
+          "language": {
+            "type": "string",
+            "minLength": 1
+          },
+          "duration_sec": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60
+          },
+          "aspect_ratio": {
+            "const": "9:16"
+          },
+          "content_format": {
+            "enum": [
+              "demo",
+              "ugc",
+              "talking_head"
+            ]
+          }
+        },
+        "required": [
+          "product",
+          "claims",
+          "forbidden",
+          "audience",
+          "language",
+          "duration_sec",
+          "aspect_ratio",
+          "content_format"
+        ],
+        "additionalProperties": false
+      },
+      "asset_version_ids": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "format": "uuid"
+        },
+        "minItems": 1,
+        "maxItems": 24
+      }
+    },
+    "required": [
+      "analysis_run_id",
+      "brief",
+      "asset_version_ids"
+    ],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "shots": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "const": "real_clip"
+            },
+            "reference_shot": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            },
+            "duration_ms": {
+              "type": "integer",
+              "minimum": 500,
+              "maximum": 60000
+            },
+            "purpose": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "visual": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "voiceover": {
+              "type": "string",
+              "maxLength": 1000
+            },
+            "subtitle": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "asset_version_id": {
+              "type": "string",
+              "minLength": 1,
+              "format": "uuid"
+            },
+            "claims": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 0,
+              "maxItems": 32
+            },
+            "acceptance_notes": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          },
+          "required": [
+            "mode",
+            "reference_shot",
+            "duration_ms",
+            "purpose",
+            "visual",
+            "voiceover",
+            "subtitle",
+            "asset_version_id",
+            "claims",
+            "acceptance_notes"
+          ],
+          "additionalProperties": false
+        },
+        "minItems": 1,
+        "maxItems": 60
+      }
+    },
+    "required": [
+      "shots"
+    ],
+    "additionalProperties": false
+  }
+}

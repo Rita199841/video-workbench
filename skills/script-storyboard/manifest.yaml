@@ -1,0 +1,10 @@
+name: script-storyboard
+version: 1.0.0
+description: 根据已确认的拆解、项目简报和授权实拍版本，生成可供人工锁定的原创脚本与分镜。
+track: b
+model_slot: creative_copy
+requires_gate: G1
+input_schema: schema.json#/input_schema
+output_schema: schema.json#/output_schema
+prompt_file: SKILL.md
+references: []

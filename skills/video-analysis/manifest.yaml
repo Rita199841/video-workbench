@@ -1,0 +1,10 @@
+name: video-analysis
+version: 1.0.0
+description: 分析已获授权的参考视频，按时间段输出镜头证据、待核实因素和可迁移的结构。
+track: b
+model_slot: vision_analyst
+requires_gate: G1
+input_schema: schema.json#/input_schema
+output_schema: schema.json#/output_schema
+prompt_file: SKILL.md
+references: []

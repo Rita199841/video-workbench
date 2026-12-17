@@ -5,7 +5,7 @@ description: 依据已登记来源的参考 MP4 拆解镜头节奏，用本项�
 
 # 爆款结构复刻与定点返修
 
-业务规范 v0.1.0 · 归属 `video-production` · 适配 Hypit CLI 0.3.8。按 [MVP §5.1、§5.4](../../docs/MVP.md) 和[拓展设计 §3.2、§3.4、§4.3–4.4](../../docs/hypit-extension.md) 执行。此包供人工或 Harness 调用时遵循，注册与调度需另行接入。像素级换物、换人转交相应工具，不能从本 Skill 自动发起。
+业务规范 v0.1.0 · 归属 `video-production` · 适配 Hypit CLI 0.3.8。按 [MVP §5.1、§5.4](../../docs/MVP.md) 和[拓展设计 §3.2、§3.4、§4.3–4.4](../../docs/hypit-extension.md) 执行。此包供人工或 Harness 调用时遵循，注册信息只供查询，调度仍由固定入口负责。像素级换物、换人转交相应工具，不能从本 Skill 自动发起。
 
 ## 1. 接单与停止条件
 
@@ -22,7 +22,7 @@ description: 依据已登记来源的参考 MP4 拆解镜头节奏，用本项�
 
 ## 2. 拆镜、原创改写与锁稿
 
-1. 检查帧率、时长和音轨。对隔离目录下的副本执行切点初筛。本例用合成杯子动画提取节奏，另用自制台灯镜头制作成片。下例阈值只针对这条参考片。
+1. 检查帧率、时长和音轨。对隔离目录下的副本执行切点初筛。本例用合成动画提取节奏，另用自制镜头制作成片。下例阈值只针对这条参考片。
 
 ```sh
 ffprobe -v error -show_streams -show_format -of json reference.mp4
@@ -36,7 +36,7 @@ ffprobe -v error -f lavfi -i 'movie=reference.mp4,select=gt(scene\,0.12)' -show_
 
 ## 3. 编排 SVML 与构建
 
-[首版](examples/v1.svml) 和[返修版](examples/v2.svml) 是自制台灯样例的完整文本源码。保留 `<?svml ...?>`、命名空间导入及 `{clip-1.media}` 这样的未加引号绑定，不经普通 XML 格式化器重写。用隔离工作副本运行，不向 Git 目录写媒体。
+[首版](examples/v1.svml) 和[返修版](examples/v2.svml) 是合成演示样例的完整文本源码。保留 `<?svml ...?>`、命名空间导入及 `{clip-1.media}` 这样的未加引号绑定，不经普通 XML 格式化器重写。用隔离工作副本运行，不向 Git 目录写媒体。
 
 - 按模板准备 `assets/` 下五个静音镜头、一个备选特写、两条新 WAV 和 15 张透明词组图。文件名见各 `src`。没有已授权样本时只做文本走查。影像、音轨、样式、运行配置和历史缓存均不由这两个文件提供。
 - 在工程根放置包含 `{"private":true,"type":"module","hypit":{"project":true}}` 的 `package.json`。样式文件 `look.svs` 如下。
