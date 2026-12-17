@@ -143,13 +143,16 @@ def test_delivery_idempotency_and_reconciliation(workspace, analysis, tmp_path):
     invoke.assert_called_once()
     assert invoke.call_args.args[:2] == ((tmp_path / "green.mp4").read_bytes(), 1000)
     assert c.post(path, headers=owner, json=data).json()["id"] == run["id"]
-    assert c.post(path, headers=owner, json=another).status_code == 409
 
     entries = c.get(f"projects/{pid}/cost-entries", headers=owner).json()
     assert len(entries) == 1 and entries[0]["id"] == result["charge_id"]
-    assert entries[0]["amount_cents"] is None
+    assert entries[0]["amount_cents"] == 100 and entries[0]["billing_status"] == "estimated"
     before = c.get(path, headers=owner).json()["budget"]
-    assert before["pending_count"] == 1 and before["reserved_cents"] == 100
+    assert before["pending_count"] == before["reserved_cents"] == 0
+    assert before["estimated_cents"] == 100 and before["confirmed_cents"] == 0
+    assert before["available_cents"] == 400
+    budget = f"projects/{pid}/cost-budget"
+    assert c.put(budget, headers=owner, json={"limit_cents": 99}).status_code == 409
     with session() as db:
         actions = db.scalars(select(AuditEvent.action).where(AuditEvent.project_id == UUID(pid)))
         events = list(actions)
@@ -163,6 +166,7 @@ def test_delivery_idempotency_and_reconciliation(workspace, analysis, tmp_path):
         assert c.post(review, headers=owner, json=charge).json()["revision"] == 1
     after = c.get(f"projects/{pid}/cost-summary", headers=owner).json()
     assert after["pending_count"] == after["reserved_cents"] == 0
+    assert after["estimated_cents"] == 0
     assert after["available_cents"] == 498 and after["confirmed_cents"] == 2
     assert c.get(path, headers=owner).json()["runs"] == [result]
     assert c.post(path, headers=owner, json=another).status_code == 202
@@ -222,7 +226,7 @@ def test_uncertain_cost_keeps_reservation_until_verified(workspace, analysis, fa
     else:
         bad = report()
         bad["shots"][0]["end_ms"] = 1001
-        invoke.return_value = bad, {"total_tokens": 50}
+        invoke.return_value = bad, {}  # Invalid response without a billing receipt.
     run_id = c.post(path, headers=owner, json=data).json()["id"]
     row = execute(run_id)
     assert row["status"] == "needs_reconciliation" and row["report"] is None
@@ -313,15 +317,24 @@ def test_revocation_during_media_read_blocks_dispatch(workspace, analysis, monke
     members = f"projects/{pid}/members"
     c.put(members, headers=owner, json={"username": name, "role": "editor"})
     rid = c.post(path, headers=guest, json=data).json()["id"]
-    read = service.assets.read_original
+    read = service.assets.copy_original
 
     def revoke_before_claim(*args):
         result = read(*args)
         assert c.delete(f"{members}/{name}", headers=owner).status_code == 204
         return result
 
-    monkeypatch.setattr(service.assets, "read_original", revoke_before_claim)
+    monkeypatch.setattr(service.assets, "copy_original", revoke_before_claim)
     result = execute(rid)
     assert result["status"] == "failed" and result["charge_id"] is None
+    assert c.get(path, headers=owner).json()["budget"]["reserved_cents"] == 0
+    invoke.assert_not_called()
+
+
+def test_inline_limit_is_independent_and_checked_before_reserving(workspace, analysis, monkeypatch):
+    c, owner, *_ = workspace
+    path, data, _, invoke, _ = analysis
+    monkeypatch.setattr(service.provider, "MAX_INLINE_MP4", 1)
+    assert c.post(path, headers=owner, json=data).status_code == 413
     assert c.get(path, headers=owner).json()["budget"]["reserved_cents"] == 0
     invoke.assert_not_called()

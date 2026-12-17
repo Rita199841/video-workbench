@@ -121,7 +121,11 @@ def test_track_a_matched_only_after_selected_and_frozen_on_new_preflight(workspa
     )
     frozen = get(c, owner, path)
     assert frozen["stats"]["pairs"] == frozen["stats"]["distinct"] == 0
-    assert not frozen["outputs"] and frozen["candidates"]
+    (prior,) = frozen["outputs"]
+    assert prior["historical"] and prior["output_version_id"] == output
+    assert frozen["candidates"]
+    exported = c.get(f"{path}/export?output_version_id={output}", headers=owner)
+    assert exported.status_code == 200 and candidate["title"] in exported.text
     post(c, owner, f"{path}/match", data, 409)
     post(c, owner, decision, {"action": "unselect", "previous_selected_id": candidate["id"]}, 409)
 

@@ -59,7 +59,7 @@ def rewrite_snapshot(project: Project, row: TitleCandidate, target: Delivery) ->
             f"{point['slot']} · {point['quote']}"
             for point in points
             if len(point["quote"]) <= 240
-            and not rules.fact_issues(point["quote"], project.forbidden)
+            and not rules.fact_issues(point["quote"], project.banned_words)
         )
     )[:5]
     context = dict(
@@ -67,7 +67,7 @@ def rewrite_snapshot(project: Project, row: TitleCandidate, target: Delivery) ->
         tags=row.hashtags,
         product=project.product,
         evidence=snippets,
-        forbidden=project.forbidden,
+        forbidden=project.banned_words,
     )
     binding = [
         REWRITE_VERSION,
@@ -162,7 +162,10 @@ class Catalog:
                     row.normalized
                     and row.product_id == reference_product
                     and not gen.product_issues(
-                        project.product, row.fields["title"], row.fields["hashtags"]
+                        project.product,
+                        row.fields["title"],
+                        row.fields["hashtags"],
+                        project.conflicting_terms,
                     )
                 ):
                     history.append(resource(row))
@@ -207,13 +210,16 @@ def _generate_one(
                 target.points,
                 catalog.patterns,
                 catalog.tags,
-                project.forbidden,
+                project.banned_words,
                 rotation,
+                project.conflicting_terms,
             )
             if (not request.family or idea["hook_family"] == request.family)
             and rules.normalize(idea["point"]["text"]) not in occupied
-            and not rules.blockers(idea["title"], idea["hashtags"], project.forbidden)
-            and not gen.product_issues(project.product, idea["title"], idea["hashtags"])
+            and not rules.blockers(idea["title"], idea["hashtags"], project.banned_words)
+            and not gen.product_issues(
+                project.product, idea["title"], idea["hashtags"], project.conflicting_terms
+            )
         ]
         refs = rank.rank_history(
             catalog.history,

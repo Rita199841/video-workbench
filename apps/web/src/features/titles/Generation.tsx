@@ -1,6 +1,5 @@
 import { Alert, Button, Modal, Select } from "antd";
 import { useState } from "react";
-import { products } from "../video-tools/host-adapter";
 import type { Project } from "../video-tools/types";
 import { familyOptions, type GenerationReport, type Library, type Mode, type Output, type TitleApi } from "./api";
 import { productOptions } from "./Catalog";
@@ -61,7 +60,7 @@ export function GenerationDialog({ mode, api, project, library, current, busy, e
     okButtonProps={{ disabled: !valid }} mask={{ closable: false }} keyboard={!busy}
     onCancel={cancel} onOk={() => valid && submit(save, "candidates")}>
     <div className="vt-drawer vt-stack vt-title-form">
-      <p className="vt-muted">{project.name} · {products[project.product].name}
+      <p className="vt-muted">{project.name} · {project.product}
         {!batch && current && " · " + current.label}</p>
       {batch && <>
         <div className="vt-row">

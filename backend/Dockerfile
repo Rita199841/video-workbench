@@ -9,13 +9,15 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 10001 workbench \
     && install -d -o workbench -g workbench /srv/storage
-COPY pyproject.toml uv.lock .python-version ./
+COPY backend/pyproject.toml backend/uv.lock backend/.python-version ./
 RUN uv sync --locked --no-dev
 ENV PATH="/srv/backend/.venv/bin:$PATH"
-COPY app ./app
-COPY alembic.ini ./
-COPY migrations ./migrations
+COPY backend/app ./app
+COPY backend/alembic.ini ./
+COPY backend/migrations ./migrations
+COPY skills/ /srv/skills/
 
 USER workbench
+RUN python -c "from app.harness.registry import load_registry; print(sorted(load_registry()))"
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

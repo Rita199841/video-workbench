@@ -19,7 +19,9 @@ from app.title_schema import Input, Short
 
 type Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 type Outcome = Literal["success", "failed", "timeout"]
-type State = Literal["exported", "simulated", "failed", "needs_review"]
+type State = Literal[
+    "exported", "simulated", "failed", "needs_review", "confirmed_sent", "retry_allowed"
+]
 
 
 def _utc(value: datetime) -> datetime:
@@ -106,6 +108,21 @@ class Simulate(Command):
     caption_sha256: Digest
 
 
+type Resolution = Literal["confirmed_sent", "retry_allowed"]
+
+
+class Resolve(Command):
+    outcome: Resolution
+    reason: str = Field(min_length=1, max_length=500, pattern=r"^[^\x00]*$")
+
+    @field_validator("reason")
+    @classmethod
+    def require_reason(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("请记录核实依据。")
+        return value.strip()
+
+
 class Source(BaseModel):
     selection: str = Field(default="", exclude=True)
     candidate_id: UUID
@@ -136,7 +153,7 @@ class Plan(Source):
 
 class Receipt(BaseModel):
     id: UUID
-    outcome: Outcome
+    outcome: Outcome | Resolution
     created_at: Instant
     reason: str
 

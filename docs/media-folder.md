@@ -18,14 +18,16 @@ uv run --directory backend --locked python -m app.media_folder check
 ```
 
 - `init` 在目录不存在时创建它，默认权限为 `0700`。首次生成 32 字节随机密钥，以十六进制写到 `.run/secrets/media-signing.key`，权限为 `0600`。再次运行保留现有密钥，遇到无效文件会失败。两条命令均只用随机临时文件验证写入、读取、删除，不扫描或搬移原片。
-- 要指定其他位置，在 API、Worker 和以上命令中统一设置 `STORAGE_ROOT` 和 `TRACK_B_MEDIA_SIGNING_KEY_FILE`。密钥必须单独保存于素材目录外，不能是符号链接。自检拒绝组或其他用户可写的素材目录。已有部署显式提供的 `TRACK_B_MEDIA_SIGNING_KEY` 优先于文件。请勿复用模型密钥。
+- 要指定其他位置，在 API、Worker 和以上命令中统一设置 `STORAGE_ROOT`，在 API 和初始化命令中设置 `TRACK_B_MEDIA_SIGNING_KEY_FILE`。密钥必须单独保存于素材目录外，不能是符号链接。自检拒绝组或其他用户可写的素材目录。已有部署显式提供的 `TRACK_B_MEDIA_SIGNING_KEY` 优先于文件。请勿复用模型密钥。
 - 开发默认目录和密钥均已被 Git 忽略。删除 worktree 前先迁出持久数据并检查备份。不要把生产数据唯一副本留在临时工作区中。
 
 本机开发分别在三个终端运行，数据库及 Redis 需已启动。
 
 ```sh
 WEB_ORIGIN=http://127.0.0.1:3000 ./scripts/dev.sh api
-./scripts/dev.sh worker
+./scripts/dev.sh worker-ai
+./scripts/dev.sh worker-mix
+./scripts/dev.sh beat
 API_BASE_URL=http://127.0.0.1:8000 VIDEO_TOOLS_API_ORIGIN=http://127.0.0.1:8000 ./scripts/dev.sh web
 ```
 
@@ -35,7 +37,7 @@ API_BASE_URL=http://127.0.0.1:8000 VIDEO_TOOLS_API_ORIGIN=http://127.0.0.1:8000 
 
 | 用途 | 私有目录下的对象或接口 | 访问条件 |
 | --- | --- | --- |
-| 暂存 | `staging/{upload_id}/source.mp4` | 仅通过现有登录上传流程写入，单文件上限 32 MiB，票据有效期 1 小时 |
+| 暂存 | `staging/{upload_id}/source.mp4` | 仅通过现有登录上传流程写入，单文件默认上限 2048 MiB，票据有效期 1 小时 |
 | 项目原片 | `projects/{project_id}/assets/{asset_id}/versions/{version_id}/original.mp4` | 按项目、素材、版本隔离，确认入库时验证解码、大小和 SHA-256 |
 | 项目预览 | `GET /api/v1/asset-versions/{version_id}/access` | 当前登录的项目成员可申请，返回相对路径 `url`、`expires_in`、`sha256`、`size_bytes` |
 
@@ -43,13 +45,21 @@ API_BASE_URL=http://127.0.0.1:8000 VIDEO_TOOLS_API_ORIGIN=http://127.0.0.1:8000 
 
 工作台在每次取片时申请链接，最长 300 秒，且不超过签发会话剩余时间。预览接口只接受服务端版本标识，不接受本地路径。签名绑定会话、版本键、文件摘要、大小和到期时间。使用链接无需再发送登录令牌，**拿到完整链接的人也能在有效期内读取这一版文件**。不要转发或保存签名链接。登出、停用账号、移除项目成员、密钥轮换后，再次请求该链接将失败。已下载的数据不能远程收回。
 
-前端使用返回的相对路径向同一 API 请求 `GET /api/v1/asset-versions/{version_id}/media`，无登录头、Cookie 或自动跳转。签名参数由服务端生成，不要自行拼接。服务端先校验权限、签名、对象键、文件长度和摘要，支持 GET、HEAD 及单段 Range（206，越界 416）。多段范围按整片返回。原有登录下载接口 `/content` 也会核验文件。前端取得摘要后验证大小和 SHA-256，再创建预览。每个请求都要核验整片，单片上限 32 MiB，文件增大或并发增加前需评估内存与磁盘开销。签发记录只保存项目、用户、版本和有效期等审计信息。生产接入的其他网关、监控和日志采集器也须过滤查询串。
+前端使用返回的相对路径向同一 API 请求 `GET /api/v1/asset-versions/{version_id}/media`，无登录头、Cookie 或自动跳转。签名参数由服务端生成，不要自行拼接。服务端先校验权限、签名、对象键、文件长度和摘要，支持 GET、HEAD 及单段 Range（206，越界 416）。多段范围按整片返回。原有登录下载接口 `/content` 也会核验文件。前端取得摘要后验证大小和 SHA-256，再创建预览。即使请求单段 Range，也先完整核验所选预览文件。签发记录只保存项目、用户、版本和有效期等审计信息。生产接入的其他网关、监控和日志采集器也须过滤查询串。
+
+### 大文件、磁盘和代理
+
+- `MAX_UPLOAD_MB` 限制单个原片，`MAX_MIX_OUTPUT_MB` 限制 A、B 单个成片及其发布校验，均按 MiB 计算，默认 2048。Nginx 示例关闭请求与响应缓冲，默认请求体 2048m，超时 1800 秒。调高上传限制时同步修改网关。调低上限前检查历史最大文件，超限的历史文件也会被拒绝读取。
+- 上传使用原始 MP4 请求体和增量 SHA-256。确认前复核大小、摘要、时长和画面，FFprobe 最长 45 秒，FFmpeg 解码最长 900 秒。沿用 5 分钟和 4096 × 2160 像素总量限制。外部分析使用独立的内联 JSON 接口，参考视频仍须在 32 MiB 内，超限在预留费用前返回 413。
+- 预览和打包在发送响应头前写完并核验临时文件。逐块读取最多 1 MiB，再核对 EOF。读完或客户端断开时关闭。为 API 的 `TMPDIR` 选用可写的磁盘文件系统，避免内存盘。每个并发预览预留一条视频大小，每个并发导出预留整批大小加 ZIP 开销，默认 10 条最大约 20 GiB。另计原片、上传暂存、Worker 输入副本、编码中间文件和 B 线工程。磁盘不足时缩小批次或扩容后重试。
+- 预览代理由可信离线流程生成。先校验原片，写入同一版本目录下的 `proxy-720p.mp4`，再将派生的完整相对键、文件大小和小写 SHA-256 以 `{"key":"…/proxy-720p.mp4","size":12345,"sha256":"…"}` 登记到 `asset_versions.proxy_720`。本版仅预留元数据及读取能力。未登记时读取原片。已登记但键、长度或摘要异常时拒绝预览。签名绑定实际预览文件，未签名时按 `/access` 的 `proxy` 字段选择 `/content?preview=true`。原片下载 `/content`、生产和 G3 均独立于代理。
+- 迁移 `0019_large_media` 将三处大小字段扩展至 BIGINT。PostgreSQL 升级时可能重写表，请安排维护窗口。存在超过 2147483647 字节的数据或已登记的代理时拒绝降级，先备份并制定迁移方案。
 
 仅参考素材可在项目内预览，禁止用作元素替换底片。预览签名仅供项目内使用，不能用于模型外发。Nginx 示例只做内网反向代理，素材路径直达 API，关闭代理缓存、缓冲和该路径的访问日志。Web 不直接读取素材目录。Uvicorn 访问日志会移除查询串。
 
 ## 服务器挂载
 
-保留原有 Compose 命名卷启动方式。选用本地文件夹时叠加 `infra/compose.folder.yaml`，按[同一容器挂载目标的合并规则](https://docs.docker.com/reference/compose-file/merge/#unique-resources)将 API、Worker 的 `/srv/storage` 指向同一目录，密钥文件单独只读挂载。Web 不挂载素材或密钥。
+保留原有 Compose 命名卷启动方式。选用本地文件夹时叠加 `infra/compose.folder.yaml`，按[同一容器挂载目标的合并规则](https://docs.docker.com/reference/compose-file/merge/#unique-resources)将 API、Worker 的 `/srv/storage` 指向同一目录，密钥文件仅在 API 里单独只读挂载。Web 不挂载素材或密钥。
 
 以下示例适合已初始化目录的 Linux 主机，在仓库根目录运行。宿主机预检使用 Python 3.9 或以上版本。生产环境请把两个路径换成持久盘上的绝对路径。容器使用 UID 10001，需要有权读写素材、读取独立密钥。先确认宿主机用户映射，避免放宽到全员可读。以服务账号初始化持久目录。仅渲染 Compose 配置不能证明容器可读写宿主机。服务器上的 Web 和 API 可使用同一 HTTPS 入口，把 `WEB_ORIGIN` 和 `VIDEO_TOOLS_API_ORIGIN` 设为实际站点源。按部署环境配置数据库口令和 TLS。
 
@@ -76,7 +86,6 @@ PY
 docker compose -f infra/compose.yaml -f infra/compose.folder.yaml config --quiet
 docker compose -f infra/compose.yaml -f infra/compose.folder.yaml up -d --build --wait
 docker compose -f infra/compose.yaml -f infra/compose.folder.yaml exec -T api python -m app.media_folder check
-docker compose -f infra/compose.yaml -f infra/compose.folder.yaml exec -T worker python -m app.media_folder check
 ```
 
 切换挂载不会自动复制命名卷或旧目录。迁移前停止写入并备份配套数据库和完整文件树，保留相对对象键。切换后逐个核对版本数量、大小与摘要，再用虚构账号测试上传、分段读取、登出失效和 Worker 读写。确认无误之前保留原目录及原库。轮换文件密钥时重新挂载文件并重启所有相关实例。
@@ -103,6 +112,6 @@ M1_TEST_POSTGRES=1 uv run --directory backend --locked pytest tests/test_signed_
 
 ## 排查
 
-- 没有登录界面时检查 Web 进程的 `VIDEO_TOOLS_API_ORIGIN`。登录后上传、预览跨域失败时检查后端 `WEB_ORIGIN` 和代理的 32 MiB 请求体限制。
+- 没有登录界面时检查 Web 进程的 `VIDEO_TOOLS_API_ORIGIN`。登录后上传、预览跨域失败时检查后端 `WEB_ORIGIN` 和代理和 API 两边的请求体限制。
 - 未配置密钥时 `/access` 返回空链接和 0 秒，仍可使用原有登录鉴权的 `/content`。老版 API 缺少 `/access` 时也兼容。密钥存在但权限或格式错误时签发返回 503，请先运行自检。
 - 收到 404 时先检查登录、成员关系和链接时效，再核查是否挂载了正确的目录、文件是否存在以及摘要是否一致。签名读取失败时前端不会改用另一条路径绕过校验。

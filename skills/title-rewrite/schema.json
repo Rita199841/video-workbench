@@ -1,0 +1,137 @@
+{
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "output_version_id": {
+        "type": "string",
+        "minLength": 1,
+        "format": "uuid"
+      },
+      "pack_config": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "brief": {
+            "type": [
+              "string",
+              "object"
+            ]
+          },
+          "extensions": {
+            "type": "object",
+            "properties": {
+              "roles": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 0
+              },
+              "category_codes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 0
+              }
+            },
+            "required": [],
+            "additionalProperties": true
+          },
+          "banned_words": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 0
+          },
+          "governance": {
+            "type": "object"
+          }
+        },
+        "required": [],
+        "additionalProperties": true
+      },
+      "product": {
+        "type": "string",
+        "minLength": 1
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160,
+        "pattern": "^[^\\u0000-\\u001f]+$"
+      },
+      "tags": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "minItems": 0
+      },
+      "evidence": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "minItems": 1,
+        "maxItems": 5
+      },
+      "forbidden": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "minItems": 0
+      },
+      "direction": {
+        "enum": [
+          "natural",
+          "scene",
+          "contrast",
+          "story"
+        ]
+      }
+    },
+    "required": [
+      "output_version_id",
+      "pack_config",
+      "product",
+      "title",
+      "tags",
+      "evidence",
+      "forbidden",
+      "direction"
+    ],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160,
+        "pattern": "^[^\\u0000-\\u001f]+$"
+      }
+    },
+    "required": [
+      "title"
+    ],
+    "additionalProperties": false
+  }
+}

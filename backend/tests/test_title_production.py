@@ -4,6 +4,7 @@ import csv
 from io import StringIO
 from uuid import UUID, uuid4
 
+from sqlalchemy import select
 from test_render_reviews import event
 from test_renders import confirm, request_for
 from test_storyboard import reconcile
@@ -34,7 +35,7 @@ from app.harness import renders
 from app.integrations.storage import LocalStorage
 from app.integrations.title_generation import FAMILIES
 from app.integrations.titles import normalize
-from app.models import TitleResource
+from app.models import Project, RenderRun, TitleResource, TrackAMix, TrackARun
 
 
 def request(*ids, mode="generate", **fields):
@@ -241,3 +242,41 @@ def test_batch_generation_distinct_final_storyboards(workspace, story, draft, tm
         assert all(
             r["hook_family"] == "体验赞叹" for r in live if r["batch_id"] == changed["batch_id"]
         )
+
+
+def test_a_aligns_by_slot_and_only_attaches_supported_project_claims(workspace, first):
+    c, owner, _, _, pid, session = workspace
+    post(c, owner, url(first), approval(first))
+    post(c, owner, url(first, "select"), selection(first))
+    with session() as db, db.begin():
+        project = db.get_one(Project, UUID(pid))
+        project.claims = ["折叠收纳", "便携", "未出镜卖点"]
+        run = db.get_one(TrackARun, UUID(first["run_id"]))
+        mix = db.get_one(TrackAMix, UUID(first["id"]))
+        line = run.segments[0]
+        run.segments = [
+            {**line, "slot": mix.shots[0]["slot"], "text": "折叠收纳", "visual": "不便携"}
+        ]
+        mix.shots = [{**mix.shots[0], "slot": 55}, mix.shots[0]]
+    path = f"projects/{pid}/titles"
+    post(c, owner, path + "/generate", request(first["output_version_id"]))
+    (out,) = get(c, owner, path)["outputs"]
+    assert any("无对应拆解" in line for line in out["evidence"])
+    claims = [p for p in out["points"] if "匹配的项目卖点" in p["source"]]
+    assert [p["text"] for p in claims] == ["折叠收纳"]
+    assert all(p["slot"] == first["shots"][0]["slot"] for p in out["points"])
+
+
+def test_b_split_shots_are_read_from_final_cut(workspace, locked):
+    c, owner, _, _, pid, session = workspace
+    oid = render_b(c, owner, locked)
+    with session() as db, db.begin():
+        render = db.scalar(select(RenderRun).filter_by(output_version_id=UUID(oid)))
+        shots = render.inputs["shots"]
+        extra = {**shots[0], "voiceover": "背包装进储物柜", "subtitle": "拆分后的字幕"}
+        render.inputs = {**render.inputs, "shots": [*shots, extra]}
+    path = f"projects/{pid}/titles"
+    post(c, owner, path + "/generate", request(oid))
+    (out,) = get(c, owner, path)["outputs"]
+    assert "拆分后的字幕" in " ".join(out["evidence"])
+    assert "背包装进储物柜" in " ".join(out["evidence"])

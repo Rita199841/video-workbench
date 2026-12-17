@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app import assets
 from app.auth import DB, Account, log_event, require_editor
+from app.core.config import get_settings
 from app.integrations.track_a.adapter import ENGINE, Category, Line, Outcome, preflight
 from app.models import Asset, AssetVersion, ResearchItem, TrackAMix, TrackARun
 from app.research import StrictInput, accessible_item
@@ -109,7 +110,7 @@ def _media(
         if (
             clip.sha256 in hashes
             or clip.storage_key != assets.original_key(asset, clip.id)
-            or not 0 < clip.size_bytes <= assets.MAX_BYTES
+            or not 0 < clip.size_bytes <= get_settings().upload_bytes
             or clip.duration_ms <= 0
         ):
             raise HTTPException(422, "素材重复、与参考片相同或版本不可用。")
@@ -144,6 +145,18 @@ def _view(db: Session, row: TrackARun) -> DecodeView:
         .limit(1)
     )
     return result
+
+
+@router.get("/handoff")
+def handoff(item_id: UUID, db: DB, account: Account) -> DecodeView | None:
+    """Recover only the current handoff. A new preflight supersedes the old route."""
+    item, _ = accessible_item(db, account, item_id)
+    row = latest_preflight(db, item_id)
+    if not row or row.route != "B" or row.asset_version_id != item.asset_version_id:
+        return None
+    # Restoring an existing B decision needs only its reference, not the A inventory.
+    _media(db, item, row.asset_version_id, [])
+    return _view(db, row)
 
 
 @router.get("/{run_id}")

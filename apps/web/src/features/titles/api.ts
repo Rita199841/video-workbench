@@ -43,6 +43,7 @@ export interface GenerationReport {
 }
 
 export interface Output {
+  historical: boolean;
   output_version_id: string;
   line: "A" | "B";
   label: string;
@@ -140,7 +141,7 @@ export interface RewritePage {
   reserve_cents: number;
   digest: string;
   context: { title: string; tags: string[]; product: string; evidence: string[]; forbidden: string[] };
-  budget: { available_cents: number; pending_count: number };
+  budget: { available_cents: number; pending_count: number; pending_by_kind: Record<string, number> };
   blockers: string[];
   runs: RewriteRun[];
 }

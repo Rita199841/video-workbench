@@ -1,0 +1,32 @@
+# Operator-provided image built from the same revision with Hypit, Chrome and fonts.
+services:
+  api:
+    environment:
+      HYPIT_RENDER_ENABLED: "1"
+  worker-ai:
+    environment:
+      HYPIT_RENDER_ENABLED: "1"
+  worker-hypit:
+    image: ${HYPIT_WORKER_IMAGE:?Set HYPIT_WORKER_IMAGE to your dedicated worker image}
+    restart: unless-stopped
+    command: ["celery", "-A", "app.workers.celery_app:celery_app", "worker", "-Q", "hypit_render", "--pool=solo", "--concurrency=1", "--hostname=hypit@%h", "--loglevel=INFO"]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-video_workbench}
+      POSTGRES_USER: ${POSTGRES_USER:-workbench}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-workbench-local}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      STORAGE_ROOT: /srv/storage
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-2048}
+      MAX_MIX_OUTPUT_MB: ${MAX_MIX_OUTPUT_MB:-2048}
+      HYPIT_OUTPUT_WIDTH: "${HYPIT_OUTPUT_WIDTH:-720}"
+      HYPIT_RENDER_ENABLED: "1"
+    volumes:
+      - ${MEDIA_DIRECTORY:-media}:/srv/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy

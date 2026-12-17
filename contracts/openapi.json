@@ -197,10 +197,9 @@
             "type": "string"
           },
           "product": {
-            "enum": [
-              "lamp",
-              "cup"
-            ],
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Product",
             "type": "string"
           }
@@ -618,7 +617,7 @@
           },
           "runs": {
             "items": {
-              "$ref": "#/components/schemas/RunView"
+              "$ref": "#/components/schemas/app__harness__analysis_schema__RunView"
             },
             "title": "Runs",
             "type": "array"
@@ -851,6 +850,7 @@
           "billing_status": {
             "enum": [
               "pending",
+              "estimated",
               "confirmed"
             ],
             "title": "Billing Status",
@@ -864,12 +864,14 @@
           "event_key": {
             "maxLength": 128,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Event Key",
             "type": "string"
           },
           "evidence": {
             "maxLength": 128,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Evidence",
             "type": "string"
           },
@@ -900,9 +902,21 @@
             "title": "Revision",
             "type": "integer"
           },
+          "run_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Kind"
+          },
           "tool": {
             "maxLength": 128,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Tool",
             "type": "string"
           }
@@ -917,6 +931,7 @@
           "created_at",
           "reported_cents",
           "revision",
+          "run_kind",
           "billing_status"
         ],
         "title": "EntryView",
@@ -1332,6 +1347,19 @@
             "title": "Project Id",
             "type": "string"
           },
+          "source_key": {
+            "title": "Source Key",
+            "type": "string"
+          },
+          "source_type": {
+            "default": "manual_url",
+            "enum": [
+              "viral_pool",
+              "manual_url"
+            ],
+            "title": "Source Type",
+            "type": "string"
+          },
           "source_url": {
             "format": "uri",
             "maxLength": 24996,
@@ -1350,6 +1378,7 @@
         },
         "required": [
           "source_url",
+          "source_key",
           "id",
           "project_id",
           "status"
@@ -1357,6 +1386,7 @@
         "title": "ItemView",
         "type": "object"
       },
+      "JsonValue": {},
       "Limit": {
         "properties": {
           "limit_cents": {
@@ -1526,18 +1556,21 @@
           "event_key": {
             "maxLength": 128,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Event Key",
             "type": "string"
           },
           "evidence": {
             "maxLength": 128,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Evidence",
             "type": "string"
           },
           "tool": {
             "maxLength": 128,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Tool",
             "type": "string"
           }
@@ -2345,6 +2378,71 @@
         ],
         "type": "string"
       },
+      "PackConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "banned_words": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[^\\x00]*$",
+              "type": "string"
+            },
+            "title": "Banned Words",
+            "type": "array"
+          },
+          "brief": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue"
+                },
+                "type": "object"
+              }
+            ],
+            "title": "Brief"
+          },
+          "conflicting_terms": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[^\\x00]*$",
+              "type": "string"
+            },
+            "title": "Conflicting Terms",
+            "type": "array"
+          },
+          "extensions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Extensions",
+            "type": "object"
+          },
+          "governance": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Governance",
+            "type": "object"
+          },
+          "locale": {
+            "maxLength": 32,
+            "title": "Locale",
+            "type": "string"
+          },
+          "tone": {
+            "maxLength": 128,
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "title": "PackConfig",
+        "type": "object"
+      },
       "Pattern": {
         "properties": {
           "avg_gmv": {
@@ -2595,6 +2693,11 @@
             "title": "Expires In",
             "type": "integer"
           },
+          "proxy": {
+            "default": false,
+            "title": "Proxy",
+            "type": "boolean"
+          },
           "sha256": {
             "title": "Sha256",
             "type": "string"
@@ -2650,6 +2753,7 @@
             "items": {
               "maxLength": 128,
               "minLength": 1,
+              "pattern": "^[^\\x00]*$",
               "type": "string"
             },
             "maxItems": 32,
@@ -2660,6 +2764,7 @@
             "items": {
               "maxLength": 128,
               "minLength": 1,
+              "pattern": "^[^\\x00]*$",
               "type": "string"
             },
             "maxItems": 64,
@@ -2669,14 +2774,17 @@
           "name": {
             "maxLength": 128,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Name",
             "type": "string"
           },
+          "pack_config": {
+            "$ref": "#/components/schemas/PackConfig"
+          },
           "product": {
-            "enum": [
-              "lamp",
-              "cup"
-            ],
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Product",
             "type": "string"
           }
@@ -2688,6 +2796,87 @@
         "title": "ProjectData",
         "type": "object"
       },
+      "ProjectPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "claims": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[^\\x00]*$",
+                  "type": "string"
+                },
+                "maxItems": 32,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claims"
+          },
+          "forbidden": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[^\\x00]*$",
+                  "type": "string"
+                },
+                "maxItems": 64,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forbidden"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "pack_config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PackConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "product": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product"
+          }
+        },
+        "title": "ProjectPatch",
+        "type": "object"
+      },
       "ProjectView": {
         "additionalProperties": false,
         "properties": {
@@ -2695,6 +2884,7 @@
             "items": {
               "maxLength": 128,
               "minLength": 1,
+              "pattern": "^[^\\x00]*$",
               "type": "string"
             },
             "maxItems": 32,
@@ -2705,6 +2895,7 @@
             "items": {
               "maxLength": 128,
               "minLength": 1,
+              "pattern": "^[^\\x00]*$",
               "type": "string"
             },
             "maxItems": 64,
@@ -2719,14 +2910,17 @@
           "name": {
             "maxLength": 128,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Name",
             "type": "string"
           },
+          "pack_config": {
+            "$ref": "#/components/schemas/PackConfig"
+          },
           "product": {
-            "enum": [
-              "lamp",
-              "cup"
-            ],
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Product",
             "type": "string"
           },
@@ -2755,7 +2949,15 @@
             "type": "string"
           },
           "outcome": {
-            "$ref": "#/components/schemas/Outcome"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Outcome"
+              },
+              {
+                "$ref": "#/components/schemas/Resolution"
+              }
+            ],
+            "title": "Outcome"
           },
           "reason": {
             "title": "Reason",
@@ -3321,6 +3523,40 @@
         "title": "Report",
         "type": "object"
       },
+      "Resolution": {
+        "enum": [
+          "confirmed_sent",
+          "retry_allowed"
+        ],
+        "type": "string"
+      },
+      "Resolve": {
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/Resolution"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Reason",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "outcome",
+          "reason"
+        ],
+        "title": "Resolve",
+        "type": "object"
+      },
       "ReviewCharge": {
         "additionalProperties": false,
         "properties": {
@@ -3338,12 +3574,14 @@
           "reason": {
             "maxLength": 128,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Reason",
             "type": "string"
           },
           "request_key": {
             "maxLength": 128,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Request Key",
             "type": "string"
           }
@@ -4010,70 +4248,24 @@
         "title": "RewriteView",
         "type": "object"
       },
-      "RunView": {
+      "RunDetail": {
         "properties": {
-          "actor_id": {
-            "format": "uuid",
-            "title": "Actor Id",
-            "type": "string"
-          },
-          "asset_version_id": {
-            "format": "uuid",
-            "title": "Asset Version Id",
-            "type": "string"
-          },
-          "charge_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Charge Id"
-          },
-          "confirmed_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Confirmed At"
-          },
-          "confirmed_by": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Confirmed By"
-          },
-          "confirmed_report": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Report"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "context_json": {
+            "additionalProperties": true,
+            "title": "Context Json",
+            "type": "object"
           },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
           },
-          "error": {
+          "created_by": {
+            "format": "uuid",
+            "title": "Created By",
+            "type": "string"
+          },
+          "current_gate": {
             "anyOf": [
               {
                 "type": "string"
@@ -4082,88 +4274,58 @@
                 "type": "null"
               }
             ],
-            "title": "Error"
+            "title": "Current Gate"
+          },
+          "goal": {
+            "title": "Goal",
+            "type": "string"
           },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
           },
-          "item_id": {
+          "pack_snapshot": {
+            "additionalProperties": true,
+            "title": "Pack Snapshot",
+            "type": "object"
+          },
+          "project_id": {
             "format": "uuid",
-            "title": "Item Id",
-            "type": "string"
-          },
-          "model": {
-            "title": "Model",
-            "type": "string"
-          },
-          "provider": {
-            "title": "Provider",
-            "type": "string"
-          },
-          "report": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Report"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "request_key": {
-            "format": "uuid",
-            "title": "Request Key",
-            "type": "string"
-          },
-          "reserve_cents": {
-            "title": "Reserve Cents",
-            "type": "integer"
-          },
-          "skill_version": {
-            "title": "Skill Version",
+            "title": "Project Id",
             "type": "string"
           },
           "status": {
-            "enum": [
-              "queued",
-              "running",
-              "waiting_review",
-              "confirmed",
-              "failed",
-              "needs_reconciliation"
-            ],
             "title": "Status",
             "type": "string"
           },
-          "usage": {
-            "additionalProperties": true,
-            "title": "Usage",
-            "type": "object"
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepView"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
           }
         },
         "required": [
           "id",
-          "request_key",
-          "actor_id",
-          "skill_version",
           "status",
-          "provider",
-          "model",
-          "reserve_cents",
-          "charge_id",
-          "usage",
-          "confirmed_by",
-          "error",
           "created_at",
-          "confirmed_at",
-          "item_id",
-          "asset_version_id",
-          "report",
-          "confirmed_report"
+          "updated_at",
+          "project_id",
+          "goal",
+          "current_gate",
+          "created_by",
+          "pack_snapshot",
+          "context_json",
+          "steps"
         ],
-        "title": "RunView",
+        "title": "RunDetail",
         "type": "object"
       },
       "Save": {
@@ -4535,6 +4697,67 @@
         "title": "Simulate",
         "type": "object"
       },
+      "SkillInfo": {
+        "additionalProperties": false,
+        "description": "Only these discovery fields may cross the API boundary.",
+        "properties": {
+          "description": {
+            "maxLength": 500,
+            "minLength": 4,
+            "title": "Description",
+            "type": "string"
+          },
+          "model_slot": {
+            "enum": [
+              "orchestrator",
+              "vision_analyst",
+              "creative_copy",
+              "fast_utility"
+            ],
+            "title": "Model Slot",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "requires_gate": {
+            "enum": [
+              "none",
+              "G1",
+              "G2",
+              "G3"
+            ],
+            "title": "Requires Gate",
+            "type": "string"
+          },
+          "track": {
+            "enum": [
+              "a",
+              "b",
+              "shared"
+            ],
+            "title": "Track",
+            "type": "string"
+          },
+          "version": {
+            "pattern": "^\\d+\\.\\d+\\.\\d+$",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "description",
+          "track",
+          "model_slot",
+          "requires_gate"
+        ],
+        "title": "SkillInfo",
+        "type": "object"
+      },
       "Soundtrack": {
         "additionalProperties": false,
         "properties": {
@@ -4581,6 +4804,15 @@
               }
             ],
             "title": "Asset Version Id"
+          },
+          "source_type": {
+            "default": "manual_url",
+            "enum": [
+              "viral_pool",
+              "manual_url"
+            ],
+            "title": "Source Type",
+            "type": "string"
           },
           "source_url": {
             "format": "uri",
@@ -4753,7 +4985,6 @@
           },
           "size_bytes": {
             "exclusiveMinimum": 0.0,
-            "maximum": 33554432.0,
             "title": "Size Bytes",
             "type": "integer"
           }
@@ -4771,9 +5002,115 @@
           "exported",
           "simulated",
           "failed",
-          "needs_review"
+          "needs_review",
+          "confirmed_sent",
+          "retry_allowed"
         ],
         "type": "string"
+      },
+      "StepView": {
+        "properties": {
+          "cost_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Cents"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "executor_name": {
+            "title": "Executor Name",
+            "type": "string"
+          },
+          "executor_type": {
+            "enum": [
+              "skill",
+              "api"
+            ],
+            "title": "Executor Type",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "input_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Ref"
+          },
+          "output_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Ref"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "step_key": {
+            "title": "Step Key",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "created_at",
+          "updated_at",
+          "run_id",
+          "step_key",
+          "executor_type",
+          "executor_name",
+          "input_ref",
+          "output_ref",
+          "cost_cents",
+          "error_message"
+        ],
+        "title": "StepView",
+        "type": "object"
       },
       "Stock": {
         "additionalProperties": false,
@@ -5156,9 +5493,20 @@
             "title": "Currency",
             "type": "string"
           },
+          "estimated_cents": {
+            "title": "Estimated Cents",
+            "type": "integer"
+          },
           "limit_cents": {
             "title": "Limit Cents",
             "type": "integer"
+          },
+          "pending_by_kind": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Pending By Kind",
+            "type": "object"
           },
           "pending_count": {
             "title": "Pending Count",
@@ -5180,7 +5528,9 @@
           "available_cents",
           "reserved_cents",
           "confirmed_cents",
-          "pending_count"
+          "estimated_cents",
+          "pending_count",
+          "pending_by_kind"
         ],
         "title": "Summary",
         "type": "object"
@@ -5451,6 +5801,11 @@
             },
             "title": "Evidence",
             "type": "array"
+          },
+          "historical": {
+            "default": false,
+            "title": "Historical",
+            "type": "boolean"
           },
           "label": {
             "title": "Label",
@@ -5759,6 +6114,222 @@
         "title": "Confirm",
         "type": "object"
       },
+      "app__harness__analysis_schema__RunView": {
+        "properties": {
+          "actor_id": {
+            "format": "uuid",
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "asset_version_id": {
+            "format": "uuid",
+            "title": "Asset Version Id",
+            "type": "string"
+          },
+          "charge_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Charge Id"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "confirmed_report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Report"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Report"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request_key": {
+            "format": "uuid",
+            "title": "Request Key",
+            "type": "string"
+          },
+          "reserve_cents": {
+            "title": "Reserve Cents",
+            "type": "integer"
+          },
+          "skill_version": {
+            "title": "Skill Version",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "waiting_review",
+              "confirmed",
+              "failed",
+              "needs_reconciliation"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "usage": {
+            "additionalProperties": true,
+            "title": "Usage",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "request_key",
+          "actor_id",
+          "skill_version",
+          "status",
+          "provider",
+          "model",
+          "reserve_cents",
+          "charge_id",
+          "usage",
+          "confirmed_by",
+          "error",
+          "created_at",
+          "confirmed_at",
+          "item_id",
+          "asset_version_id",
+          "report",
+          "confirmed_report"
+        ],
+        "title": "RunView",
+        "type": "object"
+      },
+      "app__orchestrator__RunView": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "format": "uuid",
+            "title": "Created By",
+            "type": "string"
+          },
+          "current_gate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Gate"
+          },
+          "goal": {
+            "title": "Goal",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "created_at",
+          "updated_at",
+          "project_id",
+          "goal",
+          "current_gate",
+          "created_by"
+        ],
+        "title": "RunView",
+        "type": "object"
+      },
       "app__publish_schema__Confirm": {
         "additionalProperties": false,
         "properties": {
@@ -5857,6 +6428,16 @@
               "format": "uuid",
               "title": "Version Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "preview",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Preview",
+              "type": "boolean"
             }
           }
         ],
@@ -6130,6 +6711,36 @@
         ]
       }
     },
+    "/api/v1/harness/skills": {
+      "get": {
+        "operationId": "list_skills_api_v1_harness_skills_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SkillInfo"
+                  },
+                  "title": "Response List Skills Api V1 Harness Skills Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Skills",
+        "tags": [
+          "harness"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "description": "Report API liveness.",
@@ -6269,6 +6880,62 @@
           }
         ],
         "summary": "Project Detail",
+        "tags": [
+          "projects"
+        ]
+      },
+      "patch": {
+        "operationId": "update_project_api_v1_projects__project_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Project",
         "tags": [
           "projects"
         ]
@@ -6636,6 +7303,139 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/orchestrator/runs": {
+      "get": {
+        "operationId": "runs_api_v1_projects__project_id__orchestrator_runs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/app__orchestrator__RunView"
+                  },
+                  "title": "Response Runs Api V1 Projects  Project Id  Orchestrator Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Runs",
+        "tags": [
+          "orchestrator"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/orchestrator/runs/{run_id}": {
+      "get": {
+        "operationId": "detail_api_v1_projects__project_id__orchestrator_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Detail",
+        "tags": [
+          "orchestrator"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/publishing": {
       "get": {
         "operationId": "center_api_v1_projects__project_id__publishing_get",
@@ -6747,6 +7547,75 @@
           }
         ],
         "summary": "Simulate",
+        "tags": [
+          "publishing"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/publishing/attempts/{attempt_id}/resolve": {
+      "post": {
+        "description": "Record a human finding only. Retry still needs a fresh, valid export.",
+        "operationId": "resolve_api_v1_projects__project_id__publishing_attempts__attempt_id__resolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Resolve"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Resolve",
         "tags": [
           "publishing"
         ]
@@ -7083,6 +7952,23 @@
               "default": false,
               "title": "Waiting Only",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "asset_version_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asset Version Id"
             }
           }
         ],
@@ -8423,6 +9309,63 @@
         ]
       }
     },
+    "/api/v1/research-items/{item_id}/track-a/handoff": {
+      "get": {
+        "description": "Recover only the current handoff. A new preflight supersedes the old route.",
+        "operationId": "handoff_api_v1_research_items__item_id__track_a_handoff_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DecodeView"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Handoff Api V1 Research Items  Item Id  Track A Handoff Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Handoff",
+        "tags": [
+          "track-a"
+        ]
+      }
+    },
     "/api/v1/research-items/{item_id}/track-a/{run_id}": {
       "get": {
         "operationId": "by_version_api_v1_research_items__item_id__track_a__run_id__get",
@@ -8797,7 +9740,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RunView"
+                  "$ref": "#/components/schemas/app__harness__analysis_schema__RunView"
                 }
               }
             },
@@ -9996,7 +10939,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RunView"
+                  "$ref": "#/components/schemas/app__harness__analysis_schema__RunView"
                 }
               }
             },

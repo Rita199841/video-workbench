@@ -159,7 +159,7 @@ function Editor({ session, run, library, page, saved, onDirty, cancel, revision 
       <p className="vt-muted">{selected ? describe(selected) : "请选择可用素材"}</p>
       <div className="vt-box dark">
         <strong>{project.name} · {run.segments.length} 段 · {frames} 帧</strong>
-        <p>1080 × 1920 · 30 fps · {(frames / fps).toFixed(2)} 秒</p>
+        <p>9:16 · 分辨率按混剪配置 · 30 fps · {(frames / fps).toFixed(2)} 秒</p>
         <p className="vt-muted">回看原素材以核对入点。混剪时按段长截取，短片最低降至 0.75 倍速。</p>
       </div>
     </aside>

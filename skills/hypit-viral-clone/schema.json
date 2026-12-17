@@ -1,0 +1,8 @@
+{
+  "input_schema": {
+    "$ref": "schemas/job-manifest.schema.json#/$defs/ready"
+  },
+  "output_schema": {
+    "$ref": "schemas/execution-output-manifest.schema.json"
+  }
+}

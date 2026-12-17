@@ -5,6 +5,7 @@ x-analysis: &analysis
     SWANYO_BASE_URL: ${SWANYO_BASE_URL:-https://model.swanyo.com/v1}
     SWANYO_ANALYSIS_MODEL: ${SWANYO_ANALYSIS_MODEL:-gemini-3.7-flash}
     SWANYO_API_KEY_FILE: /run/secrets/swanyo.key
+    CREATIVE_USD_CNY_RATE: "${CREATIVE_USD_CNY_RATE:-}"
     CREATIVE_ANALYSIS_RESERVE_CENTS: ${CREATIVE_ANALYSIS_RESERVE_CENTS:-0}
     SWANYO_SCRIPT_MODEL: ${SWANYO_SCRIPT_MODEL:-gpt-6.2-astra}
     CREATIVE_SCRIPT_RESERVE_CENTS: ${CREATIVE_SCRIPT_RESERVE_CENTS:-0}
@@ -22,17 +23,8 @@ x-analysis: &analysis
 services:
   api:
     <<: *analysis
-  worker:
+  worker-ai:
     <<: *analysis
   web:
     environment:
       VIDEO_TOOLS_API_ORIGIN: ${VIDEO_TOOLS_API_ORIGIN:-http://127.0.0.1:8000}
-  analysis-scheduler:
-    image: video-workbench-backend:local
-    command: ["celery", "-A", "app.workers.celery_app:celery_app", "beat", "-s", "/tmp/analysis-beat"]
-    environment:
-      REDIS_URL: redis://redis:6379/0
-      CELERY_RESULT_BACKEND: redis://redis:6379/1
-    depends_on:
-      worker:
-        condition: service_healthy

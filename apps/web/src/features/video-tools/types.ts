@@ -1,6 +1,24 @@
 export type Tool = "viral-clone" | "element-swap";
 export type UsageScope = "reference_only" | "licensed_editable" | "internal_original";
-export type Product = "lamp" | "cup";
+export type Product = string;
+
+export interface PackConfig {
+  locale?: string;
+  brief?: string | Record<string, unknown>;
+  tone?: string;
+  banned_words?: string[];
+  conflicting_terms?: string[];
+  governance?: Record<string, unknown>;
+  extensions?: Record<string, unknown>;
+}
+
+export interface ProjectInput {
+  name: string;
+  product: Product;
+  claims: string[];
+  forbidden: string[];
+  pack_config: PackConfig;
+}
 export type Role = "member" | "editor" | "admin";
 
 export interface Asset {
@@ -13,13 +31,9 @@ export interface Asset {
   durationSec: number;
 }
 
-export interface Project {
+export interface Project extends ProjectInput {
   id: string;
-  name: string;
   role: Role;
-  product: Product;
-  claims: string[];
-  forbidden: string[];
   availableCents: number;
   scriptVersionId: string;
   assets: Asset[];
@@ -109,7 +123,7 @@ export interface WorkspaceData {
 
 export interface VideoToolsHost {
   load(): Promise<WorkspaceData>;
-  createProject(name: string, product: Product): Promise<Project>;
+  createProject(data: ProjectInput): Promise<Project>;
   bindReference(projectId: string, url: string, file: File): Promise<Asset>;
   submit(input: Submission): Promise<Run>;
   review(input: ReviewInput): Promise<Run>;

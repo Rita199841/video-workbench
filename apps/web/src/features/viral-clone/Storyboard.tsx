@@ -3,7 +3,7 @@
 import { Alert, App, Button, Checkbox, Empty, Input, InputNumber, Modal, Select, Spin } from "antd";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 
-import { authorizedAssets, canEdit, money, products } from "../video-tools/host-adapter";
+import { authorizedAssets, canEdit, money } from "../video-tools/host-adapter";
 import { sameSource } from "../video-tools/live-host";
 import type {
   AnalysisReport, LiveSession, StoryBrief, StoryPage, StoryRun, StoryShot, StoryVersion,
@@ -33,7 +33,7 @@ interface BriefInput {
 function blocked(page: StoryPage, editor: boolean) {
   if (!editor) return "仅项目编辑和管理员可生成分镜、另存和锁稿。";
   if (page.runs.some(processing)) return "任务已进入队列，关闭后仍会继续。";
-  if (page.budget.pending_count) return "请管理员先在「项目素材与预算」核实费用。";
+  if (page.budget.pending_by_kind.storyboard) return "请管理员先在「项目素材与预算」核实分镜费用。";
   if (!page.configured || page.provider !== "swanyo" || !page.model || page.reserve_cents <= 0) {
     return "AI 分镜未启用，请检查服务端配置和分镜预留金额。";
   }
@@ -74,12 +74,13 @@ export function Storyboard({ ref, session, analysisId, referenceVersionId, repor
   const requestKey = useRef<string | undefined>(undefined);
   const run = page?.runs.find(r => r.id === selected) ?? page?.runs[0];
   const form = input ?? {
-    audience: "", language: "英语", format: "demo", assets: [],
+    audience: "", language: project.pack_config.locale ?? "英语", format: "demo", assets: [],
     duration: Math.max(1, Math.min(60, Math.round(report.shots.at(-1)!.end_ms / 1000))),
   };
   const chosen = pool.filter(a => form.assets.includes(a.versionId));
   const brief: StoryBrief = {
-    product: project.product, claims: project.claims, forbidden: project.forbidden, aspect_ratio: "9:16",
+    product: project.product, claims: project.claims,
+    forbidden: Array.from(new Set([...project.forbidden, ...(project.pack_config.banned_words ?? [])])), aspect_ratio: "9:16",
     audience: form.audience.trim(), language: form.language.trim(),
     duration_sec: form.duration ?? 0, content_format: form.format,
   };
@@ -224,7 +225,7 @@ export function Storyboard({ ref, session, analysisId, referenceVersionId, repor
     {issue && <Alert type="error" title={issue} description="请先刷新记录，勿重复提交。" />}
     {loading ? <Spin /> : !page ? null : showForm ? <>
       <div className="vt-analysis-fields">
-        <strong>商品 Brief · {products[project.product].name} · 9:16</strong>
+        <strong>商品 Brief · {project.product} · 9:16</strong>
         <p>卖点　{brief.claims.join(" · ") || "未填写"}</p>
         <p className="vt-muted">禁词　{brief.forbidden.join(" · ") || "无"}</p>
         <label><span>目标受众</span>
@@ -275,7 +276,7 @@ export function Storyboard({ ref, session, analysisId, referenceVersionId, repor
         {typeof run.usage.amount_usd === "string" && <span>回执 USD {run.usage.amount_usd}</span>}
         {run.charge_id && <span className="vt-muted">费用 {run.charge_id.slice(0, 8)}</span>}
       </div>
-      {page.budget.pending_count > 0 && <span className="vt-muted">有待核实费用，仍可审核分镜。</span>}
+      {page.budget.pending_by_kind.storyboard > 0 && <span className="vt-muted">有待核实费用，仍可审核分镜。</span>}
       {run.error && <Alert type="warning" title={run.error} />}
       {processing(run) && <Spin tip="等待分镜生成"><div style={{ height: 128 }} /></Spin>}
       {run.latest && <StoryEditor key={run.latest.id} session={session} run={run} latest={run.latest}
@@ -293,7 +294,7 @@ function assetName(asset: Asset) {
 }
 
 function briefSummary(brief: StoryBrief) {
-  return [products[brief.product].name, brief.audience, brief.language, formats[brief.content_format],
+  return [brief.product, brief.audience, brief.language, formats[brief.content_format],
     brief.duration_sec + " 秒", brief.aspect_ratio].join(" · ");
 }
 
@@ -317,7 +318,7 @@ function Consent({ quote, brief, assets, busy, cancel, submit }: {
       <ul>{assets.map(a => <li key={a.versionId}>{assetName(a)}</li>)}</ul>
       <b>预留 {money(quote.reserve_cents)} · 可用余额 {money(quote.budget.available_cents)}</b>
       <Checkbox id="vt-story-consent" checked={consent} onChange={e => setConsent(e.target.checked)}>
-        允许上述资料外发并同意付费生成一次，实际费用可能超出预留，事后须核账
+        允许上述资料外发并同意付费生成一次。有用量但无人民币金额时，按配置汇率折算或按本次预留额预估。实际费用可能超出预留。
       </Checkbox>
     </div>
   </Modal>;

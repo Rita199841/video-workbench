@@ -17,7 +17,7 @@ Short = Annotated[
 
 
 class Brief(Input):
-    product: Literal["lamp", "cup"]
+    product: Short
     claims: list[Short] = Field(min_length=1, max_length=32)
     forbidden: list[Short] = Field(max_length=64)
     audience: Short

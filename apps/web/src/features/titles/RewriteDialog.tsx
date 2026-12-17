@@ -1,6 +1,6 @@
 import { Alert, Button, Checkbox, Modal, Radio, Spin } from "antd";
 import { useEffect, useRef, useState } from "react";
-import { money, products } from "../video-tools/host-adapter";
+import { money } from "../video-tools/host-adapter";
 import type { Project } from "../video-tools/types";
 import type { Candidate, Direction, Output, RewritePage, RewriteRun, TitleApi } from "./api";
 
@@ -29,7 +29,7 @@ function gate(page: RewritePage) {
   if (!page.configured || !page.provider || !page.model || page.reserve_cents <= 0) {
     return "AI 改写尚未启用，请联系管理员配置模型和单次预留金额。仍可使用人工改写。";
   }
-  if (page.budget.pending_count) return "项目有待核实费用，请先在「项目素材与预算」核实账单。";
+  if (page.budget.pending_by_kind.title_rewrite) return "标题改写有待核实费用，请先在「项目素材与预算」核实账单。";
   if (page.budget.available_cents < page.reserve_cents) return "余额不足，请先在「项目素材与预算」调整上限。";
   return page.blockers.join(" · ");
 }
@@ -158,7 +158,7 @@ export function RewriteDialog({ item, api, project, output, busy, error, cancel,
       {page && context && !readOnly && <>
         <section className="vt-box dark">
           <div className="vt-row">
-            <b>{quote ? "外发文本预览" : "成片依据"} · {products[project.product].name}（{context.product}）</b>
+            <b>{quote ? "外发文本预览" : "成片依据"} · {context.product}</b>
             <span className="vt-muted">{quote ? "含上方原稿和标签，不发送音视频" : "请逐条核对草稿"}</span>
           </div>
           <div className="vt-rewrite-evidence">
@@ -180,15 +180,15 @@ export function RewriteDialog({ item, api, project, output, busy, error, cancel,
               <span>可用 {money(page.budget.available_cents)} · 单次预留 <b>{money(page.reserve_cents)}</b></span>
             </div>
             {reason ? <span role="status" className="vt-title-warning">{reason}</span> : <>
-              <p className="vt-muted">提交后仅生成一条草稿。实际扣费可能超过预留，调用后须核实账单。</p>
+              <p className="vt-muted">提交后仅生成一条草稿。有用量但无人民币金额时，按配置汇率折算或按本次预留额预估。实际费用可能超出预留。</p>
               <Checkbox checked={consent} onChange={e => setConsent(e.target.checked)} disabled={locked}>
                 我有权外发上述文本和改写方向，同意本次付费调用
               </Checkbox>
             </>}
           </section>
         </>}
-        {page.budget.pending_count > 0 && active &&
-          <span className="vt-title-warning">项目有 {page.budget.pending_count} 笔费用待核实。采纳或放弃草稿均不影响计费。</span>}
+        {page.budget.pending_by_kind.title_rewrite > 0 && active &&
+          <span className="vt-title-warning">标题改写有 {page.budget.pending_by_kind.title_rewrite} 笔费用待核实。采纳或放弃草稿均不影响计费。</span>}
         {draft && <>
           {draft.stale && <Alert type="warning" showIcon title="来源已变化，请放弃此稿并刷新标题库。" />}
           {!!draft.issues.length && <Alert type="warning" showIcon title="草稿未通过校验，暂不可采纳"

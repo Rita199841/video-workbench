@@ -1,0 +1,127 @@
+{
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "asset_version_id": {
+        "type": "string",
+        "minLength": 1,
+        "format": "uuid"
+      },
+      "duration_ms": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 300000
+      },
+      "scope": {
+        "const": "reference_only"
+      }
+    },
+    "required": [
+      "asset_version_id",
+      "duration_ms",
+      "scope"
+    ],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "hook": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1000
+      },
+      "summary": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1000
+      },
+      "adaptation": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1000
+      },
+      "shots": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "start_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 300000
+            },
+            "end_ms": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 300000
+            },
+            "visual": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "dialogue": {
+              "type": "string",
+              "maxLength": 1000
+            },
+            "subtitle": {
+              "type": "string",
+              "maxLength": 1000
+            },
+            "transition": {
+              "type": "string",
+              "maxLength": 1000
+            },
+            "audio": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "rhythm": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "purpose": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "hypothesis": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "uncertain": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "start_ms",
+            "end_ms",
+            "visual",
+            "dialogue",
+            "subtitle",
+            "transition",
+            "audio",
+            "rhythm",
+            "purpose",
+            "hypothesis",
+            "uncertain"
+          ],
+          "additionalProperties": false
+        },
+        "minItems": 1,
+        "maxItems": 60
+      }
+    },
+    "required": [
+      "hook",
+      "summary",
+      "adaptation",
+      "shots"
+    ],
+    "additionalProperties": false
+  }
+}

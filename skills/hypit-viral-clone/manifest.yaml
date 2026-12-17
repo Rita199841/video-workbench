@@ -1,0 +1,14 @@
+name: hypit-viral-clone
+version: 0.1.0
+description: 依据已锁定的分镜和可编辑素材制作审核片或局部返修，交付项目文件和结果清单。
+track: b
+model_slot: fast_utility
+requires_gate: G2
+input_schema: schema.json#/input_schema
+output_schema: schema.json#/output_schema
+prompt_file: SKILL.md
+references:
+  - schemas/job-manifest.schema.json
+  - schemas/execution-output-manifest.schema.json
+  - examples/v1.svml
+  - examples/v2.svml

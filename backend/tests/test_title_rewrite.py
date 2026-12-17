@@ -114,7 +114,8 @@ def test_b_ai_preview_authorization_adopt_and_settle(workspace, locked, gateway,
     entries = f"projects/{pid}/cost-entries"
     key = "title_rewrite:" + job["id"]
     charges = [e for e in get(c, owner, entries) if e["event_key"] == key]
-    assert len(charges) == 1 and charges[0]["amount_cents"] is None
+    assert len(charges) == 1 and charges[0]["amount_cents"] == 10
+    assert charges[0]["billing_status"] == "estimated"
     post(c, owner, entries, {"event_key": key, "tool": data["model"], "evidence": "duplicate"}, 409)
     decision = path + "/" + job["id"] + "/decision"
     post(c, owner, decision, ACCEPT, 409)
@@ -136,7 +137,7 @@ def test_b_ai_preview_authorization_adopt_and_settle(workspace, locked, gateway,
     assert rows[new]["title"] == result["text"] and rows[new]["hashtags"] == TAGS
     assert rows[new]["previous_id"] == source and rows[new]["version"] == 2
     assert rows[new]["output_version_id"] == oid and rows[new]["evidence"]
-    assert get(c, owner, path)["budget"]["pending_count"] == 1
+    assert get(c, owner, path)["budget"]["pending_count"] == 0
     reconcile(c, owner, result["charge_id"], 2)
     assert get(c, owner, path)["budget"]["reserved_cents"] == 0
     post(c, owner, f"{library}/candidates/{new}/decision", PICK)
@@ -156,7 +157,7 @@ def test_a_risky_duplicate_and_discard(workspace, first, gateway):
         "Pick a spot for a lamp",
         "随身带走一盏灯",
     ]:
-        model.return_value = ({"title": text}, {})
+        model.return_value = ({"title": text}, {"amount_cents": 1})
         job = post(c, owner, path, {**data, "request_id": str(uuid4())}, 202)
         result = execute()
         assert result["text"] == text and result["issues"]
@@ -209,7 +210,7 @@ def test_b_stale_draft_billing_and_lost_attempt(workspace, locked, gateway):
     post(c, owner, decision, ACCEPT, 409)
     post(c, owner, decision, {**ACCEPT, "action": "discard"})
     data.update(digest=preview["digest"], request_id=str(uuid4()))
-    post(c, owner, path, data, 409)
+    assert get(c, owner, path)["budget"]["pending_count"] == 0
     reconcile(c, owner, result["charge_id"], 1)
     model.side_effect = CreativeAIError("请求状态未知", submitted=True)
     post(c, owner, path, data, 202)

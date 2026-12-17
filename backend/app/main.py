@@ -4,9 +4,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from app import assets, auth, projects, publishing, titles
+from app import assets, auth, orchestrator, projects, publishing, titles
 from app.asset_access import router as asset_access_router
 from app.core.config import get_settings
+from app.harness.registry import router as registry_router
 from app.harness.render_audio import router as render_audio_router
 from app.harness.render_reviews import router as render_review_router
 from app.harness.renders import router as render_router
@@ -26,7 +27,7 @@ if origin := get_settings().web_origin:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[origin],
-        allow_methods=["GET", "HEAD", "POST", "PUT", "DELETE"],
+        allow_methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "Range"],
         expose_headers=["Accept-Ranges", "Content-Range"],
     )
@@ -34,6 +35,8 @@ if origin := get_settings().web_origin:
 for api in (auth.router, projects.router, projects.cost_reviews, assets.router, titles.router):
     app.include_router(api, prefix="/api/v1")
 
+app.include_router(registry_router, prefix="/api/v1")
+app.include_router(orchestrator.router, prefix="/api/v1")
 app.include_router(publishing.router, prefix="/api/v1")
 app.include_router(rewrite_router, prefix="/api/v1")
 app.include_router(research_router, prefix="/api/v1")

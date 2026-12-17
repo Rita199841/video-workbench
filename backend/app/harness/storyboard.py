@@ -58,16 +58,20 @@ def _inputs(db: Session, run: StoryboardRun) -> tuple[AnalysisRun, list[dict]]:
     ):
         raise HTTPException(409, "已锁定的拆解不可用。")
     project = db.get_one(Project, run.project_id)
-    if any(getattr(project, k) != run.brief[k] for k in ("product", "claims", "forbidden")):
+    if (
+        project.product != run.brief["product"]
+        or project.claims != run.brief["claims"]
+        or project.banned_words != run.brief["forbidden"]
+    ):
         raise HTTPException(409, "商品信息与项目不一致。请重新核实卖点与禁词。")
     if conflicting_claims(run.brief):
         raise HTTPException(422, "项目卖点包含禁词。请先核对商品资料。")
     pool = []
     for ident in run.asset_version_ids:
         asset, version = assets.preview_version(db, UUID(ident))
-        if (
-            asset.project_id != run.project_id
-            or asset.scope not in ("internal_original", "licensed_editable")
+        if asset.project_id != run.project_id or asset.scope not in (
+            "internal_original",
+            "licensed_editable",
         ):
             raise HTTPException(422, "请选择本项目的自有或授权可编辑素材。")
         if version.id == analysis.asset_version_id or version.sha256 == analysis.asset_sha256:
@@ -168,7 +172,7 @@ def start(
     paid.check_quote(
         _settings(), data.approved_provider, data.approved_model, data.approved_reserve_cents
     )
-    paid.ensure_idle(db, pid)
+    paid.ensure_idle(db, pid, StoryboardRun)
     run = StoryboardRun(
         id=uuid4(),
         project_id=pid,
@@ -178,7 +182,9 @@ def start(
         **snapshot,
     )
     _inputs(db, run)
-    reservation = projects.reserve(db, member, f"storyboard:{run.id}", run.reserve_cents)
+    reservation = projects.reserve(
+        db, member, f"storyboard:{run.id}", run.reserve_cents, kind="storyboard"
+    )
     run.reservation_id = reservation.id
     db.add(run)
     log_event(

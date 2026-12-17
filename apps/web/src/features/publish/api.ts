@@ -1,3 +1,5 @@
+import { blobSHA256, saveZip } from "../video-tools/asset-video";
+
 interface Media {
   candidate_id: string;
   output_version_id: string;
@@ -28,6 +30,7 @@ export interface Plan extends Media {
 
 type Draft = Pick<Plan, "candidate_id" | "previous_id" | "account" | "title" | "hashtags" | "product_url" | "scheduled_at">;
 export type Outcome = "success" | "failed" | "timeout";
+export type Resolution = "confirmed_sent" | "retry_allowed";
 export interface Attempt {
   attempt_id: string;
   plan_id: string;
@@ -35,8 +38,8 @@ export interface Attempt {
   row: number;
   video_sha256: string;
   caption_sha256: string;
-  status: "exported" | "simulated" | "failed" | "needs_review";
-  receipts: { id: string; outcome: Outcome; created_at: string; reason: string }[];
+  status: "exported" | "simulated" | "failed" | "needs_review" | Resolution;
+  receipts: { id: string; outcome: Outcome | Resolution; created_at: string; reason: string }[];
 }
 
 export interface Batch {
@@ -68,22 +71,18 @@ export function publishApi(projectId: string, call: Call) {
       const blob = await call<Blob>(base + "/plans/" + plan.id + "/video", { signal }, "mp4");
       if (!crypto.subtle) throw new Error("请使用 HTTPS 或 localhost 校验成片。");
       if (!blob.size || blob.size !== plan.video_size) throw new Error("视频大小不一致，请返回成片审核。");
-      const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
-      const sha = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("");
+      const sha = await blobSHA256(blob);
       if (sha !== plan.video_sha256) throw new Error("成片摘要不一致，请返回成片审核。");
       return blob;
     },
     pack: (key: string, plan_ids: string[]) => post<Batch>("/exports", key, { plan_ids }),
-    download: async (batch: Batch) => {
-      const blob = await call<Blob>(base + "/exports/" + batch.id + "/download", {}, "zip");
-      if (!blob.size) throw new Error("交接包为空。");
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "DraftPilot-" + batch.id + ".zip";
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
-    },
+    download: (batch: Batch, preferDisk = true) => saveZip(
+      "DraftPilot-" + batch.id + ".zip",
+      () => call<Response>(base + "/exports/" + batch.id + "/download", {}, "zip"),
+      preferDisk,
+    ),
+    resolve: (key: string, item: Attempt, outcome: Resolution, reason: string) =>
+      post<Attempt>("/attempts/" + item.attempt_id + "/resolve", key, { outcome, reason }),
     simulate: (key: string, item: Attempt, outcome: Outcome) =>
       post<Attempt>("/attempts/" + item.attempt_id + "/receipts", key, {
         plan_id: item.plan_id, video_sha256: item.video_sha256, caption_sha256: item.caption_sha256, outcome,

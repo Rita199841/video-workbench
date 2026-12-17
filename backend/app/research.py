@@ -1,6 +1,7 @@
 """Manual evidence tied to an exact project video. No network retrieval or inference."""
 
 from datetime import UTC, datetime
+from hashlib import sha256
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -32,7 +33,17 @@ class StrictInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+def source_key(url: str) -> str:
+    """Hash a Pydantic-canonical URL. Keep identity parameters and their original escapes."""
+    base, _, query = url.partition("#")[0].partition("?")
+    params = [p for p in query.split("&") if p and not p.lower().startswith("utm_")]
+    params.sort(key=lambda p: p.partition("=")[0])  # stable for repeated keys
+    canonical = base + ("?" + "&".join(params) if params else "")
+    return sha256(canonical.encode()).hexdigest()
+
+
 class Source(StrictInput):
+    source_type: Literal["viral_pool", "manual_url"] = "manual_url"
     # M1 stores HttpUrl in ASCII. One Unicode character may expand to 12 bytes of escapes.
     source_url: Annotated[AnyHttpUrl, UrlConstraints(max_length=2083 * 12)]
     asset_version_id: UUID | None = None
@@ -48,6 +59,7 @@ class Source(StrictInput):
 
 
 class ItemView(Source):
+    source_key: str
     id: UUID
     project_id: UUID
     status: Literal["waiting_input", "ready_for_annotation"]
@@ -58,6 +70,8 @@ def view(row: ResearchItem) -> ItemView:
         id=row.id,
         project_id=row.project_id,
         source_url=row.source_url,
+        source_type=row.source_type,
+        source_key=row.source_key,
         asset_version_id=row.asset_version_id,
         status="ready_for_annotation" if row.asset_version_id else "waiting_input",
     )
@@ -65,9 +79,16 @@ def view(row: ResearchItem) -> ItemView:
 
 @router.get("/projects/{project_id}/research-items")
 def items(
-    db: DB, member: Access, limit: Limit = 50, offset: Offset = 0, waiting_only: bool = False
+    db: DB,
+    member: Access,
+    limit: Limit = 50,
+    offset: Offset = 0,
+    waiting_only: bool = False,
+    asset_version_id: UUID | None = None,
 ) -> list[ItemView]:
     query = select(ResearchItem).where(ResearchItem.project_id == member.project_id)
+    if asset_version_id is not None:
+        query = query.where(ResearchItem.asset_version_id == asset_version_id)
     if waiting_only:
         query = query.where(ResearchItem.asset_version_id.is_(None))
     rows = db.scalars(
@@ -78,43 +99,56 @@ def items(
 
 @router.post("/projects/{project_id}/research-items")
 def register(data: Source, db: DB, member: Access) -> ItemView:
+    require_editor(member)
     return register_source(data, db, member)
 
 
 def register_source(data: Source, db: Session, member: Member) -> ItemView:
     url = str(data.source_url)
+    key = source_key(url)
     pid = member.project_id
     # Serialize registration per project without upgrading concurrent upload FK locks.
     project = select(Project.id).where(Project.id == pid)
     db.execute(project.with_for_update(key_share=True))  # PostgreSQL FOR NO KEY UPDATE
     query = select(ResearchItem).where(
-        ResearchItem.project_id == pid, ResearchItem.source_url == url
+        ResearchItem.project_id == pid, ResearchItem.source_key == key
     )
     if data.asset_version_id:
         allowed = db.scalar(
-            select(AssetVersion.id)
-            .join(Asset)
+            select(Asset.reference_url)
+            .join(AssetVersion, AssetVersion.asset_id == Asset.id)
             .where(
                 AssetVersion.id == data.asset_version_id,
                 Asset.project_id == pid,
                 Asset.scope == "reference_only",
-                Asset.reference_url == url,
             )
         )
-        if not allowed:
+        if not allowed or source_key(allowed) != key:
             raise HTTPException(422, "请绑定当前项目中来源链接一致的参考 MP4。")
-        exact = db.scalar(query.where(ResearchItem.asset_version_id == allowed))
+        exact = db.scalar(query.where(ResearchItem.asset_version_id == data.asset_version_id))
         if exact:
             return view(exact)
-        row = db.scalar(query.where(ResearchItem.asset_version_id.is_(None)))
+        row = db.scalar(
+            query.where(ResearchItem.asset_version_id.is_(None)).order_by(
+                ResearchItem.created_at, ResearchItem.id
+            )
+        )
+        url = allowed  # Downstream source integrity checks use the exact bound asset URL.
     else:
         row = db.scalar(query.order_by(ResearchItem.created_at.desc(), ResearchItem.id))
         if row:
             return view(row)
     if row is None:
-        row = ResearchItem(project_id=pid, source_url=url, actor_id=member.user_id)
+        row = ResearchItem(
+            project_id=pid,
+            source_url=url,
+            source_key=key,
+            source_type=data.source_type,
+            actor_id=member.user_id,
+        )
         db.add(row)
     # Bind an empty item once. A replacement video gets a separate history.
+    row.source_url = url
     row.asset_version_id = data.asset_version_id
     db.flush()
     log_event(

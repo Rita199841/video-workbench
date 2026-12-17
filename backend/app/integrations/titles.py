@@ -201,7 +201,7 @@ def blockers(title: str, hashtags: list[str], forbidden: list[str]) -> list[str]
 
 
 def fact_issues(text: str, forbidden: list[str]) -> list[str]:
-    """Apply the same claim gates to source fragments, templates, and final copy."""
+    """Keep campaign, health and guarantee checks. Operators review ordinary specifications."""
     issues = []
     content = normalize(text)
     compact = _plain(content)
@@ -216,37 +216,29 @@ def fact_issues(text: str, forbidden: list[str]) -> list[str]:
     ):
         issues.append("补货或库存缺少依据。请改写")
     if re.search(
-        r"[$€£¥]|[0-9]\s*(?:%|元|折|块|刀|usd|dollars?|off)"
+        r"[$€£¥]|[0-9]\s*(?:元|折|块|刀|usd|dollars?|off)"
+        r"|(?:save|discount|立省|优惠)\s*\d+%|\d+%\s*(?:off|discount|优惠)"
         r"|[一二两三四五六七八九十]\s*折(?!叠|页|扇|纸|痕|弯|返)"
         r"|价格|降价|低价|原价|半价|特价|优惠|折扣|打折|促销|免费|包邮|立减|仅售"
         r"|(?<![a-z])(?:price[sd]?|deals?|sale|bogo|usd|dollars?)(?![a-z])"
         r"|买一送一|免邮|满减|限时|秒杀|清仓|特惠|优惠券|领券|立省|(?:只要|到手|仅需)\s*\d"
-        r"|promo(?:code)?|clearance|savings|\bfree\b|discount|coupon|half.off|save\s+\d|(?:only|just|under)\s*\d+\.\d+",
+        r"|promo(?:code)?|clearance|savings|(?<!-)\bfree\b|discount|coupon|half.off|save\s+\d|(?:only|just|under)\s*\d+\.\d+",
         content,
     ) or re.search(
         r"\d+(?:percent)?off|onsale|freeshipping|hotdeal|lowestprice|折扣|半价|价格", compact
     ):
         issues.append("价格或优惠缺少依据。请改写")
     if re.search(
-        r"适合所有|适合任何|适配|适用|兼容|通用|规格|尺寸|英寸|厘米|毫升|盎司|千克"
-        r"|(?<![a-z])(?:fits?|fitting|size[ds]?|compatible|universal|dimensions?)(?![a-z])"
-        r"|[零一二三四五六七八九十百两\d]+\s*(?:档|升|层|瓦|米|公分|毫升|小时|公斤|斤|度)"
-        r"|\d[\s-]*(?:levels?|lit(?:er|re)s?|gallons?|watts?|hours?|hrs?|mah|volts?|grams?|inches)\b"
-        r"|\d[\s-]*(?:x|\u00d7|\*|in(?:ch(?:es)?)?|cm|mm|oz|ml|[\"″]|w|kg|lbs?|ft)(?![a-z])",
-        content,
-    ) or re.search(r"fitsall|fitsany|onesize|compatiblewith|playpensize|适配|兼容|尺寸", compact):
-        issues.append("适配或规格缺少依据。请改写")
-    if re.search(
         r"治愈|治好|治疗|预防|治近视|改善视力|视力保护|保护视力|护眼|不伤眼|缓解|消除疲劳|"
         r"助眠|改善睡眠|安眠|杀菌|抑菌|抗菌|排毒|减肥|消炎|止痛|防病|包治|疗效|无毒|"
-        r"绝对|百分百|永久|保证|零风险|防漏|防滑|最[佳好]|第一名|亲测|回购|用过|"
+        r"绝对|百分百|永久|保证|零风险|最[佳好]|第一名|亲测|回购|用过|"
         r"\b(?:cures?|heals?|treats?|prevents?|relieves?|guarantee\w*|clinically|"
-        r"proven|medically|safe(?:st)?|best|perfect|leakproof|antibacterial|miracle|"
+        r"proven|medically|safe(?:st)?|best|perfect|antibacterial|miracle|"
         r"doctor.recommended|improve[sd]?|eliminate[sd]?|reduce[sd]?|protects?)\b",
         content,
     ) or re.search(
         r"eyecare|eyesafe|eyestrain|protectsyour|painfree|painrelief|weightloss|"
-        r"leakproof|nonslip|slipproof|no(?:more)?leaks|antibacterial|guaranteed|better(?:sleep|vision)",
+        r"antibacterial|guaranteed|better(?:sleep|vision)",
         compact,
     ):
         issues.append("功效或保证性说法缺少依据。请改写")

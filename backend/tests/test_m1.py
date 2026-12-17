@@ -28,7 +28,8 @@ def test_membership_and_logout(workspace):
     assert (
         c.put(base + "/members", headers=owner, json={**grant, "role": "editor"}).status_code == 204
     )
-    assert c.put(budget, headers=guest, json={"limit_cents": 500}).status_code == 200
+    assert c.put(budget, headers=guest, json={"limit_cents": 500}).status_code == 403
+    assert c.put(budget, headers=owner, json={"limit_cents": 500}).status_code == 200
     remove = f"{base}/members/{name}"
     assert c.delete(remove, headers=guest).status_code == 403
     assert c.delete(remove, headers=owner).status_code == 204
@@ -73,7 +74,9 @@ def test_reservations_charges_and_audit(workspace):
         "reserved_cents": 500,
         "available_cents": 900,
         "confirmed_cents": 200,
+        "estimated_cents": 0,
         "pending_count": 1,
+        "pending_by_kind": {"manual": 1},
     }
     with session() as db:
         actions = list(
@@ -82,11 +85,14 @@ def test_reservations_charges_and_audit(workspace):
         assert actions.count("charge.recorded") == 2 and actions.count("budget.reserved") == 1
 
 
-def test_ticket_permissions_rechecked(workspace):
+@pytest.mark.parametrize("scope", ["internal_original", "reference_only"])
+def test_ticket_permissions_rechecked(workspace, scope):
     c, owner, guest, name, pid, _ = workspace
     members = f"projects/{pid}/members"
     c.put(members, json={"username": name, "role": "editor"}, headers=owner)
     data = {"name": "sample.mp4", "project_id": pid, "scope": "internal_original", "size_bytes": 4}
+    if scope == "reference_only":
+        data.update(scope=scope, reference_url="https://example.invalid/demo")
     ticket = c.post("uploads", headers=guest, json=data).json()["id"]
     url = f"uploads/{ticket}/content"
     headers = {**guest, "Content-Type": "video/mp4"}
@@ -104,8 +110,10 @@ def test_upload_scope_and_bad_content(workspace):
     c.put(f"projects/{pid}/members", json={"username": name, "role": "member"}, headers=owner)
     assert c.post("uploads", headers=guest, json=data).status_code == 403
     data["scope"] = "reference_only"
-    assert c.post("uploads", headers=guest, json=data).status_code == 422
+    assert c.post("uploads", headers=owner, json=data).status_code == 422
     data["reference_url"] = "https://example.org/source"
+    assert c.post("uploads", headers=guest, json=data).status_code == 403
+    c.put(f"projects/{pid}/members", json={"username": name, "role": "editor"}, headers=owner)
     ticket = c.post("uploads", headers=guest, json=data).json()["id"]
     finish = f"uploads/{ticket}/complete"
     assert c.post(finish, headers=guest).status_code == 409
@@ -208,7 +216,7 @@ def test_cost_review_and_correction(workspace):
         assert events[1].details["reason"] == "receipt"
 
 
-def test_pending_blocks_new_reservations_until_reconciled(workspace):
+def test_pending_manual_only_blocks_manual_reservations_until_reconciled(workspace):
     c, owner, guest, _, pid, session = workspace
     base = f"projects/{pid}"
     c.put(base + "/cost-budget", headers=owner, json={"limit_cents": 800})
@@ -223,6 +231,7 @@ def test_pending_blocks_new_reservations_until_reconciled(workspace):
         with pytest.raises(HTTPException) as blocked:
             reserve(db, member, "new", 500)
         assert blocked.value.status_code == 409
+        assert reserve(db, member, "analysis:sample", 100, kind="analysis").amount_cents == 100
     review = f"cost-entries/{row['id']}/reconcile"
     body = {
         "request_key": "verify",

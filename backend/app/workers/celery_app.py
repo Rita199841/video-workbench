@@ -1,4 +1,5 @@
 from celery import Celery
+from kombu import Queue
 
 from app.core.config import get_settings
 
@@ -15,6 +16,15 @@ celery_app.conf.update(
     result_serializer="json",
     accept_content=["json"],
     result_expires=300,
+    task_create_missing_queues=False,
+    task_queues=tuple(
+        Queue(q, routing_key=q) for q in ("video-workbench", "track_a_mix", "hypit_render")
+    ),
+    task_routes={
+        "video_workbench.track_a_mix.execute": {"queue": "track_a_mix"},
+        "video_workbench.render.execute": {"queue": "hypit_render"},
+    },
+    worker_prefetch_multiplier=1,
     task_default_queue="video-workbench",
     beat_schedule={
         "recover-track-a-mixes": {

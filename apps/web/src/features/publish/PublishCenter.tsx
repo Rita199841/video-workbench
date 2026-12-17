@@ -1,6 +1,6 @@
 import { Alert, App, Button, Checkbox, Input, Modal, Spin, Tabs } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { canEdit, products } from "../video-tools/host-adapter";
+import { canEdit } from "../video-tools/host-adapter";
 import type { LiveSession } from "../video-tools/live-host";
 import type { Project } from "../video-tools/types";
 import type { Attempt, Batch, Overview, Plan } from "./api";
@@ -16,7 +16,7 @@ interface Props {
 }
 
 type Action = { type: "write"; previous?: Plan; candidateId?: string }
-  | { type: "confirm"; plan: Plan }
+  | { type: "confirm" | "preview"; plan: Plan }
   | { type: "export"; plans: Plan[] }
   | { type: "simulate"; item: Attempt; plan: Plan };
 
@@ -36,7 +36,7 @@ function Workspace({ project, session, candidateId, close }: Omit<Props, "disabl
   const api = useMemo(() => session.publishing(project.id), [session, project.id]);
   const editor = canEdit(project.role);
   const { message } = App.useApp();
-  const product = products[project.product].name;
+  const product = project.product;
   const [data, setData] = useState<Overview>();
   const [tab, setTab] = useState("plans");
   const [search, setSearch] = useState("");
@@ -114,13 +114,14 @@ function Workspace({ project, session, candidateId, close }: Omit<Props, "disabl
   const byId = new Map(plans.map(p => [p.id, p]));
   const live = plans.filter(p => p.status !== "superseded");
   const history = plans.filter(p => p.status === "superseded");
+  const canRetry = (item?: Attempt) => item?.status === "failed" || item?.status === "retry_allowed";
   const attempts = new Map<string, Attempt>();
   for (const batch of batches) for (const item of batch.items) {
     const prior = attempts.get(item.plan_id);
-    if (!prior || prior.status === "failed" || item.status === "needs_review") attempts.set(item.plan_id, item);
+    if (!prior || canRetry(prior) || item.status === "needs_review") attempts.set(item.plan_id, item);
   }
   const ready = (plan: Plan) => plan.status === "confirmed" && !plan.blockers.length &&
-    (!attempts.has(plan.id) || attempts.get(plan.id)?.status === "failed");
+    (!attempts.has(plan.id) || canRetry(attempts.get(plan.id)));
   const eligible = live.filter(ready);
   const chosen = eligible.filter(p => picked.includes(p.id));
   const visible = live.filter(p => (p.account + " " + p.label + " " + p.title).toLowerCase().includes(search.trim().toLowerCase()));
@@ -151,6 +152,8 @@ function Workspace({ project, session, candidateId, close }: Omit<Props, "disabl
           <strong>{plan.title}</strong>
           <span className="pub-tags">{plan.hashtags.join(" ")}</span>
         </div>
+        {!old && plan.status !== "stale" && (!editor || plan.status === "confirmed") && <Button size="small" disabled={busy}
+          onClick={() => open({ type: "preview", plan })}>预览成片</Button>}
         {!old && editor && <div className="vt-inline">
           {source && <Button size="small" disabled={busy}
             onClick={() => open({ type: "write", previous: plan, candidateId: source.candidate_id })}>修订计划</Button>}
@@ -158,6 +161,8 @@ function Workspace({ project, session, candidateId, close }: Omit<Props, "disabl
             onClick={() => open({ type: "confirm", plan })}>G3 确认</Button>}
         </div>}
       </div>
+      {!old && (!source || source.candidate_id !== plan.candidate_id) &&
+        <p className="vt-muted">当前预选已变更。本计划仍使用创建时的成片和文案。</p>}
       {!!plan.blockers.length && <p className="pub-warning">{plan.blockers.join(" · ")}</p>}
       <details>
         <summary>商品链接与版本记录 · {plan.root_id.slice(0, 8)}</summary>
@@ -199,7 +204,7 @@ function Workspace({ project, session, candidateId, close }: Omit<Props, "disabl
               <Button disabled={busy || !chosen.length} onClick={() => open({ type: "export", plans: chosen })}>批量导出 ZIP</Button>
             </div>}
           </div>
-          {!data.sources.length && <p className="vt-muted">请先在 A 线混剪或 B 线复刻通过 G2、选定成片，再到标题库预选标题。</p>}
+          {!data.sources.length && <p className="vt-muted">如需新建计划，请先在 A 线混剪或 B 线复刻通过 G2、选定成片，再到标题库预选标题。</p>}
           {visible.map(planCard)}
           {!visible.length && <p className="vt-muted">{search ? "没有匹配的计划。" :
             "暂无计划。同一成片可为不同账号分别设定文案和排期。"}</p>}
@@ -213,6 +218,7 @@ function Workspace({ project, session, candidateId, close }: Omit<Props, "disabl
         </>}
         {editor && action?.type === "write" && <PlanEditor {...dialog} sources={data.sources} product={product}
           initial={action.candidateId} previous={action.previous} />}
+        {action?.type === "preview" && <ConfirmPlan {...dialog} plan={action.plan} product={product} readOnly />}
         {editor && action?.type === "confirm" && <ConfirmPlan {...dialog} plan={action.plan} product={product} />}
         {editor && action?.type === "export" && <ExportDialog {...dialog} plans={action.plans} />}
         {editor && action?.type === "simulate" && <ReceiptDialog {...dialog} item={action.item} plan={action.plan} />}

@@ -5,7 +5,6 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable
 from itertools import chain, groupby
 
-from .title_generation import PRODUCT_NAMES
 from .titles import _keywords, normalize
 
 # Dice on character pairs catches punctuation, casing and small wording edits in
@@ -94,7 +93,7 @@ def rank_history(
     for i, text in enumerate(sources):
         for word in _keywords(text):
             segments[word].append(i)
-    product_terms = _keywords(product) | _keywords(PRODUCT_NAMES.get(product, ""))
+    product_terms = _keywords(product)
     ranked = []
     for row in history:
         key = normalize(row["title"])

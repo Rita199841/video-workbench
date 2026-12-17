@@ -71,12 +71,13 @@ def test_no_default_story_or_cross_product():
             segment(3, "Restocked today"),
             segment(4, "Desk cup"),
         ],
+        conflicting_terms=["cup"],
     )
     assert not gen.generate_pool("lamp", [], [], [], [])
-    assert gen.product_issues("lamp", "Cup lid", [])
-    assert gen.product_issues("lamp", "书桌", ["#travelmug"])
-    assert gen.product_issues("cup", "折叠台灯", ["#coffee"])
-    assert not gen.product_issues("cup", "拧紧杯盖", ["#cup"])
+    assert gen.product_issues("lamp", "Cup lid", [], ["cup"])
+    assert gen.product_issues("lamp", "书桌", ["#travelmug"], ["travelmug"])
+    assert gen.product_issues("cup", "折叠台灯", ["#coffee"], ["台灯"])
+    assert not gen.product_issues("cup", "拧紧杯盖", ["#cup"], ["台灯"])
     points = gen.extract_points("journal", [], [segment(1, "Students at the desk")])
     pool = gen.generate_pool("journal", points, [], [], [])
     assert any("journal" in item["title"] for item in pool)
@@ -184,7 +185,7 @@ def test_custom_template_needs_slot_evidence_and_tracks_version():
         "hook_family": "直述描述型",
     }
     points = gen.extract_points("lamp", [], [segment(1, "在图书馆看书")])
-    pool = gen.generate_pool("lamp", points, [pattern], [], [])
+    pool = gen.generate_pool("台灯", points, [pattern], [], [])
     assert pool[0]["title"] == "图书馆里的台灯"
     assert pool[0]["template_id"] == "demo" and pool[0]["template_version"] == "upload-A"
     assert pool[0]["point"]["quote"] == "在图书馆看书"
@@ -235,10 +236,6 @@ def test_tag_rotation_never_invents_unrelated_audiences_brands_or_platforms():
         "限量新品",
         "仅需9元",
         "Buy now $9",
-        "Fits all",
-        "20 cm",
-        "两档可调",
-        "24 hours",
         "临床证明保护视力",
         "Prevents eye strain",
         "永久防漏",

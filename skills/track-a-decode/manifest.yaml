@@ -1,0 +1,10 @@
+name: track-a-decode
+version: 1.0.0
+description: 按项目词表和参考片证据生成逐段归因草稿，记录混剪所缺素材和可行的交接方向。
+track: a
+model_slot: vision_analyst
+requires_gate: G1
+input_schema: schema.json#/input_schema
+output_schema: schema.json#/output_schema
+prompt_file: SKILL.md
+references: []

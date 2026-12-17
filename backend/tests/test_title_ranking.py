@@ -93,7 +93,7 @@ def test_product_rotation_usage_and_repeated_source_text():
         _work(5, "书桌整理"),
         _work(6, "书桌布置", gmv=250),
     ]
-    matches = rank.rank_history(history, ["书桌"], [], "lamp", {"书桌与窗台": 4}, limit=6)
+    matches = rank.rank_history(history, ["书桌"], [], "台灯", {"书桌与窗台": 4}, limit=6)
     assert [r["reference_id"] for r in matches] == ["ref-2", "ref-3", "ref-6", "ref-4", "ref-1"]
 
 

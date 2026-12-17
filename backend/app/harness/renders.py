@@ -7,11 +7,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
-from typing import Literal
+from typing import BinaryIO, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import select
@@ -19,13 +18,13 @@ from sqlalchemy.orm import Session
 
 from app import assets, research
 from app.auth import DB, Account, log_event, membership, require_editor
-from app.core.config import PROJECT_ROOT
+from app.core.config import PROJECT_ROOT, get_settings
 from app.harness import paid, render_audio, storyboard
 from app.harness.analysis_schema import Approval, Input, Timestamp
 from app.harness.story_schema import Plan
 from app.integrations import hypit
 from app.integrations.storage import StorageAdapter
-from app.media_response import PRIVATE, media_response
+from app.media_response import PRIVATE, checked_copy, media_response
 from app.models import AssetVersion, Member, RenderReview, RenderRun, StoryboardRun, now
 
 router = APIRouter(tags=["hypit-render"])
@@ -33,9 +32,9 @@ PATH = "/storyboards/{run_id}/renders"
 QUEUE_TTL = timedelta(minutes=15)
 RUN_TTL = timedelta(minutes=30)
 FILES = {
-    "video": ("final.mp4", 64 * 1024**2),
+    "video": ("final.mp4", None),
     "svml": ("main.svml", 1024**2),
-    "project": ("project.zip", 832 * 1024**2),
+    "project": ("project.zip", None),
 }
 logger = logging.getLogger(__name__)
 
@@ -205,7 +204,7 @@ def enqueue(render_id: UUID) -> None:
     from app.workers.tasks import render_storyboard
 
     try:
-        render_storyboard.apply_async(args=[str(render_id)], queue="hypit_render", retry=False)
+        render_storyboard.apply_async(args=[str(render_id)], retry=False)
     except Exception:
         logger.warning("Render %s remains queued. Check broker availability.", render_id)
 
@@ -368,6 +367,15 @@ def _key(project: UUID, output: UUID, kind: str) -> str:
     return f"projects/{project}/deliveries/{output}/{FILES[kind][0]}"
 
 
+def _limit(kind: str) -> int:
+    if kind == "video":
+        return get_settings().output_bytes
+    if kind == "project":
+        # The editable package contains up to 24 source clips and ancillary files.
+        return 24 * get_settings().upload_bytes + 64 * 1024**2
+    return FILES[kind][1]
+
+
 def _archive(
     store: StorageAdapter, folder: Path, project: UUID, output: UUID, frames: int, word_count: int
 ) -> dict:
@@ -379,7 +387,8 @@ def _archive(
     ):
         raise ValueError("Missing voiced render receipt")
     result = {"local_requests": checks["local_requests"], "provider_requests": 0}
-    for kind, (name, limit) in FILES.items():
+    for kind, (name, _) in FILES.items():
+        limit = _limit(kind)
         path = folder / name
         if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= limit:
             raise ValueError("Invalid render output")
@@ -388,10 +397,9 @@ def _archive(
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
             stream.seek(0)
             store.put(key, stream)
-        with store.open(key) as stream:
-            if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
-                raise ValueError("Delivery verification failed")
-        result[kind] = {"sha256": digest, "size": path.stat().st_size}
+        size = path.stat().st_size
+        checked_copy(store, key, size, digest)
+        result[kind] = {"sha256": digest, "size": size}
     return result
 
 
@@ -462,7 +470,8 @@ def execute(db: Session, store: StorageAdapter, render_id: UUID) -> None:
             paths = {}
             for i, (vid, clip) in enumerate(sources.items()):
                 path = Path(tmp) / f"source-{i}.mp4"
-                path.write_bytes(assets.read_original(store, clip))
+                with path.open("wb") as dest:
+                    assets.copy_original(store, clip, dest)
                 paths[vid] = path
             reason = "本地编译或渲染失败。请检查 Hypit、Chrome、字体和媒体工具。"
             folder = Path(tmp) / "edit"
@@ -566,13 +575,13 @@ def _artifact(db: Session, account: Account, rid: UUID, kind: str) -> tuple[str,
     return _key(row.project_id, row.output_version_id, kind), row.artifacts[kind]
 
 
-def _read(store: StorageAdapter, key: str, meta: dict, kind: str) -> bytes:
+def _read(
+    store: StorageAdapter, key: str, meta: dict, kind: str, target: BinaryIO | None = None
+) -> None:
     try:
-        if 0 < meta["size"] <= FILES[kind][1]:
-            with store.open(key) as stream:
-                data = stream.read(meta["size"] + 1)
-            if len(data) == meta["size"] and hashlib.sha256(data).hexdigest() == meta["sha256"]:
-                return data
+        if 0 < meta["size"] <= _limit(kind):
+            checked_copy(store, key, meta["size"], meta["sha256"], target)
+            return
     except (OSError, ValueError):
         pass
     raise HTTPException(409, "产物不完整或不可读。")
@@ -593,7 +602,7 @@ def _binary(media_type: str) -> dict:
 )
 def video(rid: UUID, db: DB, account: Account, store: assets.Store, request: Request) -> Response:
     key, meta = _artifact(db, account, rid, "video")
-    return media_response(request, _read(store, key, meta, "video"), "video/mp4")
+    return media_response(request, lambda out: _read(store, key, meta, "video", out))
 
 
 @router.get(
@@ -603,45 +612,24 @@ def video(rid: UUID, db: DB, account: Account, store: assets.Store, request: Req
 )
 def svml(rid: UUID, db: DB, account: Account, store: assets.Store) -> Response:
     key, meta = _artifact(db, account, rid, "svml")
-    return Response(
-        _read(store, key, meta, "svml"),
-        media_type="application/octet-stream",
-        headers={**PRIVATE, "Content-Disposition": 'attachment; filename="main.svml"'},
+    return media_response(
+        None,
+        lambda out: _read(store, key, meta, "svml", out),
+        "application/octet-stream",
+        disposition='attachment; filename="main.svml"',
     )
 
 
 @router.get(
     "/renders/{rid}/project",
-    response_class=StreamingResponse,
+    response_class=Response,
     responses={200: _binary("application/zip")},
 )
-def bundle(rid: UUID, db: DB, account: Account, store: assets.Store) -> StreamingResponse:
+def bundle(rid: UUID, db: DB, account: Account, store: assets.Store) -> Response:
     key, meta = _artifact(db, account, rid, "project")
-    # Project packs can contain multiple source files. Verify and stream the same handle.
-    stream = None
-    try:
-        stream = store.open(key)
-        if not 0 < meta["size"] <= FILES["project"][1] or (
-            hashlib.file_digest(stream, "sha256").hexdigest() != meta["sha256"]
-        ):
-            raise ValueError
-        stream.seek(0)
-    except (OSError, ValueError):
-        if stream:
-            stream.close()
-        raise HTTPException(409, "工程包不完整或不可读。") from None
-
-    def chunks():
-        with stream:
-            while chunk := stream.read(256 * 1024):
-                yield chunk
-
-    return StreamingResponse(
-        chunks(),
-        media_type="application/zip",
-        headers={
-            **PRIVATE,
-            "Content-Length": str(meta["size"]),
-            "Content-Disposition": 'attachment; filename="hypit-project.zip"',
-        },
+    return media_response(
+        None,
+        lambda out: _read(store, key, meta, "project", out),
+        "application/zip",
+        disposition='attachment; filename="hypit-project.zip"',
     )

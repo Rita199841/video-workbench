@@ -12,6 +12,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -39,6 +40,9 @@ class LoginSession(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+PACK_JSON = JSON().with_variant(JSONB(), "postgresql")
+
+
 class Project(Identity, Base):
     __tablename__ = "projects"
     name: Mapped[str]
@@ -46,6 +50,15 @@ class Project(Identity, Base):
     product: Mapped[str]
     claims: Mapped[list[str]] = mapped_column(JSON)
     forbidden: Mapped[list[str]] = mapped_column(JSON)
+    pack_config: Mapped[dict] = mapped_column(PACK_JSON, default=dict, server_default="{}")
+
+    @property
+    def banned_words(self) -> list[str]:
+        return list(dict.fromkeys([*self.forbidden, *self.pack_config.get("banned_words", [])]))
+
+    @property
+    def conflicting_terms(self) -> list[str]:
+        return self.pack_config.get("conflicting_terms", [])
 
 
 class Member(Base):
@@ -80,12 +93,18 @@ class CostEntry(Identity, Base):
     __table_args__ = (
         UniqueConstraint("project_id", "event_key"),
         CheckConstraint("amount_cents IS NULL OR amount_cents >= 0"),
+        CheckConstraint(
+            "NOT estimated OR (amount_cents IS NOT NULL AND run_kind IS NOT NULL)",
+            name="ck_cost_estimate",
+        ),
     )
     project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"))
     actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     event_key: Mapped[str]
     tool: Mapped[str]
     evidence: Mapped[str]
+    run_kind: Mapped[str | None]
+    estimated: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     reported_cents: Mapped[int | None] = mapped_column(BigInteger)
     revision: Mapped[int] = mapped_column(default=0)
     amount_cents: Mapped[int | None] = mapped_column(BigInteger)
@@ -99,7 +118,7 @@ class Upload(Identity, Base):
     name: Mapped[str]
     scope: Mapped[str]
     reference_url: Mapped[str | None]
-    size_bytes: Mapped[int]
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
     sha256: Mapped[str | None]
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
@@ -118,14 +137,23 @@ class AssetVersion(Identity, Base):
     asset_id: Mapped[UUID] = mapped_column(ForeignKey("assets.id"), index=True)
     upload_id: Mapped[UUID] = mapped_column(ForeignKey("uploads.id"), unique=True)
     storage_key: Mapped[str] = mapped_column(unique=True)
+    proxy_720: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     sha256: Mapped[str]
-    size_bytes: Mapped[int]
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
     duration_ms: Mapped[int]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 class ResearchItem(Identity, Base):
     __tablename__ = "research_items"
+    __table_args__ = (
+        CheckConstraint(
+            "source_type IN ('manual_url','viral_pool')", name="ck_research_source_type"
+        ),
+        Index("ix_research_source_key", "project_id", "source_key"),
+    )
+    source_type: Mapped[str] = mapped_column(default="manual_url", server_default="manual_url")
+    source_key: Mapped[str]
     project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
     actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     source_url: Mapped[str]
@@ -221,7 +249,7 @@ class TrackAMix(Identity, Base):
     error: Mapped[str | None]
     output_version_id: Mapped[UUID | None] = mapped_column(unique=True)
     actual_frames: Mapped[list[int]] = mapped_column(JSON, default=list)
-    mp4_size: Mapped[int | None]
+    mp4_size: Mapped[int | None] = mapped_column(BigInteger)
     mp4_sha256: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -243,7 +271,7 @@ class AuditEvent(Identity, Base):
 
 
 class PaidAttempt(Identity):
-    """One project reservation and, after dispatch, at most one pending charge."""
+    """One project reservation and, after dispatch, at most one charge."""
 
     project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"))
     actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
@@ -522,6 +550,7 @@ class PublishPlan(Identity, Base):
     candidate_id: Mapped[UUID] = mapped_column(ForeignKey("title_candidates.id"))
     output_version_id: Mapped[UUID]
     account_key: Mapped[str]
+    video_storage_key: Mapped[str]
     snapshot: Mapped[dict] = mapped_column(JSON)
     digest: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -546,7 +575,9 @@ class PublishAttempt(Identity, Base):
         UniqueConstraint("batch_id", "row", name="uq_publish_row"),
         UniqueConstraint("batch_id", "plan_id", name="uq_publish_batch_plan"),
         CheckConstraint(
-            "status IN ('exported','simulated','failed','needs_review')", name="ck_publish_attempt"
+            "status IN ('exported','simulated','failed','needs_review',"
+            "'confirmed_sent','retry_allowed')",
+            name="ck_publish_attempt",
         ),
     )
     batch_id: Mapped[UUID] = mapped_column(ForeignKey("publish_batches.id"))
@@ -562,3 +593,36 @@ class PublishReceipt(Identity, Base):
     reported: Mapped[dict] = mapped_column(JSON)
     reason: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class OrchestratorRun(Identity, Base):
+    __tablename__ = "orchestrator_runs"
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
+    goal: Mapped[str]
+    status: Mapped[str]
+    current_gate: Mapped[str | None]
+    pack_snapshot: Mapped[dict] = mapped_column(PACK_JSON, default=dict)
+    context_json: Mapped[dict] = mapped_column(PACK_JSON, default=dict)
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class OrchestratorStep(Identity, Base):
+    __tablename__ = "orchestrator_steps"
+    __table_args__ = (
+        UniqueConstraint("run_id", "step_key", name="uq_orchestrator_step_key"),
+        CheckConstraint("executor_type IN ('skill','api')", name="ck_orchestrator_executor"),
+        CheckConstraint("cost_cents >= 0", name="ck_orchestrator_cost"),
+    )
+    run_id: Mapped[UUID] = mapped_column(ForeignKey("orchestrator_runs.id"))
+    step_key: Mapped[str]
+    executor_type: Mapped[str]
+    executor_name: Mapped[str]
+    status: Mapped[str]
+    input_ref: Mapped[str | None]
+    output_ref: Mapped[str | None]
+    cost_cents: Mapped[int | None] = mapped_column(BigInteger)
+    error_message: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)

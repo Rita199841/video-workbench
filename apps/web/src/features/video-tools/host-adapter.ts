@@ -3,11 +3,6 @@ import type {
   SwapInput, UsageScope, VideoToolsHost,
 } from "./types";
 
-export const products = {
-  lamp: { name: "便携台灯", claims: ["三档调光", "可折叠灯臂"], forbidden: ["治近视", "医疗级护眼"] },
-  cup: { name: "保温随行杯", claims: ["旋拧杯盖", "双层杯身"], forbidden: ["永久保温", "绝对防漏"] },
-};
-
 export const scopes: Record<UsageScope, string> = {
   reference_only: "仅供参考",
   licensed_editable: "授权可编辑",
@@ -28,8 +23,6 @@ export function validUrl(value: string) {
 }
 
 function sampleProject(id: string, name: string, product: Product, role: Role, availableCents: number): Project {
-  const lamp = product === "lamp";
-  const facts = products[product];
   const clip = (key: string, title: string, scope: UsageScope, durationSec: number): Asset => ({
     id: id + "-" + key, versionId: id + "-" + key + "-v1", projectId: id,
     name: title + ".mp4", scope, durationSec,
@@ -37,13 +30,13 @@ function sampleProject(id: string, name: string, product: Product, role: Role, a
 
   return {
     id, name, role, product, availableCents, scriptVersionId: id + "-script-v1",
-    claims: facts.claims, forbidden: facts.forbidden,
+    claims: [], forbidden: [], pack_config: {},
     assets: [
-      { ...clip("ref", lamp ? "桌面好物分享" : "通勤好物分享", "reference_only", 15),
+      { ...clip("ref", "参考视频", "reference_only", 15),
         referenceUrl: "https://example.com/videos/" + id },
-      clip("scene", lamp ? "书桌阅读场景" : "晨间通勤场景", "licensed_editable", 15),
-      clip("detail", lamp ? "触控开关特写" : "旋拧杯盖特写", "internal_original", 15),
-      clip("wide", lamp ? "台灯桌面全景" : "随行杯全景", "internal_original", 15),
+      clip("scene", "使用场景", "licensed_editable", 15),
+      clip("detail", "细节特写", "internal_original", 15),
+      clip("wide", "商品全景", "internal_original", 15),
     ],
   };
 }
@@ -127,8 +120,8 @@ function validateSwap(project: Project, input: SwapInput) {
 // One isolated mock per mounted tools layout. No file contents leave the browser.
 export function createMockHost(): VideoToolsHost {
   let projects = [
-    sampleProject("proj_lamp_01", "便携台灯商品演示", "lamp", "editor", 12800),
-    sampleProject("proj_cup_01", "保温随行杯演示", "cup", "member", 8650),
+    sampleProject("proj_demo_01", "商品演示项目", "演示商品", "editor", 12800),
+    sampleProject("proj_demo_02", "场景展示项目", "示例商品", "member", 8650),
   ];
   let runs: Run[] = [];
 
@@ -157,11 +150,12 @@ export function createMockHost(): VideoToolsHost {
     async load() {
       return { projects, runs };
     },
-    async createProject(name, product) {
+    async createProject(data) {
+      const { name, product } = data;
       if (!name.trim() || projects.some(item => item.name === name.trim())) {
         throw new Error("请输入未使用的项目名称。");
       }
-      const project = sampleProject(crypto.randomUUID(), name.trim(), product, "editor", 10000);
+      const project = { ...sampleProject(crypto.randomUUID(), name.trim(), product, "editor", 10000), ...data };
       projects = [...projects, project];
       return project;
     },

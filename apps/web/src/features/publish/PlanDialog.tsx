@@ -17,13 +17,14 @@ interface Frame extends DialogProps {
   save: () => void;
   children: ReactNode;
   width?: number;
+  readOnly?: boolean;
 }
 
-export function Dialog({ title, ok, ready, children, save, busy, error, cancel, width = 640 }: Frame) {
+export function Dialog({ title, ok, ready, children, save, busy, error, cancel, readOnly, width = 640 }: Frame) {
   return <Modal open centered width={width} title={title} okText={ok} cancelText="取消"
     closable={!busy} mask={{ closable: false }} keyboard={!busy} onCancel={cancel}
     confirmLoading={busy} okButtonProps={{ disabled: !ready || busy }} cancelButtonProps={{ disabled: busy }}
-    onOk={() => ready && !busy && save()}>
+    footer={readOnly ? null : undefined} onOk={() => !readOnly && ready && !busy && save()}>
     <div className="vt-drawer vt-stack pub-window">
       {children}
       {error && <Alert type="error" showIcon title={error} />}
@@ -149,7 +150,7 @@ export function PlanEditor({ sources, initial, previous, product, ...props }: Ed
 
 const checks = ["已核对最终视频和声音", "账号正确", "标题与商品事实相符", "标签正确", "商品链接对应本商品", "排期与时区正确"];
 
-export function ConfirmPlan({ plan, product, ...props }: DialogProps & { plan: Plan; product: string }) {
+export function ConfirmPlan({ plan, product, readOnly, ...props }: DialogProps & { plan: Plan; product: string; readOnly?: boolean }) {
   const { api, busy, submit } = props;
   const [url, setUrl] = useState("");
   const [playable, setPlayable] = useState(false);
@@ -176,10 +177,10 @@ export function ConfirmPlan({ plan, product, ...props }: DialogProps & { plan: P
       return "G3 已确认。可勾选本计划导出本地交接包。";
     });
   }
-  return <Dialog {...props} title={"G3 发布前确认 · 计划 v" + plan.version} ok="确认通过 G3" width={740} ready={ready} save={save}>
+  return <Dialog {...props} readOnly={readOnly} title={(readOnly ? "成片预览 · 计划 v" : "G3 发布前确认 · 计划 v") + plan.version} ok="确认通过 G3" width={740} ready={ready} save={save}>
     <div className="pub-preview">
       <div className="pub-player">
-        {url ? <video controls playsInline preload="auto" aria-label="G3 最终成片" src={url}
+        {url ? <video controls playsInline preload="auto" aria-label={readOnly ? "计划成片预览" : "G3 最终成片"} src={url}
           onLoadedData={() => setPlayable(true)} onError={() => setIssue("当前浏览器无法播放，暂不能确认。")} /> :
           !issue && <Spin />}
       </div>
@@ -193,10 +194,10 @@ export function ConfirmPlan({ plan, product, ...props }: DialogProps & { plan: P
       </div>
     </div>
     {issue && <Alert type="error" showIcon title={issue} />}
-    <div className="pub-columns">
+    {!readOnly && <><div className="pub-columns">
       {checks.map((label, i) => <Checkbox key={label} checked={!!marked[i]} disabled={busy || (!i && !playable)}
         onChange={e => setMarked(checks.map((_, j) => j === i ? e.target.checked : !!marked[j]))}>{label}</Checkbox>)}
     </div>
-    <p className="vt-muted">仅确认此版计划，可供本地导出。修改音画须返回 G2，修改计划需重新确认。</p>
+    <p className="vt-muted">仅确认此版计划，可供本地导出。修改音画须返回 G2，修改计划需重新确认。</p></>}
   </Dialog>;
 }

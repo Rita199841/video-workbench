@@ -16,7 +16,7 @@ from app.core.config import PROJECT_ROOT, get_settings
 from app.integrations.analysis_markdown import parse_analysis_markdown
 from app.integrations.media_signing import MediaSettings
 
-_MAX_MP4 = 32 * 1024 * 1024
+MAX_INLINE_MP4 = 32 * 1024 * 1024
 _MAX_RESPONSE = 1024 * 1024
 _TIMEOUT = 120
 _HOST = "model.swanyo.com"
@@ -151,7 +151,7 @@ _PROMPT = (
 def _body(data: bytes, duration_ms: int) -> bytes:
     if type(duration_ms) is not int or not 0 < duration_ms <= 300_000:
         raise CreativeAIError("请先校验视频时长。")
-    if len(data) > _MAX_MP4 or data[4:8] != b"ftyp":
+    if len(data) > MAX_INLINE_MP4 or data[4:8] != b"ftyp":
         raise CreativeAIError("仅支持已入库且不超过 32 MiB 的 MP4。")
     timing = {"duration_ms": duration_ms, "hook_end_ms": min(duration_ms, 3000)}
     parts = [

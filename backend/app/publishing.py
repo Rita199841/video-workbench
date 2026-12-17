@@ -4,6 +4,8 @@ import json
 from collections import defaultdict
 from datetime import datetime
 from hashlib import sha256
+from tempfile import TemporaryFile
+from typing import BinaryIO
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -13,7 +15,7 @@ from sqlalchemy.orm import Session
 from app import publish_media, titles
 from app import publish_schema as schema
 from app.assets import Store
-from app.auth import DB, Access, log_event
+from app.auth import DB, Access, log_event, require_editor
 from app.integrations import publish_pack as pack
 from app.integrations import title_generation
 from app.integrations import titles as rules
@@ -91,8 +93,10 @@ def _copy(project: Project, title: str, tags: list[str]) -> str:
     text = pack.caption(title, tags)
     # Keep joined emoji intact in the exact caption. Check words without joiners.
     title = title.replace("\u200d", "")
-    issues = rules.blockers(title, tags, project.forbidden)
-    issues.extend(title_generation.product_issues(project.product, title, tags))
+    issues = rules.blockers(title, tags, project.banned_words)
+    issues.extend(
+        title_generation.product_issues(project.product, title, tags, project.conflicting_terms)
+    )
     if issues:
         raise HTTPException(422, " ".join(issues))
     return sha256(text.encode()).hexdigest()
@@ -133,7 +137,7 @@ def _current(db: Session, project: Project, cid: UUID) -> tuple[TitleCandidate, 
 
 
 def _bind_selections(db: Session, pid: UUID, sources: dict[UUID, schema.Source]) -> None:
-    """Switching away and back must not silently revive an earlier G3."""
+    """Capture the selection events for provenance at creation only."""
     if not sources:
         return
     mix_runs = dict(
@@ -179,29 +183,23 @@ def _signature(plan: PublishPlan) -> str:
     )
 
 
-def _issues(
-    project: Project,
-    plan: PublishPlan,
-    source: schema.Source | None,
-    *,
-    scheduled=True,
-) -> list[str]:
-    if not source or source.output_version_id != plan.output_version_id:
-        return ["成片或预选标题已变化。请重新选择来源并审核。"]
-    if source.blockers:
-        return source.blockers
+def _integrity(plan: PublishPlan) -> None:
+    if plan.digest != _signature(plan):
+        raise HTTPException(409, "计划快照与确认摘要不一致。")
+    publish_media.check_snapshot(plan)
     s = plan.snapshot
-    if (
-        plan.digest != _signature(plan)
-        or source.video_sha256 != s["video_sha256"]
-        or source.video_size != s["video_size"]
-        or s["product"] != project.product
-        or s["selection"] != source.selection
-    ):
-        return ["成片、商品或预选记录已变化。请修订计划并重做 G3。"]
+    caption = pack.caption(s["title"], s["hashtags"])
+    if sha256(caption.encode()).hexdigest() != s["caption_sha256"]:
+        raise HTTPException(409, "文案摘要已变化。请修订计划。")
+
+
+def _issues(project: Project, plan: PublishPlan, *, scheduled=True) -> list[str]:
+    s = plan.snapshot
     try:
-        if _copy(project, s["title"], s["hashtags"]) != s["caption_sha256"]:
-            return ["文案摘要已变化。请修订计划。"]
+        _integrity(plan)
+        if s["product"] != project.product:
+            return ["项目商品已变化。请修订计划并重做 G3。"]
+        _copy(project, s["title"], s["hashtags"])
     except HTTPException as exc:
         return [str(exc.detail)]
     if scheduled and datetime.fromisoformat(s["scheduled_at"]) <= now():
@@ -209,12 +207,12 @@ def _issues(
     return []
 
 
-def _view(project: Project, plan: PublishPlan, sources: dict[UUID, schema.Source]) -> schema.Plan:
+def _view(project: Project, plan: PublishPlan) -> schema.Plan:
     issues = []
     if plan.superseded_at:
         status = "superseded"
     else:
-        issues = _issues(project, plan, sources.get(plan.candidate_id))
+        issues = _issues(project, plan)
         status = "stale" if issues else "confirmed" if plan.confirmed_at else "draft"
     return schema.Plan(
         id=plan.id,
@@ -244,17 +242,14 @@ def _sources(db: Session, project: Project) -> dict[UUID, schema.Source]:
         .order_by(TitleCandidate.created_at.desc())
     )
     sources = {row.id: _source(db, project, row, outputs[row.output_version_id]) for row in rows}
-    _bind_selections(db, project.id, sources)
     return sources
 
 
-def _verify(db: Session, project: Project, plan: PublishPlan, *, approved=False) -> TitleCandidate:
+def _verify(project: Project, plan: PublishPlan, *, approved=False) -> None:
     if plan.superseded_at or (approved and not plan.confirmed_at):
         raise HTTPException(409, "仅可使用当前版本。请先完成本计划的 G3。")
-    row, source = _current(db, project, plan.candidate_id)
-    if issues := _issues(project, plan, source):
+    if issues := _issues(project, plan):
         raise HTTPException(409, " ".join(issues))
-    return row
 
 
 def _batches(db: Session, pid: UUID, only: UUID | None = None) -> list[schema.Batch]:
@@ -316,7 +311,7 @@ def center(db: DB, member: Access, response: Response) -> schema.Center:
     )
     return schema.Center(
         sources=list(sources.values()),
-        plans=[_view(project, p, sources) for p in plans],
+        plans=[_view(project, p) for p in plans],
         batches=_batches(db, project.id),
     )
 
@@ -325,7 +320,7 @@ def center(db: DB, member: Access, response: Response) -> schema.Center:
 def save(db: DB, member: Access, data: schema.Save) -> schema.Plan:
     project, prior, record = _command(db, member, data, "save")
     if prior:
-        return _view(project, _plan(db, project.id, prior), _sources(db, project))
+        return _view(project, _plan(db, project.id, prior))
     row, source = _current(db, project, data.candidate_id)
     if data.scheduled_at <= now():
         raise HTTPException(422, "排期须晚于当前时间。")
@@ -357,6 +352,7 @@ def save(db: DB, member: Access, data: schema.Save) -> schema.Plan:
         candidate_id=row.id,
         output_version_id=row.output_version_id,
         account_key=key,
+        video_storage_key=publish_media.storage_key(project.id, row.output_version_id, source.line),
         snapshot=dict(
             line=source.line,
             label=source.label,
@@ -375,17 +371,15 @@ def save(db: DB, member: Access, data: schema.Save) -> schema.Plan:
     plan.digest = _signature(plan)
     db.add(plan)
     record(plan.id, version=plan.version, digest=plan.digest)
-    return _view(project, plan, {row.id: source})
+    return _view(project, plan)
 
 
 @router.get("/plans/{plan_id}/video", response_class=Response)
 def preview(plan_id: UUID, request: Request, db: DB, member: Access, store: Store) -> Response:
-    project = titles._edit(db, member)
+    project = db.get_one(Project, member.project_id)
     plan = _plan(db, project.id, plan_id)
-    row = _verify(db, project, plan)
-    return media_response(
-        request, publish_media.read_video(db, store, project.id, row), "video/mp4"
-    )
+    _verify(project, plan)
+    return media_response(request, lambda out: publish_media.read_video(store, plan, out))
 
 
 @router.post("/plans/{plan_id}/confirm")
@@ -397,35 +391,38 @@ def confirm(
     if not prior:
         if plan.confirmed_at or data.digest != plan.digest:
             raise HTTPException(409, "本版本已确认或确认内容有变。请刷新核对。")
-        row = _verify(db, project, plan)
-        publish_media.read_video(db, store, project.id, row)
+        _verify(project, plan)
+        publish_media.read_video(store, plan)
         plan.confirmed_at, plan.confirmed_by, plan.checks = (
             now(),
             member.user_id,
             data.checks.model_dump(by_alias=True),
         )
         record(plan.id, digest=plan.digest)
-    return _view(project, plan, _sources(db, project))
+    return _view(project, plan)
 
 
-def _archive(db: Session, store: Store, project: Project, batch: schema.Batch) -> bytes:
+def _archive(
+    db: Session,
+    store: Store,
+    project: Project,
+    batch: schema.Batch,
+    output: BinaryIO,
+    *,
+    replay: bool,
+) -> None:
     if not batch.items:
         raise HTTPException(409, "批次缺少有效任务。")
-    sources = {}
-    total = 0
-    # Acquire G2 locks in a stable order and check the whole batch before reading media.
-    for item in sorted(batch.items, key=lambda i: i.plan_id):
-        plan = _plan(db, project.id, item.plan_id)
-        candidate = _verify(db, project, plan, approved=True)
-        total += plan.snapshot["video_size"]
-        if total > pack.MAX_BYTES:
-            raise HTTPException(413, "交接包过大。请拆分批次。")
-        sources[item.plan_id] = (plan, candidate)
     records = []
-    videos = []
     for item in batch.items:
-        plan, candidate = sources[item.plan_id]
-        videos.append(publish_media.read_video(db, store, project.id, candidate))
+        plan = _plan(db, project.id, item.plan_id)
+        if replay:
+            # Existing handoffs are ordered historical records, not new authorizations.
+            if not plan.confirmed_at:
+                raise HTTPException(409, "原交接缺少 G3 确认。")
+            _integrity(plan)
+        else:
+            _verify(project, plan, approved=True)
         records.append(
             dict(
                 attempt_id=str(item.attempt_id),
@@ -433,10 +430,11 @@ def _archive(db: Session, store: Store, project: Project, batch: schema.Batch) -
                 candidate_id=str(plan.candidate_id),
                 output_version_id=str(plan.output_version_id),
                 version=plan.version,
+                storage_key=plan.video_storage_key,
                 **plan.snapshot,
             )
         )
-    return pack.pack(batch.id, records, videos)
+    pack.pack(batch.id, records, store, output)
 
 
 @router.post("/exports", status_code=201)
@@ -448,7 +446,10 @@ def export(db: DB, member: Access, store: Store, data: schema.Export) -> schema.
         _plan(db, project.id, pid)
     if db.scalar(
         select(PublishAttempt.id)
-        .where(PublishAttempt.plan_id.in_(data.plan_ids), PublishAttempt.status != "failed")
+        .where(
+            PublishAttempt.plan_id.in_(data.plan_ids),
+            PublishAttempt.status.not_in(("failed", "retry_allowed")),
+        )
         .limit(1)
     ):
         raise HTTPException(409, "计划已有交接记录。请查看原批次或核实待处理的回执。")
@@ -460,28 +461,27 @@ def export(db: DB, member: Access, store: Store, data: schema.Export) -> schema.
     db.flush()
     result = _batches(db, project.id, batch.id)[0]
     # A failed check rolls back the whole transaction. No server-side package copy.
-    _archive(db, store, project, result)
+    with TemporaryFile() as output:
+        _archive(db, store, project, result, output, replay=False)
     record(batch.id, count=len(data.plan_ids))
     return result
 
 
 @router.get("/exports/{batch_id}/download", response_class=Response)
 def download(batch_id: UUID, db: DB, member: Access, store: Store) -> Response:
-    project = titles._edit(db, member)
+    require_editor(member)
+    project = db.get_one(Project, member.project_id)
     batch = _batches(db, project.id, batch_id)[0]
-    content = _archive(db, store, project, batch)
-    return Response(
-        content,
-        media_type="application/zip",
-        headers={
-            **PRIVATE,
-            "Content-Disposition": f'attachment; filename="handoff-{batch_id}.zip"',
-        },
+    return media_response(
+        None,
+        lambda out: _archive(db, store, project, batch, out, replay=True),
+        "application/zip",
+        disposition=f'attachment; filename="handoff-{batch_id}.zip"',
     )
 
 
 def _outcome(
-    db: Session, project: Project, plan: PublishPlan, attempt: PublishAttempt, data: schema.Simulate
+    project: Project, plan: PublishPlan, attempt: PublishAttempt, data: schema.Simulate
 ) -> tuple[str, str]:
     if (
         data.plan_id != plan.id
@@ -491,11 +491,7 @@ def _outcome(
         return "needs_review", "计划版本、视频或文案摘要不一致。请人工核实。"
     if plan.superseded_at or not plan.confirmed_at:
         return "needs_review", "旧版本的回执。请核实实际操作。"
-    try:
-        _, source = _current(db, project, plan.candidate_id)
-    except HTTPException:
-        return "needs_review", "成片或预选标题已失效。"
-    if _issues(project, plan, source, scheduled=False):
+    if _issues(project, plan, scheduled=False):
         return "needs_review", "交接内容有变化。请核实。"
     if data.outcome == "timeout":
         return "needs_review", "模拟超时。结果未知。禁止自动重试。"
@@ -522,15 +518,17 @@ def simulate(attempt_id: UUID, db: DB, member: Access, data: schema.Simulate) ->
         raise HTTPException(404, "找不到本项目的交接尝试。")
     plan = _plan(db, project.id, attempt.plan_id)
     if not prior:
+        if attempt.status == "confirmed_sent":
+            raise HTTPException(409, "已人工确认发出。不能再添加模拟回执。")
         previous_status = attempt.status
-        attempt.status, reason = _outcome(db, project, plan, attempt, data)
-        if previous_status == "failed" and attempt.status == "needs_review":
+        attempt.status, reason = _outcome(project, plan, attempt, data)
+        if previous_status in ("failed", "retry_allowed") and attempt.status == "needs_review":
             # A later report casts doubt on the failure that allowed this retry.
             for retry in db.scalars(
                 select(PublishAttempt).where(
                     PublishAttempt.plan_id == plan.id,
                     PublishAttempt.id != attempt.id,
-                    PublishAttempt.status != "failed",
+                    PublishAttempt.status.not_in(("failed", "retry_allowed", "confirmed_sent")),
                 )
             ):
                 retry.status = "needs_review"
@@ -550,5 +548,40 @@ def simulate(attempt_id: UUID, db: DB, member: Access, data: schema.Simulate) ->
         )
         db.add(receipt)
         record(attempt.id, receipt_id=str(receipt.id), result=attempt.status)
+    batch = _batches(db, project.id, attempt.batch_id)[0]
+    return next(item for item in batch.items if item.attempt_id == attempt.id)
+
+
+@router.post("/attempts/{attempt_id}/resolve")
+def resolve(attempt_id: UUID, db: DB, member: Access, data: schema.Resolve) -> schema.Item:
+    """Record a human finding only. Retry still needs a fresh, valid export."""
+    project, prior, record = _command(db, member, data, "resolve", attempt_id)
+    attempt = db.scalar(
+        select(PublishAttempt)
+        .join(PublishBatch)
+        .where(PublishBatch.project_id == project.id, PublishAttempt.id == attempt_id)
+    )
+    if not attempt:
+        raise HTTPException(404, "找不到本项目的交接尝试。")
+    if not prior:
+        if attempt.status != "needs_review":
+            raise HTTPException(409, "仅可核实待核的交接尝试。")
+        attempt.status = data.outcome
+        receipt = PublishReceipt(
+            id=uuid4(),
+            attempt_id=attempt.id,
+            actor_id=member.user_id,
+            reported={"outcome": data.outcome, "manual": True, "plan_id": str(attempt.plan_id)},
+            reason=data.reason,
+        )
+        db.add(receipt)
+        record(
+            attempt.id,
+            receipt_id=str(receipt.id),
+            previous_status="needs_review",
+            result=attempt.status,
+            reason=data.reason,
+            plan_id=str(attempt.plan_id),
+        )
     batch = _batches(db, project.id, attempt.batch_id)[0]
     return next(item for item in batch.items if item.attempt_id == attempt.id)

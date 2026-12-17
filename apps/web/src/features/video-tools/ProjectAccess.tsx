@@ -77,22 +77,22 @@ export function ProjectAccess({ project, session, busy, execute }: Props) {
       <Modal title={project.name} open={!!balance} footer={null} closable={!busy} mask={{ closable: !busy }} keyboard={!busy} onCancel={() => { form.resetFields(); setReview(undefined); setBalance(undefined); setVideo(undefined); }}>
         {balance && <div className="vt-stack">
           <div>预算 {money(balance.limit_cents)} · 可用 {money(balance.available_cents)}</div>
-          <div>已确认 {money(balance.confirmed_cents)} · 已预留 {money(balance.reserved_cents)} · 待核实 {balance.pending_count} 笔</div>
-          {balance.pending_count > 0 && <div role="status">费用尚未核实，暂停新增付费预留。余额为暂计值。</div>}
+          <div>已确认 {money(balance.confirmed_cents)} · 预估 {money(balance.estimated_cents)} · 已预留 {money(balance.reserved_cents)} · 待核实 {balance.pending_count} 笔</div>
+          {balance.pending_count > 0 && <div role="status">待核费用仅暂停同类任务，其他任务仍须满足项目预算。</div>}
           <details>
             <summary style={{ cursor: "pointer" }}>费用明细与凭据（{entries.length}）</summary>
             <div className="vt-stack" style={{ marginTop: 12 }}>
               {entries.map(row => <div className="vt-row" key={row.id}>
                 <div style={{ overflowWrap: "anywhere" }}>
-                  <b>{row.tool} · {row.amount_cents === null ? "待核实" : money(row.amount_cents)}</b>
+                  <b>{row.tool} · {row.amount_cents === null ? "待核实" : (row.billing_status === "estimated" ? "预估 " : "已确认 ") + money(row.amount_cents)}</b>
                   <div>凭据 {row.evidence} · 事件 {row.event_key}</div>
-                  <div>初始申报 {row.reported_cents === null ? "未知" : money(row.reported_cents)} · 版本 {row.revision}</div>
+                  <div>初始记录 {row.reported_cents === null ? "未知" : money(row.reported_cents)} · 版本 {row.revision}</div>
                 </div>
                 {project.role === "admin" && <Button disabled={busy} onClick={() => {
                   setReview(row);
                   form.resetFields();
                   form.setFieldsValue({ amount_cents: row.amount_cents ?? row.reported_cents });
-                }}>{row.billing_status === "pending" ? "核实费用" : "更正费用"}</Button>}
+                }}>{row.billing_status === "confirmed" ? "更正费用" : "核实费用"}</Button>}
               </div>)}
               {canEdit(project.role) && <Form form={form} layout="vertical" disabled={busy}
                 onFinish={async values => {
@@ -129,7 +129,7 @@ export function ProjectAccess({ project, session, busy, execute }: Props) {
               </Form>}
             </div>
           </details>
-          {canEdit(project.role) && <>
+          {project.role === "admin" &&
             <div className="vt-inline">
               <label htmlFor="vt-budget">预算上限（分）</label>
               <InputNumber id="vt-budget" min={0} max={1e12} precision={0} value={limit}
@@ -142,11 +142,12 @@ export function ProjectAccess({ project, session, busy, execute }: Props) {
                   message.success("预算已保存。");
                 }
               }}>保存预算</Button>
-            </div>
+            </div>}
+          {canEdit(project.role) && <>
             <Checkbox checked={confirmed} onChange={e => setConfirmed(e.target.checked)}>
               我确认该 MP4 为项目自有实拍，允许用于制作
             </Checkbox>
-            <label>上传自有实拍（最多 32 MiB，5 分钟）
+            <label>上传自有实拍（MP4，最长 5 分钟，大小以服务端配置为准）
               <input type="file" accept="video/mp4,.mp4" disabled={!confirmed || busy}
                 onChange={async e => {
                   const file = e.target.files?.[0];

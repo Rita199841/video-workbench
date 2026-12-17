@@ -15,12 +15,20 @@ from sqlalchemy.orm import Session
 from app import publish_media
 from app.integrations import publish_pack
 from app.integrations.storage import LocalStorage
-from app.models import RenderRun, TitleCandidate, TrackAMix
+from app.models import PublishPlan, RenderRun, TitleCandidate, TrackAMix
 
 TITLE = '“Desk, lamp” or "bedside"? 看看这盏灯 💡'
 TAGS = ["#Desk", "#夜读", "#lamp_1"]
 TEXT = TITLE + "\n\n#Desk #夜读 #lamp_1"
 VIDEO = b"\x00\x00\x00\x18ftyp" + bytes(1016)
+
+
+def _pack(batch, rows, videos):
+    store = Mock()
+    store.open.side_effect = [BytesIO(v) for v in videos]
+    output = BytesIO()
+    publish_pack.pack(batch, rows, store, output)
+    return output.getvalue()
 
 
 def row(video=VIDEO):
@@ -34,6 +42,7 @@ def row(video=VIDEO):
         "hashtags": TAGS,
         "caption_sha256": sha256(TEXT.encode()).hexdigest(),
         "video_sha256": sha256(video).hexdigest(),
+        "video_size": len(video),
         "account": "private-account",
         "scheduled_at": "2040-01-02T12:00:00Z",
         "storage_key": "/private/example",
@@ -46,8 +55,8 @@ def test_pack_replays_exact_bytes_and_roundtrips_the_approved_caption():
     videos = [VIDEO, VIDEO + b"2"]
     rows = [row(video) for video in videos]
     assert publish_pack.caption(TITLE, TAGS) == TEXT
-    data = publish_pack.pack(batch, rows, videos)
-    assert data == publish_pack.pack(batch, rows, videos)
+    data = _pack(batch, rows, videos)
+    assert data == _pack(batch, rows, videos)
     with ZipFile(BytesIO(data)) as archive:
         raw = archive.read("DraftPilot.csv")
         assert raw.startswith(b"\xef\xbb\xbf")
@@ -134,16 +143,15 @@ def test_pack_fails_closed_on_mismatches_or_excess_size(monkeypatch):
         ({"video_sha256": "0" * 64}, 409),
     ]:
         with pytest.raises(HTTPException) as error:
-            publish_pack.pack(uuid4(), [first, {**row(), **changes}], [VIDEO, VIDEO])
+            _pack(uuid4(), [first, {**row(), **changes}], [VIDEO, VIDEO])
         assert error.value.status_code == status
-    for videos in ([], [VIDEO, VIDEO], [VIDEO[:1023]]):
+    for videos in ([VIDEO + b"x"], [bytes(1024)], [VIDEO[:1023]]):
         with pytest.raises(HTTPException):
-            publish_pack.pack(uuid4(), [first], videos)
-    for size in (len(VIDEO) - 1, len(VIDEO) + 1):
-        monkeypatch.setattr(publish_pack, "MAX_BYTES", size)
-        with pytest.raises(HTTPException) as error:
-            publish_pack.pack(uuid4(), [first], [VIDEO])
-        assert error.value.status_code == 413
+            _pack(uuid4(), [first], videos)
+    monkeypatch.setattr(publish_pack.get_settings(), "max_mix_output_mb", 1)
+    with pytest.raises(HTTPException) as error:
+        _pack(uuid4(), [{**first, "video_size": 2**20 + 1}], [VIDEO])
+    assert error.value.status_code == 413
 
 
 @pytest.mark.parametrize("line", ["A", "B"])
@@ -177,24 +185,40 @@ def test_media_uses_the_reviewed_output_and_revalidates_bytes(tmp_path, line):
     db.get.side_effect = lambda table, ident: records.get((table, ident))
     store = LocalStorage(tmp_path)
     assert publish_media.metadata(db, project, candidate) == meta
+    plan = PublishPlan(
+        project_id=project,
+        output_version_id=output,
+        video_storage_key=publish_media.storage_key(project, output, line),
+        snapshot={"line": line, "video_size": meta["size"], "video_sha256": meta["sha256"]},
+    )
+    assert plan.video_storage_key == key
     for broken in (None, VIDEO[:-1], VIDEO + b"x", b"x" * len(VIDEO)):
         if broken:
             store.put(key, BytesIO(broken))
         with pytest.raises(HTTPException) as error:
-            publish_media.read_video(db, store, project, candidate)
+            publish_media.read_video(store, plan)
         assert error.value.status_code == 409
     store.put(key, BytesIO(VIDEO))
-    assert publish_media.read_video(db, store, project, candidate) == VIDEO
+    stream = BytesIO()
+    publish_media.read_video(store, plan, stream)
+    assert stream.getvalue() == VIDEO
     with pytest.raises(HTTPException) as error:
-        publish_media.read_video(db, store, uuid4(), candidate)
+        publish_media.metadata(db, uuid4(), candidate)
     assert error.value.status_code == 404
     candidate.output_version_id = uuid4()
     with pytest.raises(HTTPException):
-        publish_media.read_video(db, store, project, candidate)
+        publish_media.metadata(db, project, candidate)
     candidate.output_version_id = output
     if line == "A":
         delivery.selected = False
     else:
         records[RenderRun, root].selected_output_version_id = uuid4()
+    # New plans require today's selection. Frozen plans keep their original file.
     with pytest.raises(HTTPException):
-        publish_media.read_video(db, store, project, candidate)
+        publish_media.metadata(db, project, candidate)
+    stream = BytesIO()
+    publish_media.read_video(store, plan, stream)
+    assert stream.getvalue() == VIDEO
+    plan.output_version_id = uuid4()
+    with pytest.raises(HTTPException):
+        publish_media.read_video(store, plan)

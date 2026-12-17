@@ -1,16 +1,11 @@
 import { titleApi } from "../titles/api";
 import { publishApi } from "../publish/api";
-import { fetchAssetVideo } from "./asset-video";
-import { products } from "./host-adapter";
-import type { Asset, Product, Project, UsageScope, VideoToolsHost, WorkspaceData } from "./types";
+import { blobSHA256, fetchAssetVideo, saveZip } from "./asset-video";
+import type { Asset, Product, Project, ProjectInput, UsageScope, VideoToolsHost, WorkspaceData } from "./types";
 
-interface ProjectRow {
+interface ProjectRow extends ProjectInput {
   id: string;
-  name: string;
   role: Project["role"];
-  product: string;
-  claims: string[];
-  forbidden: string[];
 }
 
 interface AssetRow {
@@ -28,6 +23,8 @@ export interface Source {
   id: string;
   project_id: string;
   source_url: string;
+  source_type: "manual_url" | "viral_pool";
+  source_key: string;
   asset_version_id: string | null;
   status: "waiting_input" | "ready_for_annotation";
 }
@@ -160,13 +157,16 @@ export interface Charge extends ChargeInput {
   id: string;
   reported_cents: number | null;
   revision: number;
-  billing_status: "confirmed" | "pending";
+  billing_status: "confirmed" | "pending" | "estimated";
+  run_kind: string | null;
 }
 
 export interface Balance {
   limit_cents: number;
   available_cents: number;
   confirmed_cents: number;
+  estimated_cents: number;
+  pending_by_kind: Record<string, number>;
   reserved_cents: number;
   pending_count: number;
 }
@@ -364,9 +364,9 @@ export interface RevisionInput {
 }
 
 const renderFiles = {
-  video: { type: "video/mp4", maxMiB: 64 },
-  project: { type: "application/zip", maxMiB: 832 },
-  svml: { type: "application/octet-stream", maxMiB: 1 },
+  video: { type: "video/mp4" },
+  project: { type: "application/zip" },
+  svml: { type: "application/octet-stream" },
 };
 export type RenderFile = keyof typeof renderFiles;
 
@@ -403,6 +403,7 @@ async function request<T>(origin: string, path: string, init?: RequestInit, file
     if (response.headers.get("Content-Type")?.split(";")[0] !== expected) {
       throw new Error("返回的文件格式异常，请刷新后重试。");
     }
+    if (file === "zip") return response as T;
     return await response.blob() as T;
   }
   return response.status === 204 ? undefined as T : response.json();
@@ -425,10 +426,10 @@ export async function login(origin: string, username: string, password: string) 
     if (!/^[a-zA-Z0-9_-]+$/.test(run.id) || run.status !== "waiting_review" || !run.output_version_id) {
       throw new Error("审核片尚未就绪。");
     }
-    const { type, maxMiB } = renderFiles[file];
+    const { type } = renderFiles[file];
     const localMix = "run_id" in run;
     if (localMix && file !== "video") throw new Error("本地混剪仅支持 MP4 预览。");
-    const max = (localMix ? 32 : maxMiB) * 1024 * 1024;
+    const max = file === "video" ? (run.mp4_size ?? 0) : file === "svml" ? 1024 ** 2 : Number.MAX_SAFE_INTEGER;
     const path = localMix ? "/track-a/mixes/" : "/renders/";
     const response = await fetch(origin + "/api/v1" + path + run.id + "/" + file, {
       cache: "no-store", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
@@ -449,16 +450,15 @@ export async function login(origin: string, username: string, password: string) 
     if (file === "video") {
       if (blob.size !== run.mp4_size) throw new Error(mismatch);
       if (!globalThis.crypto?.subtle) throw new Error("请使用 HTTPS 或 localhost 校验审核片。");
-      const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
-      const sha = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("");
+      const sha = await blobSHA256(blob);
       if (sha !== run.mp4_sha256) throw new Error(mismatch);
     }
     return blob;
   }
 
   async function upload(projectId: string, file: File, scope: UsageScope, url?: string) {
-    if (!/\.mp4$/i.test(file.name) || !file.size || file.size > 32 * 1024 * 1024) {
-      throw new Error("请选择不超过 32 MiB 的非空 MP4 文件。");
+    if (!/\.mp4$/i.test(file.name) || !file.size) {
+      throw new Error("请选择非空 MP4 文件。");
     }
     const ticket = await call<{ id: string }>("/uploads", json("POST", {
       project_id: projectId, name: file.name, size_bytes: file.size, scope, reference_url: url,
@@ -472,9 +472,7 @@ export async function login(origin: string, username: string, password: string) 
 
   const summary = (id: string) => call<Balance>("/projects/" + id + "/cost-summary");
   async function project(row: ProjectRow): Promise<Project> {
-    if (row.product !== "lamp" && row.product !== "cup") {
-      throw new Error("此原型仅支持台灯和随行杯商品，请检查项目商品。");
-    }
+
     const [budget, rows] = await Promise.all([
       summary(row.id), call<AssetRow[]>("/assets?project_id=" + row.id),
     ]);
@@ -489,10 +487,8 @@ export async function login(origin: string, username: string, password: string) 
       const rows = await call<ProjectRow[]>("/projects");
       return { projects: await Promise.all(rows.map(project)), runs: [] };
     },
-    async createProject(name: string, product: Product) {
-      const { claims, forbidden } = products[product];
-      return project(await call<ProjectRow>("/projects",
-        json("POST", { name: name.trim(), product, claims, forbidden })));
+    async createProject(data) {
+      return project(await call<ProjectRow>("/projects", json("POST", data)));
     },
     bindReference: (projectId, url, file) => upload(projectId, file, "reference_only", url),
     submit: unavailable, review: unavailable, revise: unavailable, getBundle: unavailable,
@@ -500,11 +496,20 @@ export async function login(origin: string, username: string, password: string) 
 
   return {
     host, summary, username,
+    updateProject: (id: string, data: Partial<ProjectInput>) =>
+      call<ProjectRow>("/projects/" + id, json("PATCH", data)),
+    handoff: (id: string) =>
+      call<DecodeRun | null>("/research-items/" + id + "/track-a/handoff"),
     waitingSources: (id: string, offset: number, limit: number) =>
       call<Source[]>("/projects/" + id + "/research-items?waiting_only=true&offset=" + offset + "&limit=" + limit),
-    registerSource: (id: string, url: string, versionId?: string) =>
+    boundSource: async (id: string, version: string) => {
+      const [row] = await call<Source[]>("/projects/" + id + "/research-items?asset_version_id=" + version);
+      if (!row) throw new Error("该参考尚未登记，请联系项目编辑。");
+      return row;
+    },
+    registerSource: (id: string, url: string, versionId?: string, sourceType: Source["source_type"] = "manual_url") =>
       call<Source>("/projects/" + id + "/research-items",
-        json("POST", { source_url: url, asset_version_id: versionId })),
+        json("POST", { source_url: url, source_type: sourceType, asset_version_id: versionId })),
     versions: (id: string, before?: number) =>
       call<Evidence[]>("/research-items/" + id + "/versions" + (before ? "?before_version=" + before : "")),
     saveEvidence: (id: string, previous: number, key: string, segments: Observation[]) =>
@@ -581,6 +586,13 @@ export async function login(origin: string, username: string, password: string) 
     titles: (projectId: string) => titleApi(projectId, call),
     publishing: (projectId: string) => publishApi(projectId, call),
     renderFile,
+    downloadProject(run: RenderRun, signal: AbortSignal) {
+      if (!/^[a-zA-Z0-9_-]+$/.test(run.id) || run.status !== "waiting_review" || !run.output_version_id) {
+        throw new Error("工程文件尚未就绪。");
+      }
+      return saveZip("hypit-" + run.id + "-v" + run.delivery_version + ".zip",
+        () => call<Response>("/renders/" + run.id + "/project", { signal }, "zip"));
+    },
     renderReview: (id: string, signal: AbortSignal) =>
       call<RenderReview>("/renders/" + id + "/review", { signal }),
     submitReview: (id: string, input: ReviewInput) =>

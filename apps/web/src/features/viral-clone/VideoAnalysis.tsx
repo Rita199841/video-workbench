@@ -23,7 +23,7 @@ function gate(page: AnalysisPage, editor: boolean) {
   if (!page.configured || page.provider !== "swanyo" || !page.model || page.reserve_cents <= 0) {
     return "AI 未启用，请联系管理员检查服务端模型密钥和单次预留金额。";
   }
-  if (page.budget.pending_count) return "有待核实费用，暂停新增付费调用。";
+  if (page.budget.pending_by_kind.analysis) return "拆解有待核实费用，暂停新增拆解。";
   if (page.budget.available_cents < page.reserve_cents) return "余额不足，请在「项目素材与预算」调整上限。";
 }
 
@@ -191,8 +191,8 @@ export function VideoAnalysis({ itemId, asset, session, close, decode }: Props) 
             <span>可用 {money(page.budget.available_cents)}</span>
             <b>本次预留 {money(page.reserve_cents)}</b>
           </div>
-          {page.budget.pending_count > 0 && <span role="status">
-            请管理员在「项目素材与预算」核实 {page.budget.pending_count} 笔费用。报告可单独审核。
+          {page.budget.pending_by_kind.analysis > 0 && <span role="status">
+            请管理员在「项目素材与预算」核实 {page.budget.pending_by_kind.analysis} 笔费用。报告可单独审核。
           </span>}
           {block && <span className="vt-muted">{block}</span>}
           <Button type="primary" disabled={!!block || busy || loading || !!issue || !!offset || !!draft}
@@ -254,7 +254,7 @@ export function VideoAnalysis({ itemId, asset, session, close, decode }: Props) 
         <b>{asset.name} · {asset.versionId.slice(0, 8)} · {duration} ms</b>
         <div>将该 MP4（含音轨）与时长发给 Swanyo 的 {quote.model} 分析一次。其他项目素材不会发送。</div>
         <div>本次预留 {money(quote.reserve_cents)}，余额 {money(quote.budget.available_cents)}。
-          实际扣费可能超过预留，调用后须核实账单。</div>
+          有用量但无人民币金额时，按配置汇率折算或按本次预留额预估。实际费用可能超出预留。</div>
         <Checkbox id="vt-ai-consent" checked={consent} onChange={e => setConsent(e.target.checked)}>
           我确认有权外发该视频及音轨，并同意本次付费调用
         </Checkbox>

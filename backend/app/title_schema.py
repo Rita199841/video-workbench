@@ -114,6 +114,7 @@ class TitleDecision(Input):
 
 
 class TitleOutput(BaseModel):
+    historical: bool = False
     points: list[SellingPoint]
     output_version_id: UUID
     line: Literal["A", "B"]

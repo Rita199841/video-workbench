@@ -1,6 +1,5 @@
 import { Alert, Checkbox, Input, Modal, Select } from "antd";
 import { useState } from "react";
-import { products } from "../video-tools/host-adapter";
 import type { Project } from "../video-tools/types";
 import type { Candidate, Decision, Kind, Library, Output, Reference, TitleApi } from "./api";
 import { families, familyOptions } from "./api";
@@ -47,7 +46,7 @@ export function TitleDialog({ action, api, project, data, output, selected, busy
     action.type === "classify" ? action.ref.hook_family : families.includes(original) ? original : undefined,
   );
   const [note, setNote] = useState(draft?.note ?? "");
-  const product = products[project.product].name;
+  const product = project.product;
   const label = output?.label;
   const frame = (heading: string, ok: string, valid: boolean, save: () => Promise<string>, body: React.ReactNode) =>
     <Modal open title={heading} okText={ok} cancelText="取消" confirmLoading={busy} closable={!busy}
@@ -153,6 +152,6 @@ export function TitleDialog({ action, api, project, data, output, selected, busy
     {classification}
     <Input.TextArea aria-label="候选备注" placeholder="备注（选填）" rows={2} maxLength={2000}
       value={note} disabled={busy} onChange={e => setNote(e.target.value)} />
-    <p className="vt-muted">保存后系统会提示重复文案与待核事实。发现补货、价格、规格、功效或商品不符等问题时，请改写后复核。</p>
+    <p className="vt-muted">保存后系统会提示重复文案与待核事实。尺寸、材质、适配与功能由人工核实。发现禁词、补货、价格或功效等风险时，请改写后复核。</p>
   </>);
 }

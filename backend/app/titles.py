@@ -19,6 +19,7 @@ from app.integrations import titles as rules
 from app.models import (
     Member,
     Project,
+    PublishPlan,
     RenderRun,
     ResearchItem,
     ScriptVersion,
@@ -37,21 +38,33 @@ from app.title_production import resource as _resource
 router = APIRouter(prefix="/projects/{project_id}/titles", tags=["titles"])
 
 
-def _deliveries(db: Session, project: Project, output: UUID | None = None) -> dict[UUID, Delivery]:
-    """Use the latest A preflight and B's selected delivery root, including revised cuts."""
+def _deliveries(
+    db: Session, project: Project, output: UUID | None = None, *, history: bool = False
+) -> dict[UUID, Delivery]:
+    """Only the title library and CSV reader may include historical G2 outputs."""
     newer = aliased(TrackARun)
+    superseded = (
+        select(newer.id)
+        .where(newer.item_id == TrackARun.item_id, newer.version > TrackARun.version)
+        .exists()
+    )
+    bound = (
+        select(PublishPlan.id)
+        .where(
+            PublishPlan.project_id == project.id,
+            PublishPlan.output_version_id == TrackAMix.output_version_id,
+        )
+        .exists()
+    )
     mixes = (
-        select(TrackAMix, TrackARun)
+        select(TrackAMix, TrackARun, superseded)
         .join(TrackARun, TrackAMix.run_id == TrackARun.id)
         .join(ResearchItem, ResearchItem.id == TrackARun.item_id)
         .where(
             TrackAMix.project_id == project.id,
             ResearchItem.project_id == project.id,
-            TrackAMix.selected,
             TrackAMix.review_decision == "approved",
-            ~select(newer.id)
-            .where(newer.item_id == TrackARun.item_id, newer.version > TrackARun.version)
-            .exists(),
+            (TrackAMix.selected | bound) if history else (TrackAMix.selected & ~superseded),
         )
         .order_by(TrackAMix.created_at.desc())
     )
@@ -77,11 +90,18 @@ def _deliveries(db: Session, project: Project, output: UUID | None = None) -> di
         renders = renders.where(RenderRun.output_version_id == output)
     items = {}
     claims = [f"项目卖点 · {claim}" for claim in project.claims]
-    for mix, run in db.execute(mixes):
+    for mix, run, outdated in db.execute(mixes):
+        historical = outdated or not mix.selected
         segments = []
         lines = []
-        for shot, line in zip(mix.shots, run.segments, strict=True):
+        # Slots, not list positions, identify attribution after an edit.
+        by_slot = {segment["slot"]: segment for segment in run.segments}
+        for shot in mix.shots:
             slot, asset = shot["slot"], shot["asset_version_id"]
+            line = by_slot.get(slot)
+            if line is None:
+                lines.append(f"A 线第{slot}段 · 配片 {asset[:8]} · 无对应拆解。未提取卖点")
+                continue
             source = f"A 线第{slot}段 · {line['role']} · 配片 {asset[:8]}"
             segments.append(
                 {
@@ -93,16 +113,23 @@ def _deliveries(db: Session, project: Project, output: UUID | None = None) -> di
                     "role": line["role"],
                     "visual": line["visual"],
                     "subtitle": "",
-                    "claims": [],
+                    "claims": gen.matched_claims(
+                        project.claims, line["text"], line["visual"], line.get("why_effective", "")
+                    ),
+                    "claim_source": "拆解片段匹配的项目卖点",
                 }
             )
             lines.append(f"{source} · {shot['category_code']} · {line['text']} · {line['visual']}")
         oid = mix.output_version_id
-        points = gen.extract_points(project.product, project.claims, segments)
+        points = gen.extract_points(
+            project.product, project.claims, segments, project.conflicting_terms
+        )
         items[oid] = Delivery(
             schema.TitleOutput(
                 line="A",
-                label=f"A 线 · 混剪 v{mix.version} · {str(oid)[:8]}",
+                historical=historical,
+                label=("历史交付 · " if historical else "")
+                + f"A 线 · 预检 v{run.version} · 混剪 v{mix.version} · {str(oid)[:8]}",
                 output_version_id=oid,
                 evidence=lines + claims,
                 points=points,
@@ -114,9 +141,9 @@ def _deliveries(db: Session, project: Project, output: UUID | None = None) -> di
     for render, script, brief in db.execute(renders):
         segments = []
         lines = []
-        for n, (shot, locked) in enumerate(
-            zip(render.inputs["shots"], script.shots, strict=True), 1
-        ):
+        # Each final shot already contains its own purpose and evidence. Splits and
+        # merges need not map to a single positional entry in the locked script.
+        for n, shot in enumerate(render.inputs["shots"], 1):
             # A revision may replace a subtitle, the spoken line and/or the selected asset.
             # Use only the final fields for those. Do not revive discarded script text.
             asset = shot["asset_version_id"]
@@ -130,15 +157,17 @@ def _deliveries(db: Session, project: Project, output: UUID | None = None) -> di
                     "text": shot["voiceover"],
                     "subtitle": shot["subtitle"],
                     "visual": shot["visual"],
-                    "role": locked["purpose"],
-                    "claims": shot["claims"],
+                    "role": shot.get("purpose", ""),
+                    "claims": shot.get("claims", []),
                     "audience": brief.get("audience", ""),
                 }
             )
             words = dict.fromkeys((shot["subtitle"], shot["voiceover"], shot["visual"]))
             lines.append(f"{source} · " + " · ".join(t for t in words if t))
         oid = render.output_version_id
-        points = gen.extract_points(project.product, project.claims, segments)
+        points = gen.extract_points(
+            project.product, project.claims, segments, project.conflicting_terms
+        )
         items[oid] = Delivery(
             schema.TitleOutput(
                 line="B",
@@ -174,6 +203,10 @@ def _target(db: Session, project: Project, output: UUID) -> Delivery:
         .where(ResearchItem.project_id == project.id, TrackAMix.output_version_id == output)
         .with_for_update(of=ResearchItem)
     )
+    return _read_target(db, project, output)
+
+
+def _read_target(db: Session, project: Project, output: UUID) -> Delivery:
     item = _deliveries(db, project, output).get(output)
     if not item:
         raise HTTPException(409, "请刷新并选择本项目当前已通过审核、已选定的成片。")
@@ -186,14 +219,18 @@ def _resources(pid: UUID, kind: str = "history"):
 
 def _conflict(project: Project, product: str) -> bool:
     key = rules.normalize(product)
-    return key in {"lamp", "cup"} and key != project.product
+    return key != rules.normalize(project.product) and key in {
+        rules.normalize(t) for t in project.conflicting_terms
+    }
 
 
 def _view(row: TitleCandidate, project: Project, ref: TitleResource | None) -> schema.CandidateView:
     result = schema.CandidateView.model_validate(row)
     result.hook_family = family_for(row.title, row.hook_family)
-    result.blockers = rules.blockers(row.title, row.hashtags, project.forbidden)
-    result.blockers.extend(gen.product_issues(project.product, row.title, row.hashtags))
+    result.blockers = rules.blockers(row.title, row.hashtags, project.banned_words)
+    result.blockers.extend(
+        gen.product_issues(project.product, row.title, row.hashtags, project.conflicting_terms)
+    )
     if ref:
         result.reference = schema.Reference(**_resource(ref))
         if _conflict(project, ref.product_id):
@@ -239,7 +276,8 @@ def library(db: DB, member: Access, response: Response) -> schema.TitleLibrary:
     response.headers["Cache-Control"] = "private, no-store"
     pid = member.project_id
     project = db.get_one(Project, pid)
-    outputs = _deliveries(db, project)
+    outputs = _deliveries(db, project, history=True)
+    current = {oid for oid, delivery in outputs.items() if not delivery.view.historical}
     rows = list(
         db.scalars(
             select(TitleCandidate)
@@ -247,7 +285,7 @@ def library(db: DB, member: Access, response: Response) -> schema.TitleLibrary:
             .order_by(TitleCandidate.created_at.desc(), TitleCandidate.id)
         )
     )
-    live = [r for r in rows if r.output_version_id in outputs and r.status in LIVE]
+    live = [r for r in rows if r.output_version_id in current and r.status in LIVE]
     copies = Counter(r.normalized for r in live)
     used = Counter(r.normalized for r in live if r.status == "selected")
     refs = {
@@ -283,8 +321,8 @@ def library(db: DB, member: Access, response: Response) -> schema.TitleLibrary:
     for row in rows:
         item = _view(row, project, refs.get(row.reference_id))
         item.uses = used[row.normalized]
-        if row.output_version_id not in outputs:
-            item.blockers.append("已更换成片或预检。仅供回看。")
+        if row.output_version_id not in current:
+            item.blockers.append("已更换成片或预检。原交付仅可查看和导出。")
         _warn(item, copies[row.normalized], row.normalized in originals)
         if row.normalized in similarity:
             item.warnings.append(similarity[row.normalized])
@@ -693,7 +731,9 @@ def decide(
     responses={200: {"content": {"text/csv": {"schema": {"type": "string"}}}}},
 )
 def export(output_version_id: UUID, db: DB, member: Access) -> Response:
-    _target(db, db.get_one(Project, member.project_id), output_version_id)
+    project = db.get_one(Project, member.project_id)
+    if output_version_id not in _deliveries(db, project, output_version_id, history=True):
+        raise HTTPException(409, "请选择本项目已审核的交付版本。")
     query = (
         select(TitleCandidate, TitleResource.external_id)
         .outerjoin(TitleResource, TitleResource.id == TitleCandidate.reference_id)

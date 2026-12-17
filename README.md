@@ -33,6 +33,23 @@ docker compose --env-file .env -f infra/compose.yaml exec -T api \
 
 Compose 先等待 PostgreSQL，再运行一次 Alembic 迁移，迁移成功后启动 API 和 Worker。数据库与本地素材使用命名卷。Redis 保存开发队列的临时消息和结果。用 `docker compose --env-file .env -f infra/compose.yaml down` 停止服务并保留命名卷。
 
+## Skill 清单与项目上下文
+
+登录后访问 `GET /api/v1/harness/skills` 获取内置能力的只读摘要。详见 [清单字段](skills/README.md) 和 [Harness 接入说明](backend/app/harness/README.md)。后端镜像需要同时包含 `backend/` 和 `skills/`，手动构建时在仓库根目录运行 `docker build -f backend/Dockerfile -t video-workbench-backend:local .`。Compose 已使用相同的构建上下文。
+
+## 任务队列和大文件
+
+| 默认服务 | 消费队列 | 工作范围 |
+| --- | --- | --- |
+| `worker-ai` | `video-workbench` | 分析、分镜、标题改写和五类恢复检查，并发 2 |
+| `worker-mix` | `track_a_mix` | A 线 FFmpeg 混剪，并发 1 |
+| `beat` | 仅调度 | 每 60 秒发送分析、分镜、改写、混剪和渲染恢复任务 |
+| 可选 `worker-hypit` | `hypit_render` | [B 线专用渲染环境](docs/hypit-render.md)，默认关闭新渲染 |
+
+恢复检查只重新派发尚未领取且符合条件的任务。分析覆盖配置复用默认 Beat。升级前先暂停接单并排空旧队列，停止旧 `worker` 和 `analysis-scheduler`，备份数据库与素材，再运行迁移并启动新版。检查 `docker compose -f infra/compose.yaml logs beat worker-ai worker-mix`，确认每个恢复任务都有成功记录。源码命令 `worker` 兼容映射至 `worker-ai`。
+
+[素材与磁盘规划](docs/media-folder.md)说明上传、代理及交付限制。[发布包](docs/publishing.md)按原确认快照重建。配置变更要同步到 API 和所有生产 Worker。
+
 ## 本地源码开发
 
 使用上表中的 Node.js、pnpm 和 uv。uv 会按 `backend/.python-version` 选择 Python。首次安装：
@@ -45,11 +62,13 @@ uv sync --directory backend --locked
 ./scripts/dev.sh migrate
 ```
 
-分别在三个终端运行：
+每个进程在独立终端运行，Beat 只启动一个实例。
 
 ```sh
 ./scripts/dev.sh api
-./scripts/dev.sh worker
+./scripts/dev.sh worker-ai
+./scripts/dev.sh worker-mix
+./scripts/dev.sh beat
 ./scripts/dev.sh web
 ```
 

@@ -1,0 +1,17 @@
+# Root build context. Keep secrets, Git data, local dependencies and media out.
+**
+!backend/
+backend/**
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/.python-version
+!backend/alembic.ini
+!backend/app/
+!backend/app/**
+!backend/migrations/
+!backend/migrations/**
+!skills/
+!skills/**
+**/__pycache__/
+**/.env*
+**/.DS_Store

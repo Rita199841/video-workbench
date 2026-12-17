@@ -107,12 +107,12 @@ def story(workspace, setup_story):
     return url, data, queue, generate, execute
 
 
-def test_requires_locked_analysis_and_settled_budget(workspace, setup_story):
+def test_requires_locked_analysis_and_available_budget(workspace, setup_story):
     c, owner, _, _, pid, _ = workspace
     original, url, data, queue, generate, _ = setup_story
     assert c.post(url, headers=owner, json=data).status_code == 409
     lock_analysis(c, owner, original["id"])
-    assert c.post(url, headers=owner, json=data).status_code == 409
+    assert c.get(url, headers=owner).json()["budget"]["pending_count"] == 0
     reconcile(c, owner, original["charge_id"], 2)
     assert c.put(f"projects/{pid}/cost-budget", headers=owner, json={"limit_cents": 101}).is_success
     assert c.post(url, headers=owner, json=data).status_code == 409
@@ -195,9 +195,6 @@ def test_idempotent_submission_delivery_and_reconciliation(workspace, story, ana
     assert c.post(url, headers=owner, json=altered).status_code == 409
     other = {**data, "request_key": str(uuid4())}
     assert c.post(url, headers=owner, json=other).status_code == 409
-    path, params, *_ = analysis
-    fresh = {**params, "request_key": str(uuid4())}
-    assert c.post(path, headers=owner, json=fresh).status_code == 409
     forged = {"event_key": "storyboard:" + run["id"], "tool": MODEL, "evidence": "duplicate"}
     assert c.post(f"projects/{pid}/cost-entries", headers=owner, json=forged).status_code == 409
     assert queue == [UUID(run["id"])]
@@ -209,12 +206,12 @@ def test_idempotent_submission_delivery_and_reconciliation(workspace, story, ana
     assert result["latest"]["version"] == 1 and result["latest"]["issues"] == []
     assert execute(run["id"]) == result
     assert c.post(url, headers=owner, json=data).json() == result
-    assert c.post(url, headers=owner, json=other).status_code == 409
+    assert c.get(url, headers=owner).json()["budget"]["pending_count"] == 0
     generate.assert_called_once()
     charges = c.get(f"projects/{pid}/cost-entries", headers=owner).json()
     assert len(charges) == 2
-    (pending,) = [row for row in charges if row["billing_status"] == "pending"]
-    assert pending["id"] == result["charge_id"] and pending["tool"] == MODEL
+    (estimate,) = [row for row in charges if row["billing_status"] == "estimated"]
+    assert estimate["id"] == result["charge_id"] and estimate["tool"] == MODEL
     reconcile(c, owner, result["charge_id"], 4)
     panel = c.get(url, headers=owner).json()
     budget = panel["budget"]
@@ -223,14 +220,15 @@ def test_idempotent_submission_delivery_and_reconciliation(workspace, story, ana
     assert panel["runs"] == [result]
 
 
-def test_new_analysis_excludes_storyboard_while_queued(workspace, story, analysis):
+def test_new_analysis_and_storyboard_can_queue_independently(workspace, story, analysis):
     c, owner, *_ = workspace
     url, data, queue, generate, _ = story
     path, params, *_ = analysis
     fresh = {**params, "request_key": str(uuid4())}
     assert c.post(path, headers=owner, json=fresh).status_code == 202
-    assert c.post(url, headers=owner, json=data).status_code == 409
-    assert not queue
+    assert c.post(url, headers=owner, json=data).status_code == 202
+    assert len(queue) == 1
+    assert c.get(url, headers=owner).json()["budget"]["reserved_cents"] == 200
     generate.assert_not_called()
 
 
@@ -317,7 +315,7 @@ def test_unknown_cost_keeps_hold_until_admin_reconciles(workspace, story, failur
             "限流", submitted=True, usage={"http_status": 429}
         )
     else:
-        generate.return_value = {"shots": []}, {"total_tokens": 12}
+        generate.return_value = {"shots": []}, {}
     run_id = c.post(url, headers=owner, json=data).json()["id"]
     failed = execute(run_id)
     assert failed["status"] == "needs_reconciliation" and failed["latest"] is None
@@ -442,7 +440,6 @@ def test_record_zero_tokens_and_reject_invalid_manual_bindings(workspace, story)
         assert c.post(versions, headers=owner, json=body).status_code == 422
     assert c.get(versions, headers=owner).json() == [run["latest"]]
     generate.assert_called_once()
-
 
 
 @pytest.mark.parametrize(("duration_ms", "target"), [(499, 1), (800, 60)])

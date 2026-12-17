@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import select
 
-from app import asset_access, assets, media_folder
+from app import asset_access, assets, auth, media_folder
 from app.core.config import get_settings
 from app.integrations.media_signing import MediaSettings, RedactMediaQuery
 from app.models import AssetVersion, AuditEvent, LoginSession, Member, User, now
@@ -273,3 +273,68 @@ def test_reject_writable_root_and_symlink_key(folder):
     path.symlink_to(path.rename(path.with_suffix(".bak")))
     with pytest.raises(ValueError):
         media_folder.prepare("init")
+
+
+@pytest.mark.parametrize("disable", [False, True])
+def test_revoke_every_session_and_preview_without_affecting_others(workspace, movie, disable):
+    client, owner, guest, name, pid, session = workspace
+    base, *_ = movie
+    client.put(f"projects/{pid}/members", headers=owner, json={"username": name, "role": "member"})
+    user_id = UUID(client.get("auth/me", headers=guest).json()["id"])
+    token = secrets.token_urlsafe(32)
+    second = {"Authorization": "Bearer " + token}
+    password = secrets.token_urlsafe(18)
+    with session() as db, db.begin():
+        db.get_one(User, user_id).password_hash = auth.password_digest(
+            password, secrets.token_hex(16)
+        )
+        db.add(
+            LoginSession(
+                digest=auth.token_digest(token),
+                user_id=user_id,
+                expires_at=now() + timedelta(hours=1),
+            )
+        )
+    urls = [preview(client, base, credentials) for credentials in (guest, second)]
+    owner_url = preview(client, base, owner)
+    assert all(client.get(url).status_code == 200 for url in urls)
+    with session() as db, db.begin():
+        assert auth.revoke_sessions(db, name, disable=disable) == 2
+        assert auth.revoke_sessions(db, name, disable=disable) == 0
+        assert db.get_one(User, user_id).active is not disable
+    for credentials in guest, second:
+        assert client.get("auth/me", headers=credentials).status_code == 401
+    assert client.get(owner_url).status_code == 200
+    login = client.post("auth/login", json={"username": name, "password": password})
+    assert login.status_code == (401 if disable else 200)
+    assert all(client.get(url).status_code == 404 for url in urls)
+
+
+def test_proxy_is_preview_only_and_bound_to_version(workspace, folder, movie):
+    client, owner, _, _, _, session = workspace
+    base, version, original = movie
+    previous = preview(client, base, owner)
+    proxy = b"synthetic-preview"
+    with session() as db, db.begin():
+        row = db.get_one(AssetVersion, UUID(version))
+        key = assets.proxy_key(row)
+        (folder / key).write_bytes(proxy)
+        row.proxy_720 = meta = {
+            "key": key,
+            "size": len(proxy),
+            "sha256": hashlib.sha256(proxy).hexdigest(),
+        }
+    assert client.get(previous).status_code == 404
+    access = client.get(base + "/access", headers=owner).json()
+    assert access["proxy"] and access["sha256"] == meta["sha256"]
+    signed = preview(client, base, owner)
+    assert client.get(signed).content == proxy
+    assert client.get(base + "/content?preview=true", headers=owner).content == proxy
+    assert client.get(base + "/content", headers=owner).content == original
+    (folder / key).write_bytes(bytes(len(proxy)))
+    assert client.get(signed).status_code == 404
+    with session() as db, db.begin():
+        row = db.get_one(AssetVersion, UUID(version))
+        row.proxy_720 = {**meta, "key": f"projects/{uuid4()}/proxy-720p.mp4"}
+    assert client.get(base + "/access", headers=owner).status_code == 404
+    assert client.get(base + "/content", headers=owner).content == original

@@ -1,6 +1,6 @@
 import { Alert, App, Button, Modal, Select, Spin, Tabs } from "antd";
 import { useEffect, useMemo, useState } from "react";
-import { canEdit, products } from "../video-tools/host-adapter";
+import { canEdit } from "../video-tools/host-adapter";
 import { PublishCenter } from "../publish/PublishCenter";
 import type { LiveSession } from "../video-tools/live-host";
 import type { Project } from "../video-tools/types";
@@ -59,7 +59,7 @@ function Workspace({ session, project, outputId, close, execute }: Props & { clo
   }, [api, outputId, refresh]);
 
   const current = data?.outputs.find(row => row.output_version_id === output);
-  const writable = canEdit(project.role);
+  const writable = canEdit(project.role) && !current?.historical;
   const active = data?.candidates.filter(item => current && item.output_version_id === current.output_version_id &&
     (item.status === "active" || item.status === "selected")) ?? [];
   const generated = active.filter(item => item.source === "generated").length;
@@ -115,8 +115,8 @@ function Workspace({ session, project, outputId, close, execute }: Props & { clo
     <div className="vt-drawer vt-stack vt-titles">
       <div className="vt-row">
         <div className="vt-inline">
-          <span className="vt-pill">{products[project.product].name}</span>
-          {stats && <span>本项目共 <b>{stats.pairs}</b> 个成片配对 · <b>{stats.distinct}</b> 种不同文案</span>}
+          <span className="vt-pill">{project.product}</span>
+          {stats && <span>当前有效 <b>{stats.pairs}</b> 个成片配对 · <b>{stats.distinct}</b> 种不同文案</span>}
           {!writable && <span className="vt-muted">仅查看</span>}
         </div>
         <div className="vt-inline">
@@ -130,14 +130,15 @@ function Workspace({ session, project, outputId, close, execute }: Props & { clo
       {error && !action && <Alert type="error" showIcon title={error} />}
       {!data ? !error && <Spin /> : <>
         {data.outputs.length ? <div className="vt-inline">
-          <label htmlFor="vt-title-output">已选成片</label>
+          <label htmlFor="vt-title-output">交付成片</label>
           <Select className="vt-title-grow" id="vt-title-output" value={current?.output_version_id}
             disabled={busy} placeholder="选择通过 G2 的交付版本"
             options={data.outputs.map(row => ({ value: row.output_version_id, label: outputLabel(row) }))}
             onChange={view} />
-          {current && <span className="vt-muted">本版 {active.length} 个候选 · {selected ? "已选定标题" : "待选定"}</span>}
+          {current && <span className="vt-muted">本版 {active.length} 个候选 · {current.historical ? (selected ? "历史选定" : "历史交付") : (selected ? "已选定标题" : "待选定")}</span>}
           {selected && writable && <PublishCenter project={project} session={session} disabled={busy} candidateId={selected.id} />}
         </div> : <p className="vt-muted">先在 A 线混剪或 B 线复刻完成审核并选定成片。现在可整理项目参考、句式与标签。</p>}
+        {current?.historical && <Alert type="info" showIcon title="历史交付可回看、导出候选 CSV。已建计划在发布中心保留原成片和文案。" />}
         {output && !current && <Alert type="warning" title="原成片已不在当前选片中，请重新选择。旧候选保留为只读记录。" />}
         <Tabs activeKey={tab} onChange={key => { setTab(key as Kind); setError(""); }}
           items={[{ key: "candidates", label: "成片候选" }, { key: "history", label: "历史参考 " + data.stats.history },
@@ -184,7 +185,7 @@ function Workspace({ session, project, outputId, close, execute }: Props & { clo
             {!active.length && <p className="vt-muted">此成片尚无候选文案。</p>}
             {!!active.length && !filtered.length && <p className="vt-muted">没有符合该类型的候选，请调整筛选条件。</p>}
             <div className="vt-title-grid">
-              {filtered.map(item => <CandidateCard item={item} key={item.id}>
+              {filtered.map(item => <CandidateCard item={item} key={item.id} historical={current.historical}>
                 {writable && <div className="vt-inline vt-title-actions">
                   {item.status === "selected" ?
                     <Button size="small" disabled={busy} onClick={() => open({ type: "decide", choice: "unselect", item })}>
@@ -214,7 +215,7 @@ function Workspace({ session, project, outputId, close, execute }: Props & { clo
             busy={busy} error={error} cancel={() => open()} submit={submit}
             edit={rewrite => open({ type: "edit", item: action.item, rewrite })} /> :
           action.type === "create" ?
-          <GenerationDialog mode={action.mode} api={api} project={project} current={current} library={data}
+          <GenerationDialog mode={action.mode} api={api} project={project} current={current} library={{ ...data, outputs: data.outputs.filter(row => !row.historical) }}
             busy={busy} error={error} cancel={() => open()} submit={submit} complete={complete} /> :
           <TitleDialog action={action} api={api} busy={busy} data={data} output={current}
             project={project} selected={selected} submit={submit} cancel={() => open()} error={error} />)}

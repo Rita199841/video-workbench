@@ -1,4 +1,17 @@
+import { sha256 } from "@noble/hashes/sha2.js";
+
+// Hash one slice at a time. Keep the underlying media in browser-managed Blob storage.
+export async function blobSHA256(blob: Blob): Promise<string> {
+  const hash = sha256.create();
+  const chunk = 1024 * 1024;
+  for (let start = 0; start < blob.size; start += chunk) {
+    hash.update(new Uint8Array(await blob.slice(start, start + chunk).arrayBuffer()));
+  }
+  return Array.from(hash.digest(), n => n.toString(16).padStart(2, "0")).join("");
+}
+
 type Access = {
+  proxy?: boolean;
   url: string | null;
   expires_in: number;
   size_bytes: number;
@@ -8,12 +21,11 @@ type Access = {
 const options: RequestInit = {
   cache: "no-store", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
 };
-const maxBytes = 32 * 1024 * 1024;
 const unavailable = "素材不可访问，请检查权限或重新登录。";
 const mismatch = "素材与已确认版本不一致，请检查文件或重新入库。";
 
 function validAccess(base: string, ticket: Access): boolean {
-  if (!Number.isSafeInteger(ticket.size_bytes) || ticket.size_bytes <= 0 || ticket.size_bytes > maxBytes ||
+  if (!Number.isSafeInteger(ticket.size_bytes) || ticket.size_bytes <= 0 || (ticket.proxy !== undefined && typeof ticket.proxy !== "boolean") ||
       typeof ticket.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(ticket.sha256)) return false;
   if (ticket.url === null) return ticket.expires_in === 0;
 
@@ -34,18 +46,17 @@ async function download(url: string, init: RequestInit, ticket?: Access): Promis
   let blob: Blob;
   try {
     const response = await fetch(url, init);
-    if (response.status !== 200 || Number(response.headers.get("Content-Length")) > maxBytes) {
+    if (response.status !== 200 || (ticket && Number(response.headers.get("Content-Length")) > ticket.size_bytes)) {
       throw new Error();
     }
     blob = await response.blob();
   } catch {
     throw new Error("素材链接已失效或读取失败，请重新打开素材。");
   }
-  if (!blob.size || blob.size > maxBytes) throw new Error(mismatch);
+  if (!blob.size) throw new Error(mismatch);
   if (!ticket) return blob;
   if (blob.size !== ticket.size_bytes) throw new Error(mismatch);
-  const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
-  const hash = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("");
+  const hash = await blobSHA256(blob);
   if (hash !== ticket.sha256) throw new Error(mismatch);
   return blob;
 }
@@ -65,6 +76,43 @@ export async function fetchAssetVideo(origin: string, versionId: string, token: 
     return download(api + base + "/content", authenticated);
   }
   if (response.status !== 200 || !data || !validAccess(base, data)) throw new Error(unavailable);
-  if (data.url === null) return download(api + base + "/content", authenticated, data);
+  if (data.url === null) return download(api + base + (data.proxy ? "/content?preview=true" : "/content"), authenticated, data);
   return download(api + data.url, options, data);
+}
+
+// Prompt during the click, before the API verifies and stages a potentially multi-GiB ZIP.
+export async function saveZip(name: string, fetchZip: () => Promise<Response>, preferDisk = true) {
+  const browser = window as Window & {
+    showSaveFilePicker?: (options: { suggestedName: string }) => Promise<FileSystemFileHandle>;
+  };
+  const target = preferDisk && browser.showSaveFilePicker && navigator.userActivation?.isActive
+    ? await browser.showSaveFilePicker({ suggestedName: name }) : null;
+  const response = await fetchZip();
+  const size = Number(response.headers.get("Content-Length"));
+  if (response.status !== 200 || !response.body || !Number.isSafeInteger(size) || size <= 0) {
+    throw new Error("压缩包大小异常。");
+  }
+  if (target) {
+    let received = 0;
+    const checked = new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        received += chunk.byteLength;
+        if (received > size) throw new Error("压缩包大小异常。");
+        controller.enqueue(chunk);
+      },
+      flush() {
+        if (received !== size) throw new Error("压缩包下载不完整。");
+      },
+    });
+    await response.body.pipeThrough(checked).pipeTo(await target.createWritable());
+    return;
+  }
+  const blob = await response.blob();
+  if (blob.size !== size) throw new Error("压缩包下载不完整。");
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30000);
 }

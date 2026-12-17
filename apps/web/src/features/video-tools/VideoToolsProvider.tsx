@@ -7,7 +7,7 @@ import { createContext, Suspense, useContext, useEffect, useRef, useState, type 
 
 import { TitleLibrary } from "../titles/TitleLibrary";
 import { PublishCenter } from "../publish/PublishCenter";
-import { createMockHost, money } from "./host-adapter";
+import { canEdit, createMockHost, money } from "./host-adapter";
 import type { LiveSession } from "./live-host";
 import { ProjectAccess, SignIn } from "./ProjectAccess";
 import { QuickCreateProjectModal } from "./QuickCreateProjectModal";
@@ -154,8 +154,8 @@ function ToolsShell({ online, children, session, clearSession }: Props & {
               onChange={choose}
               options={data?.projects.map(item => ({ value: item.id, label: item.name }))}
             />
-            <QuickCreateProjectModal live={!!session} busy={busy} compact create={async (name, product) => {
-              const created = await execute(() => host.createProject(name, product));
+            <QuickCreateProjectModal live={!!session} busy={busy} compact create={async data => {
+              const created = await execute(() => host.createProject(data));
               if (created) choose(created.id);
               return Boolean(created);
             }} />
@@ -165,6 +165,9 @@ function ToolsShell({ online, children, session, clearSession }: Props & {
         <div className="vt-studio-right vt-inline">
           {session && <>
             <span className="vt-pill">已登录 · {session.username}</span>
+            {project && canEdit(project.role) && <QuickCreateProjectModal key={"config-" + project.id}
+              current={project} live busy={busy} create={async data =>
+                Boolean(await execute(() => session.updateProject(project.id, data)))} />}
             {project && <ProjectAccess key={project.id} project={project} session={session}
               busy={busy} execute={execute} />}
             {project && <TitleLibrary key={"titles-" + project.id} project={project} session={session} disabled={busy} execute={execute} />}
