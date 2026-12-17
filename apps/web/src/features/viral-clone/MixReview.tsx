@@ -1,6 +1,7 @@
 import { Alert, Button, Checkbox, Input, InputNumber, Modal, Segmented, Select, Spin, Tag } from "antd";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { TitleLibrary } from "../titles/TitleLibrary";
 import { canEdit } from "../video-tools/host-adapter";
 import type {
   LiveSession, Mix, MixChecks, MixEvent, MixReviewInput, MixSheet, Severity,
@@ -283,6 +284,8 @@ export function MixReview({ session, mix, historical, canRevise, ready, played, 
           </Button>
         </div>
       </div>}
+      {selected && !historical && !sheet.read_only && mix.output_version_id &&
+        <TitleLibrary project={project} session={session} disabled={busy} outputId={mix.output_version_id} />}
       {editor && mutable && result?.action === "approved" && !selected &&
         <Button type="primary" disabled={!canSelect} onClick={() => setDecision("select")}>
           {sheet.selected_version ? "更换选片" : "选定此版"}

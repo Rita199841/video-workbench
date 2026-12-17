@@ -1,0 +1,73 @@
+.vt-titles,
+.vt-title-form {
+  max-height: min(78dvh, 840px);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 8px 4px 4px 0;
+  overflow-wrap: anywhere;
+}
+.vt-titles > *,
+.vt-title-form > * {
+  flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+.vt-titles .ant-tabs-nav {
+  margin-bottom: 0;
+}
+.vt-titles .vt-title-grow {
+  flex: 1 1 245px;
+  min-width: 0;
+}
+.vt-titles .vt-title-product {
+  width: 205px;
+  max-width: 100%;
+}
+.vt-title-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(365px, 100%), 1fr));
+  gap: 12px;
+}
+.vt-titles summary {
+  color: var(--vw-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+.vt-titles summary:hover {
+  color: var(--vw-text-primary);
+}
+.vt-titles details[open] summary {
+  margin-bottom: 8px;
+}
+.vt-title-metrics {
+  color: var(--vw-text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.vt-title-metrics b {
+  color: var(--vw-text-primary);
+}
+.vt-title-tags {
+  color: #92bcff;
+}
+.vt-title-copy {
+  font-size: 15px;
+}
+.vt-title-warning {
+  color: var(--vw-status-warning);
+}
+.vt-title-actions {
+  margin-top: auto;
+  padding-top: 6px;
+}
+.vt-title-form .ant-select-selection-item {
+  max-width: 100%;
+}
+@media (max-width: 560px) {
+  .vt-titles .vt-title-product {
+    width: 100%;
+  }
+  .vt-title-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

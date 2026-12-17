@@ -397,3 +397,84 @@ class RenderReview(Identity, Base):
     severity: Mapped[str | None]
     exception_reason: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class TitleBatch(Identity, Base):
+    """Idempotent project import. The original CSV never leaves the request."""
+
+    __tablename__ = "title_batches"
+    __table_args__ = (UniqueConstraint("project_id", "fingerprint"),)
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"))
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    kind: Mapped[str]
+    fingerprint: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class TitleResource(Identity, Base):
+    """One source work, pattern or tag. Preserve the partner fields, including missing metrics."""
+
+    __tablename__ = "title_resources"
+    __table_args__ = (
+        UniqueConstraint("batch_id", "external_id"),
+        Index("ix_title_library", "project_id", "kind", "product_id"),
+    )
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"))
+    batch_id: Mapped[UUID] = mapped_column(ForeignKey("title_batches.id"))
+    kind: Mapped[str]
+    external_id: Mapped[str]
+    product_id: Mapped[str]
+    normalized: Mapped[str]
+    search_text: Mapped[str]
+    fields: Mapped[dict] = mapped_column(JSON)
+
+
+class TitleCandidate(Identity, Base):
+    """Only status changes in place. Rewrites create another output-bound row."""
+
+    __tablename__ = "title_candidates"
+    __table_args__ = (
+        CheckConstraint("(mix_id IS NULL) <> (render_id IS NULL)", name="ck_title_source"),
+        ForeignKeyConstraint(
+            ["mix_id", "output_version_id"],
+            ["track_a_mixes.id", "track_a_mixes.output_version_id"],
+            name="fk_title_mix",
+        ),
+        ForeignKeyConstraint(
+            ["render_id", "output_version_id"],
+            ["render_runs.id", "render_runs.output_version_id"],
+            name="fk_title_render",
+        ),
+        CheckConstraint(
+            "version > 0 AND status IN ('active','selected','archived','superseded')",
+            name="ck_title_state",
+        ),
+        Index(
+            "uq_title_selected",
+            "output_version_id",
+            unique=True,
+            postgresql_where=text("status = 'selected'"),
+            sqlite_where=text("status = 'selected'"),
+        ),
+    )
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    mix_id: Mapped[UUID | None]
+    render_id: Mapped[UUID | None]
+    output_version_id: Mapped[UUID] = mapped_column(index=True)
+    batch_id: Mapped[UUID | None] = mapped_column(ForeignKey("title_batches.id"))
+    edit_id: Mapped[str] = mapped_column(default="")
+    title_id: Mapped[str] = mapped_column(default="")
+    reference_id: Mapped[UUID | None] = mapped_column(ForeignKey("title_resources.id"))
+    previous_id: Mapped[UUID | None] = mapped_column(ForeignKey("title_candidates.id"), unique=True)
+    version: Mapped[int] = mapped_column(default=1)
+    source: Mapped[str]
+    title: Mapped[str]
+    normalized: Mapped[str]
+    hook_family: Mapped[str]
+    hashtags: Mapped[list[str]] = mapped_column(JSON)
+    note: Mapped[str] = mapped_column(default="")
+    evidence: Mapped[str] = mapped_column(default="")
+    reason: Mapped[str] = mapped_column(default="")
+    status: Mapped[str] = mapped_column(default="active")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

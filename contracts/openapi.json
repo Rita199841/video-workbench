@@ -192,6 +192,156 @@
         "title": "Brief",
         "type": "object"
       },
+      "CandidateView": {
+        "properties": {
+          "batch_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Id"
+          },
+          "blockers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "edit_id": {
+            "title": "Edit Id",
+            "type": "string"
+          },
+          "evidence": {
+            "title": "Evidence",
+            "type": "string"
+          },
+          "hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hashtags",
+            "type": "array"
+          },
+          "hook_family": {
+            "title": "Hook Family",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "output_version_id": {
+            "format": "uuid",
+            "title": "Output Version Id",
+            "type": "string"
+          },
+          "previous_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Id"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "enum": [
+              "manual",
+              "match",
+              "import"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "selected",
+              "archived",
+              "superseded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "title_id": {
+            "title": "Title Id",
+            "type": "string"
+          },
+          "uses": {
+            "default": 0,
+            "title": "Uses",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "output_version_id",
+          "previous_id",
+          "batch_id",
+          "edit_id",
+          "title_id",
+          "title",
+          "hook_family",
+          "hashtags",
+          "note",
+          "version",
+          "source",
+          "status",
+          "reason",
+          "evidence",
+          "created_at"
+        ],
+        "title": "CandidateView",
+        "type": "object"
+      },
       "Check": {
         "additionalProperties": false,
         "properties": {
@@ -770,6 +920,94 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "ImportTitles": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "maxLength": 4194304,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "edit_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit Id"
+          },
+          "kind": {
+            "enum": [
+              "history",
+              "patterns",
+              "tags",
+              "candidates"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "output_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Version Id"
+          },
+          "reference_batch_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Batch Id"
+          }
+        },
+        "required": [
+          "kind",
+          "content"
+        ],
+        "title": "ImportTitles",
+        "type": "object"
+      },
+      "ImportedTitles": {
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "imported": {
+            "title": "Imported",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "batch_id",
+          "imported",
+          "skipped"
+        ],
+        "title": "ImportedTitles",
+        "type": "object"
+      },
       "ItemView": {
         "additionalProperties": false,
         "properties": {
@@ -1011,6 +1249,19 @@
           "evidence"
         ],
         "title": "ManualEntry",
+        "type": "object"
+      },
+      "MatchedTitles": {
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "added"
+        ],
+        "title": "MatchedTitles",
         "type": "object"
       },
       "MemberChange": {
@@ -1787,6 +2038,78 @@
         "title": "MixView",
         "type": "object"
       },
+      "Pattern": {
+        "properties": {
+          "avg_gmv": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Gmv"
+          },
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "example_title": {
+            "title": "Example Title",
+            "type": "string"
+          },
+          "hook_family": {
+            "title": "Hook Family",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "pattern_id": {
+            "title": "Pattern Id",
+            "type": "string"
+          },
+          "template": {
+            "title": "Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "batch_id",
+          "pattern_id",
+          "hook_family",
+          "template",
+          "example_title",
+          "count",
+          "avg_gmv",
+          "note"
+        ],
+        "title": "Pattern",
+        "type": "object"
+      },
       "Pick": {
         "additionalProperties": false,
         "properties": {
@@ -1968,6 +2291,185 @@
           "role"
         ],
         "title": "ProjectView",
+        "type": "object"
+      },
+      "Reference": {
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "comments": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comments"
+          },
+          "completion_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completion Rate"
+          },
+          "creator": {
+            "title": "Creator",
+            "type": "string"
+          },
+          "ctr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ctr"
+          },
+          "gmv": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gmv"
+          },
+          "hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hashtags",
+            "type": "array"
+          },
+          "hook_family": {
+            "title": "Hook Family",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "likes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Likes"
+          },
+          "orders": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orders"
+          },
+          "post_date": {
+            "title": "Post Date",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          },
+          "shares": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shares"
+          },
+          "source_video_id": {
+            "title": "Source Video Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "title_id": {
+            "title": "Title Id",
+            "type": "string"
+          },
+          "views": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Views"
+          }
+        },
+        "required": [
+          "id",
+          "batch_id",
+          "title_id",
+          "title",
+          "hook_family",
+          "category",
+          "views",
+          "ctr",
+          "gmv",
+          "orders",
+          "source_video_id",
+          "post_date",
+          "hashtags",
+          "creator",
+          "product_id",
+          "likes",
+          "comments",
+          "shares",
+          "completion_rate"
+        ],
+        "title": "Reference",
         "type": "object"
       },
       "RenderPage": {
@@ -3713,6 +4215,41 @@
         "title": "Summary",
         "type": "object"
       },
+      "Tag": {
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "category_code": {
+            "title": "Category Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "batch_id",
+          "tag",
+          "category_code",
+          "note"
+        ],
+        "title": "Tag",
+        "type": "object"
+      },
       "Ticket": {
         "properties": {
           "id": {
@@ -3725,6 +4262,215 @@
           "id"
         ],
         "title": "Ticket",
+        "type": "object"
+      },
+      "TitleDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "select",
+              "unselect",
+              "archive"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "confirmed_product_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed Product Id"
+          },
+          "previous_selected_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Selected Id"
+          }
+        },
+        "required": [
+          "action",
+          "previous_selected_id"
+        ],
+        "title": "TitleDecision",
+        "type": "object"
+      },
+      "TitleHistory": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Reference"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "TitleHistory",
+        "type": "object"
+      },
+      "TitleLibrary": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateView"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/TitleOutput"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
+          "patterns": {
+            "items": {
+              "$ref": "#/components/schemas/Pattern"
+            },
+            "title": "Patterns",
+            "type": "array"
+          },
+          "products": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/TitleStats"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "outputs",
+          "products",
+          "stats",
+          "candidates",
+          "patterns",
+          "tags"
+        ],
+        "title": "TitleLibrary",
+        "type": "object"
+      },
+      "TitleMatch": {
+        "additionalProperties": false,
+        "properties": {
+          "output_version_id": {
+            "format": "uuid",
+            "title": "Output Version Id",
+            "type": "string"
+          },
+          "product_id": {
+            "maxLength": 128,
+            "pattern": "^[^\\x00]*$",
+            "title": "Product Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "output_version_id",
+          "product_id"
+        ],
+        "title": "TitleMatch",
+        "type": "object"
+      },
+      "TitleOutput": {
+        "properties": {
+          "evidence": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "line": {
+            "enum": [
+              "A",
+              "B"
+            ],
+            "title": "Line",
+            "type": "string"
+          },
+          "output_version_id": {
+            "format": "uuid",
+            "title": "Output Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "output_version_id",
+          "line",
+          "label",
+          "evidence"
+        ],
+        "title": "TitleOutput",
+        "type": "object"
+      },
+      "TitleStats": {
+        "properties": {
+          "distinct": {
+            "title": "Distinct",
+            "type": "integer"
+          },
+          "history": {
+            "title": "History",
+            "type": "integer"
+          },
+          "pairs": {
+            "title": "Pairs",
+            "type": "integer"
+          },
+          "patterns": {
+            "title": "Patterns",
+            "type": "integer"
+          },
+          "tags": {
+            "title": "Tags",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "history",
+          "patterns",
+          "tags",
+          "pairs",
+          "distinct"
+        ],
+        "title": "TitleStats",
         "type": "object"
       },
       "ValidationError": {
@@ -3856,6 +4602,84 @@
           "end_ms"
         ],
         "title": "Word",
+        "type": "object"
+      },
+      "WriteTitle": {
+        "additionalProperties": false,
+        "properties": {
+          "hashtags": {
+            "items": {
+              "maxLength": 128,
+              "pattern": "^[^\\x00]*$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 3,
+            "title": "Hashtags",
+            "type": "array"
+          },
+          "hook_family": {
+            "default": "",
+            "maxLength": 2000,
+            "pattern": "^[^\\x00]*$",
+            "title": "Hook Family",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "pattern": "^[^\\x00]*$",
+            "title": "Note",
+            "type": "string"
+          },
+          "output_version_id": {
+            "format": "uuid",
+            "title": "Output Version Id",
+            "type": "string"
+          },
+          "previous_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Id"
+          },
+          "reference_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Id"
+          },
+          "title": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Title",
+            "type": "string"
+          },
+          "was_selected": {
+            "default": false,
+            "title": "Was Selected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "output_version_id",
+          "title",
+          "hashtags"
+        ],
+        "title": "WriteTitle",
         "type": "object"
       }
     },
@@ -4850,6 +5674,471 @@
         "summary": "Register",
         "tags": [
           "research"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/titles": {
+      "get": {
+        "operationId": "library_api_v1_projects__project_id__titles_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleLibrary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Library",
+        "tags": [
+          "titles"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/titles/candidates": {
+      "post": {
+        "operationId": "write_title_api_v1_projects__project_id__titles_candidates_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteTitle"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Write Title",
+        "tags": [
+          "titles"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/titles/candidates/{candidate_id}/decision": {
+      "post": {
+        "operationId": "decide_api_v1_projects__project_id__titles_candidates__candidate_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TitleDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide",
+        "tags": [
+          "titles"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/titles/export": {
+      "get": {
+        "operationId": "export_api_v1_projects__project_id__titles_export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "output_version_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Output Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export",
+        "tags": [
+          "titles"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/titles/history": {
+      "get": {
+        "operationId": "history_api_v1_projects__project_id__titles_history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 2000,
+              "pattern": "^[^\\x00]*$",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "pattern": "^[^\\x00]*$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "gmv",
+              "enum": [
+                "gmv",
+                "views",
+                "ctr"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "History",
+        "tags": [
+          "titles"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/titles/import": {
+      "post": {
+        "operationId": "import_titles_api_v1_projects__project_id__titles_import_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportTitles"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportedTitles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Import Titles",
+        "tags": [
+          "titles"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/titles/match": {
+      "post": {
+        "operationId": "match_api_v1_projects__project_id__titles_match_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TitleMatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchedTitles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Match",
+        "tags": [
+          "titles"
         ]
       }
     },
