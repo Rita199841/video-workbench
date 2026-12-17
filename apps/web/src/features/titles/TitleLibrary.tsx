@@ -3,9 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import { canEdit, products } from "../video-tools/host-adapter";
 import type { LiveSession } from "../video-tools/live-host";
 import type { Project } from "../video-tools/types";
-import { familyOptions, type GenerationReport, type Kind, type Library } from "./api";
+import { familyOptions, type Candidate, type GenerationReport, type Kind, type Library } from "./api";
 import { CandidateCard, History, Patterns, PointEvidence, Tags } from "./Catalog";
 import { GenerationDialog, GenerationResults, outputLabel, type CreateMode } from "./Generation";
+import { RewriteDialog } from "./RewriteDialog";
 import { TitleDialog, type Action } from "./TitleDialog";
 import "./titles.css";
 
@@ -14,6 +15,7 @@ interface Props {
   session: LiveSession;
   outputId?: string;
   disabled: boolean;
+  execute: <T>(work: () => Promise<T>) => Promise<T | undefined>;
 }
 
 export function TitleLibrary(props: Props) {
@@ -23,12 +25,12 @@ export function TitleLibrary(props: Props) {
       {props.outputId ? "为本版配标题" : "标题库"}
     </Button>
     {props.outputId && canEdit(props.project.role) &&
-      <span className="vt-muted">可自动生成、匹配历史或手动新建。选定文案后仍需在发布前确认。</span>}
+      <span className="vt-muted">可自动生成、匹配历史或手动新建，候选支持 AI 创意改写。选定后仍需在发布前确认。</span>}
     {open && <Workspace {...props} close={() => setOpen(false)} />}
   </>;
 }
 
-function Workspace({ session, project, outputId, close }: Props & { close: () => void }) {
+function Workspace({ session, project, outputId, close, execute }: Props & { close: () => void }) {
   const api = useMemo(() => session.titles(project.id), [session, project.id]);
   const { message } = App.useApp();
   const [data, setData] = useState<Library>();
@@ -38,7 +40,7 @@ function Workspace({ session, project, outputId, close }: Props & { close: () =>
   const [report, setReport] = useState<GenerationReport>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [action, setAction] = useState<Action | { type: "create"; mode: CreateMode }>();
+  const [action, setAction] = useState<Action | { type: "create"; mode: CreateMode } | { type: "rewrite"; item: Candidate }>();
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
@@ -189,6 +191,7 @@ function Workspace({ session, project, outputId, close }: Props & { close: () =>
                     <Button size="small" type="primary" disabled={busy || !!item.blockers.length}
                       onClick={() => open({ type: "decide", choice: "select", item })}>{selected ? "换用此条" : "选定标题"}</Button>}
                   <Button size="small" disabled={busy} onClick={() => open({ type: "edit", item })}>改写新版</Button>
+                  <Button size="small" disabled={busy} onClick={() => open({ type: "rewrite", item })}>AI 创意改写</Button>
                   {item.status === "active" && <Button size="small" disabled={busy}
                     onClick={() => open({ type: "decide", choice: "archive", item })}>归档候选</Button>}
                 </div>}
@@ -197,10 +200,18 @@ function Workspace({ session, project, outputId, close }: Props & { close: () =>
           </>}
           {!!archive.length && <details className="vt-divider">
             <summary>项目历史 · 已归档、旧文案与原选片（{archive.length}）</summary>
-            <div className="vt-title-grid">{archive.map(item => <CandidateCard key={item.id} item={item} historical />)}</div>
+            <div className="vt-title-grid">{archive.map(item => <CandidateCard key={item.id} item={item} historical>
+              {writable &&
+                <Button size="small" disabled={busy} onClick={() => open({ type: "rewrite", item })}>AI 改写记录</Button>}
+            </CandidateCard>)}</div>
           </details>}
         </>}
-        {action && (action.type === "create" ?
+        {action && (action.type === "rewrite" ?
+          writable && <RewriteDialog item={action.item} api={api} project={project} execute={execute}
+            output={data.outputs.find(row => row.output_version_id === action.item.output_version_id)}
+            busy={busy} error={error} cancel={() => open()} submit={submit}
+            edit={rewrite => open({ type: "edit", item: action.item, rewrite })} /> :
+          action.type === "create" ?
           <GenerationDialog mode={action.mode} api={api} project={project} current={current} library={data}
             busy={busy} error={error} cancel={() => open()} submit={submit} complete={complete} /> :
           <TitleDialog action={action} api={api} busy={busy} data={data} output={current}

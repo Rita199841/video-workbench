@@ -29,6 +29,10 @@ celery_app.conf.update(
             "task": "video_workbench.video_analysis.recover",
             "schedule": 60.0,
         },
+        "recover-title-rewrites": {
+            "task": "video_workbench.title_rewrite.recover",
+            "schedule": 60.0,
+        },
         "recover-storyboards": {
             "task": "video_workbench.storyboard.recover",
             "schedule": 60.0,

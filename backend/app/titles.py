@@ -26,8 +26,10 @@ from app.models import (
     TitleBatch,
     TitleCandidate,
     TitleResource,
+    TitleRewrite,
     TrackAMix,
     TrackARun,
+    now,
 )
 from app.title_production import LIVE, Delivery, family_for
 from app.title_production import resource as _resource
@@ -586,23 +588,47 @@ def write_title(data: schema.WriteTitle, db: DB, member: Access) -> schema.Candi
             raise HTTPException(409, "不能将文案版本移到其他成片。")
         if data.was_selected != (previous.status == "selected"):
             raise HTTPException(409, "选用状态已变化。请刷新后重新确认改写。")
-        previous.status = "superseded"
+    draft = None
+    if data.rewrite_id:
+        draft = db.scalar(
+            select(TitleRewrite).where(
+                TitleRewrite.id == data.rewrite_id,
+                TitleRewrite.project_id == project.id,
+                TitleRewrite.candidate_id == data.previous_id,
+                TitleRewrite.status == "waiting_review",
+            )
+        )
+        if not previous or not draft or not draft.text:
+            raise HTTPException(409, "请刷新待审改写及原稿。")
+        if production.rewrite_snapshot(project, previous, target) != (draft.context, draft.digest):
+            raise HTTPException(409, "改写依据已变化。请刷新。")
+        if rules.normalize(data.title) == rules.normalize(draft.text):
+            raise HTTPException(422, "请修改建议文本或返回改写预览进行采纳。")
+        draft.status = "edited"
+    if previous:
+        production.retire(db, previous, "superseded")
     row = target.candidate(
         project_id=project.id,
         actor_id=member.user_id,
         source="manual",
         version=previous.version + 1 if previous else 1,
-        reason="人工改写" if previous else "人工添加",
+        reason="AI 建议转人工改写" if draft else "人工改写" if previous else "人工添加",
         evidence=previous.evidence
         if previous and previous.reference_id == data.reference_id
         else "",
         edit_id=previous.edit_id if previous else "",
         hook_family=family_for(data.title, data.hook_family),
         generation=previous.generation if previous else None,
-        **data.model_dump(exclude={"output_version_id", "was_selected", "hook_family"}),
+        **data.model_dump(
+            exclude={"output_version_id", "was_selected", "hook_family", "rewrite_id"}
+        ),
     )
     db.add(row)
     db.flush()
+    if draft:
+        draft.result_candidate_id = row.id
+        draft.confirmed_by, draft.confirmed_at = member.user_id, now()
+        log_event(db, member, "title_rewrite.edited", draft.id, result_candidate_id=str(row.id))
     log_event(
         db, member, "titles.saved", row.id, version=row.version, output=str(row.output_version_id)
     )
@@ -648,7 +674,7 @@ def decide(
     else:
         if row == current:
             raise HTTPException(409, "请先撤销选用。")
-        row.status = "archived"
+        production.retire(db, row, "archived")
     log_event(
         db,
         member,

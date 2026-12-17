@@ -11,6 +11,7 @@ from app.harness.render_audio import router as render_audio_router
 from app.harness.render_reviews import router as render_review_router
 from app.harness.renders import router as render_router
 from app.harness.storyboard import router as storyboard_router
+from app.harness.title_rewrite import router as rewrite_router
 from app.harness.track_a import router as track_a_router
 from app.harness.track_a_mix import router as track_a_mix_router
 from app.harness.track_a_review import router as track_a_review_router
@@ -33,6 +34,7 @@ if origin := get_settings().web_origin:
 for api in (auth.router, projects.router, projects.cost_reviews, assets.router, titles.router):
     app.include_router(api, prefix="/api/v1")
 
+app.include_router(rewrite_router, prefix="/api/v1")
 app.include_router(research_router, prefix="/api/v1")
 app.include_router(track_a_router, prefix="/api/v1")
 app.include_router(track_a_mix_router, prefix="/api/v1")

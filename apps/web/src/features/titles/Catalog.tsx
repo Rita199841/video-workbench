@@ -119,7 +119,7 @@ export function Tags({ data }: { data: Library }) {
 }
 
 const states = { active: "待选", selected: "已选定", archived: "已归档", superseded: "旧版本" };
-const sources = { import: "CSV 导入", manual: "人工编辑", match: "历史匹配", generated: "自动生成" };
+const sources = { import: "CSV 导入", manual: "人工编辑", match: "历史匹配", generated: "自动生成", ai: "AI 创意改写" };
 
 export function PointEvidence({ point }: { point: Point }) {
   return <div className="vt-title-point">
@@ -157,6 +157,7 @@ export function CandidateCard({ item, historical, children }: {
     </div>
     <CandidateText item={item} historical={historical} />
     {item.reason && <p>{item.reason}</p>}
+    {item.source === "ai" && trace && item.evidence && <p className="vt-muted">本次改写依据 · {item.evidence}</p>}
     {trace ? <>
       <p className="vt-title-attribution">{item.source === "generated" ? "依据" : "初稿依据"} · {trace.point.source}</p>
       <details>

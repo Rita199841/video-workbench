@@ -91,6 +91,7 @@ class MatchedTitles(BaseModel):
 
 
 class WriteTitle(Input):
+    rewrite_id: UUID | None = None
     was_selected: bool = Field(default=False, strict=True)
     output_version_id: UUID
     previous_id: UUID | None = None
@@ -180,7 +181,7 @@ class CandidateView(BaseModel):
     hashtags: list[str]
     note: str
     version: int
-    source: Literal["manual", "match", "import", "generated"]
+    source: Literal["manual", "match", "import", "generated", "ai"]
     generation: GenerationTrace | None = None
     status: Literal["active", "selected", "archived", "superseded"]
     reason: str

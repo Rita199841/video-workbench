@@ -21,9 +21,8 @@ def stock(version, category="SCN"):
     return {"asset_version_id": version, "category_code": category}
 
 
-@pytest.fixture
-def track(workspace, upload):
-    c, owner, _, _, pid, session = workspace
+def setup_track(workspace, upload):
+    c, owner, _, _, pid, _ = workspace
     ref = upload()
     item = c.get(f"projects/{pid}/research-items", headers=owner).json()[0]
     segment = {
@@ -43,7 +42,13 @@ def track(workspace, upload):
         "segments": [segment],
         "inventory": [],
     }
-    yield f"research-items/{item['id']}/track-a", data
+    return f"research-items/{item['id']}/track-a", data
+
+
+@pytest.fixture
+def track(workspace, upload):
+    *_, pid, session = workspace
+    yield setup_track(workspace, upload)
 
     # Selecting either route must not dispatch production, reserve budget or create charges.
     with session() as db:

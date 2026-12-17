@@ -14,7 +14,7 @@ export const sources = {
 };
 
 export type Action = { type: "import"; kind: Kind }
-  | { type: "edit"; item?: Candidate; ref?: Reference }
+  | { type: "edit"; item?: Candidate; ref?: Reference; rewrite?: { id: string; text: string; issues: string[] } }
   | { type: "classify"; ref: Reference }
   | { type: "decide"; item: Candidate; choice: Decision };
 
@@ -39,7 +39,8 @@ export function TitleDialog({ action, api, project, data, output, selected, busy
   const [verified, setVerified] = useState(false);
   const draft = action.type === "edit" ? action.item : undefined;
   const reference = action.type === "edit" ? action.ref ?? draft?.reference : undefined;
-  const [title, setTitle] = useState(draft?.title ?? reference?.title ?? "");
+  const rewrite = action.type === "edit" ? action.rewrite : undefined;
+  const [title, setTitle] = useState(rewrite?.text ?? draft?.title ?? reference?.title ?? "");
   const [tags, setTags] = useState(draft?.hashtags ?? reference?.hashtags ?? []);
   const original = draft?.hook_family ?? reference?.hook_family ?? "";
   const [family, setFamily] = useState<string | undefined>(
@@ -130,15 +131,18 @@ export function TitleDialog({ action, api, project, data, output, selected, busy
 
   const length = Array.from(title.trim()).length;
   const validTags = tags.every(tag => /^#[\p{L}\p{N}_]{1,127}$/u.test(tag));
-  const valid = length > 0 && length <= 160 && tags.length >= 3 && tags.length <= 8 && validTags;
+  const valid = length > 0 && length <= 160 && tags.length >= 3 && tags.length <= 8 && validTags &&
+    (!rewrite || title.trim() !== rewrite.text.trim());
   return frame(draft ? "改写为新版本" : "新建标题候选", draft ? "保存新版" : "保存候选", valid, async () => {
     await api.save({ output_version_id: output!.output_version_id, previous_id: draft?.id ?? null,
       title: title.trim(), hashtags: tags, hook_family: family ?? "", note: note.trim(),
-      reference_id: reference?.id ?? null, was_selected: draft?.status === "selected" });
+      reference_id: reference?.id ?? null, was_selected: draft?.status === "selected", rewrite_id: rewrite?.id });
     return draft ? "已保留旧版，请复核新版。" : "已新增候选。";
   }, <>
     {reference && <p>引用 {reference.title_id} · 商品 {productName(reference.product_id)} · {reference.title}</p>}
     {draft?.status === "selected" && <Alert type="warning" title="保存会撤回原选定，新版需要重新选定。" />}
+    {rewrite && <p>已填入 AI 草稿，请修改标题并核实商品事实。保存后将作为人工改写版本重新校验。</p>}
+    {!!rewrite?.issues.length && <p className="vt-title-warning">原草稿待核实 · {rewrite.issues.join(" · ")}</p>}
     <label htmlFor="vt-title-text">标题 · {length} / 160</label>
     <Input.TextArea id="vt-title-text" rows={3} disabled={busy} value={title} onChange={e => setTitle(e.target.value)} />
     <label htmlFor="vt-title-tags">3 至 8 个不同的 #标签 · 输入后按回车或空格</label>

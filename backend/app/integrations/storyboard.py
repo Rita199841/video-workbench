@@ -2,19 +2,11 @@
 
 import json
 import re
-from http.client import HTTPException, HTTPSConnection
+from http.client import HTTPSConnection
 from uuid import UUID
 
-from app.integrations.video_analysis import (
-    _HOST,
-    _MAX_RESPONSE,
-    _TIMEOUT,
-    CreativeAIError,
-    ModelSettings,
-    _identifier,
-    _object,
-    _receipt,
-)
+from app.integrations import swanyo_responses
+from app.integrations.video_analysis import CreativeAIError, ModelSettings, _object
 
 
 class ScriptSettings(ModelSettings):
@@ -125,62 +117,7 @@ def _body(brief: dict, analysis: dict, assets: list[dict], model: str) -> bytes:
         " 1000 字。仅选择 assets 中的 version_id。不得声称看过画面。镜头不能长于所选素材。"
         "全片 1 至 60 镜。每镜 duration_ms 至少 500 毫秒。合计严格等于 target_ms。"
     )
-    request = {
-        "model": model,
-        "instructions": prompt,
-        "input": text,
-        "stream": False,
-        "store": False,
-        "max_output_tokens": 16384,
-        "text": {
-            "format": {
-                "type": "json_schema",
-                "name": "storyboard",
-                "strict": True,
-                "schema": schema,
-            }
-        },
-    }
-    return json.dumps(request, ensure_ascii=False, allow_nan=False).encode()
-
-
-def _decode(payload: bytes, usage: dict, key: str) -> dict:
-    if len(payload) > _MAX_RESPONSE:
-        raise ValueError
-    response = json.loads(payload)
-    usage["request_id"] = _identifier(response.get("id"), key)
-    usage["model"] = _identifier(response.get("model"), key) or usage["model"]
-    tokens = response.get("usage")
-    for field in ("input_tokens", "output_tokens", "total_tokens"):
-        count = tokens.get(field) if isinstance(tokens, dict) else None
-        usage[field] = count if type(count) is int and 0 <= count < 2**63 else None
-
-    if (
-        response.get("status") != "completed"
-        or response.get("error")
-        or response.get("incomplete_details")
-    ):
-        raise ValueError
-    texts = []
-    for item in response["output"]:
-        if item["type"] == "reasoning":
-            continue
-        if (
-            item["type"] != "message"
-            or item.get("role", "assistant") != "assistant"
-            or item.get("status", "completed") != "completed"
-        ):
-            raise ValueError
-        for part in item["content"]:
-            if part["type"] != "output_text":
-                raise ValueError
-            texts.append(part["text"])
-    data = json.loads("".join(texts))
-    if not isinstance(data, dict) or not isinstance(data.get("shots"), list) or not data["shots"]:
-        raise ValueError
-    if key in json.dumps(data, ensure_ascii=False, allow_nan=False):
-        raise ValueError
-    return data
+    return swanyo_responses.request_body(model, prompt, text, "storyboard", schema, 16384)
 
 
 def generate(
@@ -197,28 +134,7 @@ def generate(
     except (KeyError, TypeError, ValueError, AttributeError, RecursionError):
         raise CreativeAIError("请核对商品资料、拆解时间和授权素材。") from None
 
-    usage = {"provider": config.provider, "model": config.name}
-    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {key}"}
-    conn = HTTPSConnection(_HOST, timeout=_TIMEOUT)
-    try:
-        conn.request("POST", "/v1/responses", body, headers)
-        response = conn.getresponse()
-        usage.update(_receipt(response, key))
-        if response.status != 200:
-            raise CreativeAIError(
-                f"分镜请求失败 HTTP {response.status}。请核实用量。", submitted=True, usage=usage
-            )
-        payload = response.read(_MAX_RESPONSE + 1)
-    except (OSError, HTTPException):
-        raise CreativeAIError(
-            "分镜模型连接异常。请核实费用。", submitted=True, usage=usage
-        ) from None
-    finally:
-        conn.close()
-
-    try:
-        return _decode(payload, usage, key), usage
-    except (KeyError, TypeError, ValueError, IndexError, AttributeError, RecursionError):
-        raise CreativeAIError(
-            "分镜结果不完整。请核实用量并人工复核。", submitted=True, usage=usage
-        ) from None
+    data, usage = swanyo_responses.request(body, config, "分镜", HTTPSConnection)
+    if not isinstance(data.get("shots"), list) or not data["shots"]:
+        raise CreativeAIError("分镜结果不完整。请核实用量并人工复核。", submitted=True, usage=usage)
+    return data, usage

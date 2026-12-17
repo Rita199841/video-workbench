@@ -1,6 +1,6 @@
 # 标题库与成片候选
 
-对应 [MVP](MVP.md) 的项目资源库、G2 选片和[协作规范第 5 节](workbench-integration.md#5-标题库如何参与生产和发布)。PR-5.1 在已有标题库上增加本地自动生成。文案选定只绑定当前成片，不创建发布计划，不触发 G3、平台操作、付费生成或计费。
+对应 [MVP](MVP.md) 的项目资源库、G2 选片和[协作规范第 5 节](workbench-integration.md#5-标题库如何参与生产和发布)。PR-5.1 在已有标题库上增加本地自动生成及可选的单条 AI 创意改写。文案选定只绑定当前成片，不创建发布计划，不触发 G3、平台操作、付费生成或计费。
 
 ## 从哪开始
 
@@ -17,6 +17,7 @@
 | --- | --- |
 | 看过往作品如何写 | 「匹配历史标题」需先导入历史库。选择来源商品，可指定某类标题。保留历史原文、原编号、来源指标和命中依据。 |
 | 为本片写新标题 | 「自动生成标题」按片段证据推荐最多五种角度。无需先导入历史库。可限定标题类型，或留空轮换。 |
+| 改出另一种表达 | 在当前候选点「AI 创意改写」。每次只处理一个版本，预览、外发授权和人工采纳分开进行。 |
 | 自己写一条 | 「手动新建」录入文案和标签，类型可自动判断或手选。手工文案独立保留。 |
 | 保留已有文案并补齐 | 「补充候选」只填空位，已有卖点不反复换壳。证据不足、模板不适用或候选太相似时会说明原因。 |
 | 换一组写法 | 「重新生成」只替换未选定的自动候选。生成几条就最多替换几条，已选定、改写、匹配和导入的文案都保留。 |
@@ -63,15 +64,29 @@ E1,C2,Just restocked,直述,#desk #reading #lamp,T1,缺少补货依据
 
 生成不要求每条都有历史参考。无关作品不会被填作出处，导出时 `ref_title_id` 可为空。伙伴原独立校验器会拒绝空引用；交回旧工具时，需先选到合适的历史参考再改写，或使用工作台内的候选校验。仅有历史原文不会自动成为事实依据。
 
+## AI 创意改写
+
+1. 选中已通过 G2 的成片，打开一条当前候选的「AI 创意改写」。管理员或编辑可选自然口语、使用场景、反差开场或故事叙述。批量生成仍使用本地规则。
+2. 外发前检查原稿、标签、商品标识、项目禁词和最多五条带段号的片段引文。从历史匹配进入时，原稿可能就是历史原文。请自行确认文字使用权限和隐私。不会发送视频、音轨、整份脚本、作品指标或历史库。缺少片段依据或标签不合规时先人工处理。
+3. 核对模型、可用余额和本次预留，勾选授权并点击「确认外发并预留」。每次只授权一条建议。预留金额以人民币分配置，实际费用可能超过预留。网络异常后先刷新记录，避免创建新的付费请求。任务已发出后，关闭窗口或放弃草稿都不会取消计费。
+4. 对照片段逐项核实商品和事实。相同文案、跨商品、无依据促销或其他规则命中时禁止直接采纳。可「转人工改写」修改后另存，保留原请求关联，选用前再校验。也可以放弃，原稿不变。
+5. 人工勾选复核并点「采纳为新版」后，原稿保留，标签沿用，分类重新计算。原选定撤销，请另行确认选用。换片或证据变化后，旧建议不能直接采纳。改写记录和费用凭据可按请求编号核对。
+6. 已外发的尝试进入项目费用台账。未知金额显示待核实，按供应商账单核实后释放预留。待核期间可继续人工审核、本地生成和编辑。未外发的失败任务释放预留。执行结果不明时先核账，不自动重发。
+
+### 管理员配置
+
+默认关闭。按[现有分镜接入](storyboard.md)给 API 和 Worker 配置同一 Swanyo 凭据。独立设置 `SWANYO_TITLE_MODEL` 为网关已开通、支持结构化输出的 GPT 模型名，`SWANYO_TITLE_RESERVE_CENTS` 为正整数。使用 Compose 时沿用 `infra/compose.analysis.yaml`，密钥只挂在服务端。重新启动 API、Worker 和定时调度器，核对页面报价后再决定是否授权。规则生成、历史检索和手动编辑无需上述设置。
+
 ## 技术与验收
 
-在独立开发库运行 `uv run --directory backend --locked alembic upgrade head`。迁移 `0012_titles` 新增导入批次、资源和候选三张表。成片外键同时约束产线、任务及输出版本。本次升级至 `0013_title_generation`，在原表增加分类、生成回执、候选来源三个可空字段。原始导入值和指纹不变。有新分类或生成记录时禁止直接降级，请先安排数据保全和恢复方案。无需增加环境变量或队列。
+在独立开发库运行 `uv run --directory backend --locked alembic upgrade head`。迁移 `0012_titles` 新增导入批次、资源和候选三张表。成片外键同时约束产线、任务及输出版本。迁移 `0013_title_generation`，在原表增加分类、生成回执、候选来源三个可空字段。原始导入值和指纹不变。有新分类或生成记录时禁止直接降级，请先安排数据保全和恢复方案。`0014_title_rewrite` 仅增加 `title_rewrites`，关联原候选、新版、授权快照、模型、用量和账单。存在改写记录时阻止降级。沿用现有 Worker 和队列。
 
-接口位于 `/api/v1/projects/{project_id}/titles`。GET 读取项目汇总、`/history` 和 `/export`。POST 写入 `/import`、`/history/{reference_id}/family`、`/match`、`/generate`、`/candidates` 与 `/candidates/{candidate_id}/decision`。并发选用须带前次选定编号，改写须提交原版本和是否已选。生成请求的 `request_key` 在同一项目中唯一，网络重试沿用原编号和原请求。出现 409 时刷新后核对。详见 [OpenAPI](../contracts/openapi.json)。
+接口位于 `/api/v1/projects/{project_id}/titles`。GET 读取项目汇总、`/history` 和 `/export`。POST 写入 `/import`、`/history/{reference_id}/family`、`/match`、`/generate`、`/candidates` 与 `/candidates/{candidate_id}/decision`。并发选用须带前次选定编号，改写须提交原版本和是否已选。生成请求的 `request_key` 在同一项目中唯一，网络重试沿用原编号和原请求。出现 409 时刷新后核对。在候选下 GET `/candidates/{candidate_id}/rewrites` 查看外发预览、预算和历史，POST 同一路径按 `request_id` 幂等提交，POST 其下 `/{run_id}/decision` 采纳或放弃。转人工改写保存时传 `rewrite_id`。详见 [OpenAPI](../contracts/openapi.json)。
 
 ```sh
 uv run --directory backend --locked pytest tests/test_title_rules.py tests/test_titles.py \
-  tests/test_title_generation.py tests/test_title_ranking.py tests/test_title_production.py
+  tests/test_title_generation.py tests/test_title_ranking.py tests/test_title_production.py \
+  tests/test_title_rewrite.py tests/test_title_rewrite_provider.py
 ```
 
 - 合成样例覆盖项目隔离、普通成员只读、A 线选片及新预检失效、B 线五条成片各五个候选显示 25 个配对与 5 种文案、跨商品与无依据补货拦截、版本冲突、归档补位、批次歧义和七列导出。

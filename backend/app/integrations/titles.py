@@ -203,6 +203,7 @@ def fact_issues(text: str, forbidden: list[str]) -> list[str]:
         issues.append("补货或库存缺少依据。请改写")
     if re.search(
         r"[$€£¥]|[0-9]\s*(?:%|元|折|块|刀|usd|dollars?|off)"
+        r"|[一二两三四五六七八九十]\s*折(?!叠|页|扇|纸|痕|弯|返)"
         r"|价格|降价|低价|原价|半价|特价|优惠|折扣|打折|促销|免费|包邮|立减|仅售"
         r"|(?<![a-z])(?:price[sd]?|deals?|sale|bogo|usd|dollars?)(?![a-z])"
         r"|买一送一|免邮|满减|限时|秒杀|清仓|特惠|优惠券|领券|立省|(?:只要|到手|仅需)\s*\d"

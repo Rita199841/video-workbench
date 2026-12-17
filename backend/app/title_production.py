@@ -1,7 +1,9 @@
 """Candidate production against the existing project library. No publishing or provider I/O."""
 
+import json
 from collections import Counter
 from dataclasses import dataclass
+from hashlib import sha256
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -13,8 +15,17 @@ from app.auth import log_event
 from app.integrations import title_generation as gen
 from app.integrations import title_ranking as rank
 from app.integrations import titles as rules
-from app.models import AuditEvent, Member, Project, TitleBatch, TitleCandidate, TitleResource
+from app.models import (
+    AuditEvent,
+    Member,
+    Project,
+    TitleBatch,
+    TitleCandidate,
+    TitleResource,
+    TitleRewrite,
+)
 
+REWRITE_VERSION = "title-rewrite@1"
 ENGINE = "local-rules/v1"
 LIVE = ("active", "selected")
 
@@ -35,6 +46,51 @@ class Delivery:
             normalized=rules.normalize(fields["title"]),
             **fields,
         )
+
+
+def rewrite_snapshot(project: Project, row: TitleCandidate, target: Delivery) -> tuple[dict, str]:
+    # Only text visible in the consent preview. Exclude history metrics and internal IDs.
+    points = list(target.points)
+    if row.generation:
+        origin = row.generation["point"]
+        points.sort(key=lambda p: (p["slot"], p["text"]) != (origin["slot"], origin["text"]))
+    snippets = list(
+        dict.fromkeys(
+            f"{point['slot']} · {point['quote']}"
+            for point in points
+            if len(point["quote"]) <= 240
+            and not rules.fact_issues(point["quote"], project.forbidden)
+        )
+    )[:5]
+    context = dict(
+        title=row.title,
+        tags=row.hashtags,
+        product=project.product,
+        evidence=snippets,
+        forbidden=project.forbidden,
+    )
+    binding = [
+        REWRITE_VERSION,
+        str(project.id),
+        str(row.id),
+        row.status,
+        target.source_version,
+        context,
+    ]
+    digest = sha256(json.dumps(binding, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    return context, digest
+
+
+def retire(db: Session, row: TitleCandidate, status: str) -> None:
+    row.status = status
+    for draft in db.scalars(
+        select(TitleRewrite).where(
+            TitleRewrite.project_id == row.project_id,
+            TitleRewrite.candidate_id == row.id,
+            TitleRewrite.status == "waiting_review",
+        )
+    ):
+        draft.status = "superseded"
 
 
 def family_for(title: str, supplied: str) -> str:
@@ -182,7 +238,7 @@ def _generate_one(
     replace.sort(key=lambda old: rules.normalize(old.generation["point"]["text"]) not in angles)
     archived = replace[: len(chosen)]
     for row in archived:
-        row.status = "archived"
+        retire(db, row, "archived")
     # Keep the newest-first library order consistent with the recommendation order.
     for n, option in reversed(list(enumerate(chosen, 1))):
         point = option["point"]
