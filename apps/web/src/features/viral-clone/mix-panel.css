@@ -1,0 +1,73 @@
+.vt-mix {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.vt-mix-grid {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(0, 1.8fr);
+  gap: 22px;
+}
+
+.vt-mix-player {
+  background: var(--vw-bg-canvas);
+  border: 1px solid var(--vw-border-strong);
+  border-radius: 12px;
+  overflow: hidden;
+  height: clamp(210px, 42vh, 480px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+.vt-mix-player video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.vt-mix-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  max-height: 51vh;
+  overflow-y: auto;
+  padding-right: 6px;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--vw-border-strong) transparent;
+}
+
+.vt-mix-inputs {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) 120px auto;
+}
+
+.vt-mix-list :is(.ant-select, .ant-input-number) {
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .vt-mix-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .vt-mix-player {
+    height: 30vh;
+  }
+  .vt-mix-inputs {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .vt-mix-inputs .ant-select {
+    grid-column: 1 / -1;
+  }
+  .vt-mix-list {
+    overflow: visible;
+    max-height: none;
+    padding: 0;
+  }
+}

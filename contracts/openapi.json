@@ -488,6 +488,18 @@
             "title": "Item Id",
             "type": "string"
           },
+          "previous_a_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous A Run Id"
+          },
           "route": {
             "anyOf": [
               {
@@ -920,6 +932,44 @@
         "title": "LockScript",
         "type": "object"
       },
+      "LockedShot": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_version_id": {
+            "format": "uuid",
+            "title": "Asset Version Id",
+            "type": "string"
+          },
+          "category_code": {
+            "title": "Category Code",
+            "type": "string"
+          },
+          "frames": {
+            "title": "Frames",
+            "type": "integer"
+          },
+          "slot": {
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Slot",
+            "type": "integer"
+          },
+          "start_ms": {
+            "minimum": 0.0,
+            "title": "Start Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slot",
+          "asset_version_id",
+          "start_ms",
+          "frames",
+          "category_code"
+        ],
+        "title": "LockedShot",
+        "type": "object"
+      },
       "ManualEntry": {
         "additionalProperties": false,
         "properties": {
@@ -985,6 +1035,307 @@
           "role"
         ],
         "title": "MemberChange",
+        "type": "object"
+      },
+      "MixPage": {
+        "properties": {
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          },
+          "can_start": {
+            "title": "Can Start",
+            "type": "boolean"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MixView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "latest_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Id"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/SegmentOptions"
+            },
+            "title": "Segments",
+            "type": "array"
+          }
+        },
+        "required": [
+          "segments",
+          "items",
+          "has_more",
+          "latest_id",
+          "can_start",
+          "blocked_reason"
+        ],
+        "title": "MixPage",
+        "type": "object"
+      },
+      "MixRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "audio_rights": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Rights"
+          },
+          "audio_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Version Id"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "previous_mix_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Mix Id"
+          },
+          "request_key": {
+            "format": "uuid",
+            "title": "Request Key",
+            "type": "string"
+          },
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/Pick"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Shots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "request_key",
+          "previous_mix_id",
+          "shots",
+          "audio_version_id",
+          "audio_rights",
+          "confirmed"
+        ],
+        "title": "MixRequest",
+        "type": "object"
+      },
+      "MixView": {
+        "properties": {
+          "actual_frames": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Actual Frames",
+            "type": "array"
+          },
+          "audio_rights": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Rights"
+          },
+          "audio_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Version Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "frame_count": {
+            "title": "Frame Count",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mp4_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mp4 Sha256"
+          },
+          "mp4_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mp4 Size"
+          },
+          "output_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Version Id"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/LockedShot"
+            },
+            "title": "Shots",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "waiting_review",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "run_id",
+          "project_id",
+          "version",
+          "status",
+          "error",
+          "created_at",
+          "shots",
+          "audio_version_id",
+          "audio_rights",
+          "frame_count",
+          "actual_frames",
+          "output_version_id",
+          "mp4_size",
+          "mp4_sha256"
+        ],
+        "title": "MixView",
+        "type": "object"
+      },
+      "Pick": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_version_id": {
+            "format": "uuid",
+            "title": "Asset Version Id",
+            "type": "string"
+          },
+          "slot": {
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Slot",
+            "type": "integer"
+          },
+          "start_ms": {
+            "minimum": 0.0,
+            "title": "Start Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slot",
+          "asset_version_id",
+          "start_ms"
+        ],
+        "title": "Pick",
         "type": "object"
       },
       "PreviewAccess": {
@@ -2076,6 +2427,38 @@
           "observation"
         ],
         "title": "Segment",
+        "type": "object"
+      },
+      "SegmentOptions": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "category_code": {
+            "title": "Category Code",
+            "type": "string"
+          },
+          "frames": {
+            "title": "Frames",
+            "type": "integer"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slot",
+          "frames",
+          "category_code",
+          "candidates"
+        ],
+        "title": "SegmentOptions",
         "type": "object"
       },
       "Shot": {
@@ -4312,6 +4695,64 @@
         ]
       }
     },
+    "/api/v1/research-items/{item_id}/track-a/{run_id}": {
+      "get": {
+        "operationId": "by_version_api_v1_research_items__item_id__track_a__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecodeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "By Version",
+        "tags": [
+          "track-a"
+        ]
+      }
+    },
     "/api/v1/research-items/{item_id}/track-a/{run_id}/route": {
       "post": {
         "operationId": "choose_api_v1_research_items__item_id__track_a__run_id__route_post",
@@ -5123,6 +5564,184 @@
         "summary": "Revise",
         "tags": [
           "script-storyboard"
+        ]
+      }
+    },
+    "/api/v1/track-a/mixes/{mix_id}/video": {
+      "get": {
+        "operationId": "video_api_v1_track_a_mixes__mix_id__video_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mix_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mix Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "206": {
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Partial Content"
+          },
+          "416": {
+            "description": "Invalid range"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Video",
+        "tags": [
+          "track-a"
+        ]
+      }
+    },
+    "/api/v1/track-a/{run_id}/mixes": {
+      "get": {
+        "operationId": "page_api_v1_track_a__run_id__mixes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MixPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Page",
+        "tags": [
+          "track-a"
+        ]
+      },
+      "post": {
+        "operationId": "start_api_v1_track_a__run_id__mixes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MixRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MixView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start",
+        "tags": [
+          "track-a"
         ]
       }
     },

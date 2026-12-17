@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app import assets
 from app.auth import DB, Account, log_event, require_editor
 from app.integrations.track_a.adapter import ENGINE, Category, Line, Outcome, preflight
-from app.models import Asset, AssetVersion, ResearchItem, TrackARun
+from app.models import Asset, AssetVersion, ResearchItem, TrackAMix, TrackARun
 from app.research import StrictInput, accessible_item
 
 router = APIRouter(prefix="/research-items/{item_id}/track-a", tags=["track-a"])
@@ -42,6 +42,7 @@ class DecodeView(Outcome):
     id: UUID
     item_id: UUID
     version: int
+    previous_a_run_id: UUID | None = None
     engine: str
     asset_version_id: UUID
     inventory: list[Stock]
@@ -54,7 +55,7 @@ class DecodeView(Outcome):
         return value.astimezone(UTC) if value.tzinfo else value.replace(tzinfo=UTC)
 
 
-def _latest(db: Session, item_id: UUID) -> TrackARun | None:
+def latest_preflight(db: Session, item_id: UUID) -> TrackARun | None:
     return db.scalar(
         select(TrackARun)
         .where(TrackARun.item_id == item_id)
@@ -75,7 +76,7 @@ def _edit(db: DB, item_id: UUID, account: Account):
 
 def _media(
     db: Session, item: ResearchItem, version_id: UUID, inventory: list[Stock]
-) -> tuple[int, list[tuple[str, int]], str]:
+) -> tuple[int, list[tuple[str, int]], str, dict[UUID, AssetVersion]]:
     if item.asset_version_id != version_id:
         raise HTTPException(409, "参考版本已变更。请重新打开。")
     reference, source = assets.preview_version(db, version_id)
@@ -117,20 +118,54 @@ def _media(
         digest.update(
             f"|{clip.id}:{clip.sha256}:{clip.duration_ms}:{asset.scope}:{stock.category_code}".encode()
         )
-    return source.duration_ms, pool, digest.hexdigest()
+    return source.duration_ms, pool, digest.hexdigest(), {k: v for k, (v, _) in by_id.items()}
+
+
+def checked_stock(db: Session, item: ResearchItem, row: TrackARun) -> dict[UUID, AssetVersion]:
+    """Use the same project, scope, identity and duration checks at every handoff."""
+    inventory = [Stock.model_validate(s) for s in row.inventory]
+    _, _, current_hash, clips = _media(db, item, row.asset_version_id, inventory)
+    if row.engine != ENGINE or row.media_hash != current_hash:
+        raise HTTPException(409, "预检规则或素材已变化。请重新预检。")
+    return clips
+
+
+def _view(db: Session, row: TrackARun) -> DecodeView:
+    result = DecodeView.model_validate(row)
+    # Skip earlier checks with no production record, even when the latest route is B.
+    result.previous_a_run_id = db.scalar(
+        select(TrackARun.id)
+        .where(
+            TrackARun.item_id == row.item_id,
+            TrackARun.version < row.version,
+            select(TrackAMix.id).where(TrackAMix.run_id == TrackARun.id).exists(),
+        )
+        .order_by(TrackARun.version.desc())
+        .limit(1)
+    )
+    return result
+
+
+@router.get("/{run_id}")
+def by_version(item_id: UUID, run_id: UUID, db: DB, account: Account) -> DecodeView:
+    accessible_item(db, account, item_id)
+    row = db.get(TrackARun, run_id)
+    if not row or row.item_id != item_id:
+        raise HTTPException(404, "找不到此参考的预检版本。")
+    return _view(db, row)
 
 
 @router.get("")
 def latest(item_id: UUID, db: DB, account: Account) -> DecodeView | None:
     accessible_item(db, account, item_id)
-    row = _latest(db, item_id)
-    return DecodeView.model_validate(row) if row else None
+    row = latest_preflight(db, item_id)
+    return _view(db, row) if row else None
 
 
 @router.post("")
 def check(item_id: UUID, data: DecodeRequest, db: DB, account: Account) -> DecodeView:
     item, member = _edit(db, item_id, account)
-    latest_run = _latest(db, item_id)
+    latest_run = latest_preflight(db, item_id)
     prior = db.scalar(
         select(TrackARun).where(
             TrackARun.item_id == item_id, TrackARun.request_key == data.request_key
@@ -142,11 +177,11 @@ def check(item_id: UUID, data: DecodeRequest, db: DB, account: Account) -> Decod
             raise HTTPException(409, "请求编号已用于其他输入。请重新核对。")
         if prior != latest_run:
             raise HTTPException(409, "已有更新的预检。请重新打开。")
-        return DecodeView.model_validate(prior)
+        return _view(db, prior)
     if data.previous_run_id != (latest_run.id if latest_run else None):
         raise HTTPException(409, "拆解已更新。请重新打开后核对。")
 
-    duration, pool, media_hash = _media(db, item, data.asset_version_id, data.inventory)
+    duration, pool, media_hash, _ = _media(db, item, data.asset_version_id, data.inventory)
     try:
         result = preflight(str(data.asset_version_id), duration, data.segments, pool)
     except ValueError as exc:
@@ -178,25 +213,22 @@ def check(item_id: UUID, data: DecodeRequest, db: DB, account: Account) -> Decod
         engine=row.engine,
         request_key=str(row.request_key),
     )
-    return DecodeView.model_validate(row)
+    return _view(db, row)
 
 
 @router.post("/{run_id}/route")
 def choose(item_id: UUID, run_id: UUID, data: Handoff, db: DB, account: Account) -> DecodeView:
     item, member = _edit(db, item_id, account)
-    row = _latest(db, item_id)
+    row = latest_preflight(db, item_id)
     if not row or row.id != run_id:
         raise HTTPException(409, "请选择当前参考下最新的预检版本。")
     if row.route:
         if row.route != data.route:
             raise HTTPException(409, "已选产线。更换前请重新预检。")
-        return DecodeView.model_validate(row)
+        return _view(db, row)
     if data.route == "A" and row.code != 0:
         raise HTTPException(409, "当前缺料。请补充素材后重新预检或转入 B 线。")
-    inventory = [Stock.model_validate(s) for s in row.inventory]
-    _, _, current_hash = _media(db, item, row.asset_version_id, inventory)
-    if row.engine != ENGINE or row.media_hash != current_hash:
-        raise HTTPException(409, "预检规则或素材已变化。请重新预检。")
+    checked_stock(db, item, row)
     row.route = data.route
     log_event(
         db,
@@ -207,4 +239,4 @@ def choose(item_id: UUID, run_id: UUID, data: Handoff, db: DB, account: Account)
         item_id=str(item_id),
         version=row.version,
     )
-    return DecodeView.model_validate(row)
+    return _view(db, row)

@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.assets import storage
 from app.auth import engine
-from app.harness import renders, storyboard, video_analysis
+from app.harness import renders, storyboard, track_a_mix, video_analysis
 from app.workers.celery_app import celery_app
 
 
@@ -71,3 +71,23 @@ def recover_renders() -> None:
         pending = renders.recover(db)
     for rid in pending:
         renders.enqueue(rid)
+
+
+@celery_app.task(
+    name="video_workbench.track_a_mix.execute",
+    ignore_result=True,
+    max_retries=0,
+    soft_time_limit=900,
+    time_limit=960,
+)
+def render_mix(mix_id: str) -> None:
+    with Session(engine()) as db:
+        track_a_mix.execute(db, storage(), UUID(mix_id))
+
+
+@celery_app.task(name="video_workbench.track_a_mix.recover", ignore_result=True)
+def recover_mixes() -> None:
+    with Session(engine()) as db:
+        pending = track_a_mix.recover(db)
+    for mix_id in pending:
+        track_a_mix.enqueue(mix_id)
