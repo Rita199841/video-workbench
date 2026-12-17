@@ -285,7 +285,7 @@ export function MixReview({ session, mix, historical, canRevise, ready, played, 
         </div>
       </div>}
       {selected && !historical && !sheet.read_only && mix.output_version_id &&
-        <TitleLibrary project={project} session={session} disabled={busy} outputId={mix.output_version_id} />}
+        <TitleLibrary project={project} session={session} disabled={busy} outputId={mix.output_version_id} execute={execute} />}
       {editor && mutable && result?.action === "approved" && !selected &&
         <Button type="primary" disabled={!canSelect} onClick={() => setDecision("select")}>
           {sheet.selected_version ? "更换选片" : "选定此版"}

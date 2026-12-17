@@ -32,7 +32,56 @@ class ImportedTitles(BaseModel):
     skipped: int
 
 
+type Family = Literal["人群场景", "反差否定", "体验赞叹", "自述故事", "促销行动", "直述描述"]
+
+
+class SetFamily(Input):
+    hook_family: Family | Literal[""]
+
+
+class TitleGenerationRequest(Input):
+    request_key: UUID
+    mode: Literal["generate", "supplement", "regenerate"] = "generate"
+    output_version_ids: list[UUID] = Field(min_length=1, max_length=20)
+    product_id: Short | None = None
+    family: Family | None = None
+
+
+class GeneratedCount(BaseModel):
+    output_version_id: UUID
+    added: int
+    archived: int
+    reason: str
+
+
+class GeneratedBatch(BaseModel):
+    batch_id: UUID
+    replayed: bool = False
+    results: list[GeneratedCount]
+
+
+class SellingPoint(BaseModel):
+    kind: str
+    text: str
+    slot: int
+    asset_version_id: UUID
+    source: str
+    quote: str
+
+
+class GenerationTrace(BaseModel):
+    engine: str
+    template_id: str
+    template: str
+    template_version: str
+    point: SellingPoint
+    batch_id: UUID
+    source_version: str
+    rank: int
+
+
 class TitleMatch(Input):
+    family: Family | None = None
     output_version_id: UUID
     product_id: Short
 
@@ -42,6 +91,7 @@ class MatchedTitles(BaseModel):
 
 
 class WriteTitle(Input):
+    rewrite_id: UUID | None = None
     was_selected: bool = Field(default=False, strict=True)
     output_version_id: UUID
     previous_id: UUID | None = None
@@ -64,6 +114,7 @@ class TitleDecision(Input):
 
 
 class TitleOutput(BaseModel):
+    points: list[SellingPoint]
     output_version_id: UUID
     line: Literal["A", "B"]
     label: str
@@ -76,6 +127,7 @@ class Resource(BaseModel):
 
 
 class Reference(Resource):
+    original_family: str
     title_id: str
     title: str
     hook_family: str
@@ -129,7 +181,8 @@ class CandidateView(BaseModel):
     hashtags: list[str]
     note: str
     version: int
-    source: Literal["manual", "match", "import"]
+    source: Literal["manual", "match", "import", "generated", "ai"]
+    generation: GenerationTrace | None = None
     status: Literal["active", "selected", "archived", "superseded"]
     reason: str
     evidence: str

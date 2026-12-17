@@ -74,7 +74,7 @@ interface Props {
 }
 
 export function ReviewPanel({ session, story, run, video, title, canRevise, update, selectRun, close }: Props) {
-  const { project, busy } = useVideoTools();
+  const { project, busy, execute } = useVideoTools();
   const editor = canEdit(project.role);
   const player = useRef<HTMLVideoElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -230,7 +230,7 @@ export function ReviewPanel({ session, story, run, video, title, canRevise, upda
             <p>{decision.message}</p>
             {decision.action === "approved" && run.output_version_id &&
               review.render.selected_output_version_id === run.output_version_id &&
-              <TitleLibrary project={project} session={session} disabled={blocked} outputId={run.output_version_id} />}
+              <TitleLibrary project={project} session={session} disabled={blocked} outputId={run.output_version_id} execute={execute} />}
             {decision.exception_reason && <p>例外说明　{decision.exception_reason}</p>}
             {review.child_render_id && <Button id="vt-review-child" disabled={blocked}
               onClick={() => selectRun(review.child_render_id!)}>查看返修版 v{next}</Button>}

@@ -158,3 +158,9 @@ def test_tag_content_and_limits():
         assert blockers(title, TAGS, [])
     for tags in (TAGS[:2], [*TAGS, "#HOME"], TAGS * 3, [*TAGS, "not-a-tag"]):
         assert blockers("Desk lamp", tags, [])
+
+
+def test_spelled_discount_in_ai_or_manual_titles():
+    assert "价格或优惠缺少依据。请改写" in blockers("全场五折", TAGS, [])
+    assert "价格或优惠缺少依据。请改写" in blockers("限量八五折", TAGS, [])
+    assert not blockers("三折叠台灯收纳展示", TAGS, [])

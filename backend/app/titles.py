@@ -2,7 +2,6 @@
 
 import json
 from collections import Counter
-from dataclasses import dataclass
 from hashlib import sha256
 from typing import Literal
 from uuid import UUID
@@ -11,39 +10,31 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, aliased
 
+from app import title_production as production
 from app import title_schema as schema
 from app.auth import DB, Access, log_event, require_editor
+from app.integrations import title_generation as gen
+from app.integrations import title_ranking as rank
 from app.integrations import titles as rules
 from app.models import (
     Member,
     Project,
     RenderRun,
     ResearchItem,
+    ScriptVersion,
+    StoryboardRun,
     TitleBatch,
     TitleCandidate,
     TitleResource,
+    TitleRewrite,
     TrackAMix,
     TrackARun,
+    now,
 )
+from app.title_production import LIVE, Delivery, family_for
+from app.title_production import resource as _resource
 
 router = APIRouter(prefix="/projects/{project_id}/titles", tags=["titles"])
-LIVE = ("active", "selected")
-
-
-@dataclass
-class Delivery:
-    view: schema.TitleOutput
-    mix_id: UUID | None = None
-    render_id: UUID | None = None
-
-    def candidate(self, **fields) -> TitleCandidate:
-        return TitleCandidate(
-            mix_id=self.mix_id,
-            render_id=self.render_id,
-            output_version_id=self.view.output_version_id,
-            normalized=rules.normalize(fields["title"]),
-            **fields,
-        )
 
 
 def _deliveries(db: Session, project: Project, output: UUID | None = None) -> dict[UUID, Delivery]:
@@ -66,11 +57,16 @@ def _deliveries(db: Session, project: Project, output: UUID | None = None) -> di
     )
     root = aliased(RenderRun)
     renders = (
-        select(RenderRun)
+        select(RenderRun, ScriptVersion, StoryboardRun.brief)
+        .join(ScriptVersion, ScriptVersion.id == RenderRun.script_version_id)
+        .join(StoryboardRun, StoryboardRun.id == ScriptVersion.run_id)
         .join(root, root.id == RenderRun.root_delivery_task_id)
         .where(
             RenderRun.project_id == project.id,
             root.project_id == project.id,
+            StoryboardRun.project_id == project.id,
+            StoryboardRun.id == RenderRun.storyboard_id,
+            StoryboardRun.status == "confirmed",
             RenderRun.output_version_id == root.selected_output_version_id,
             RenderRun.review_decision == "approved",
         )
@@ -82,33 +78,77 @@ def _deliveries(db: Session, project: Project, output: UUID | None = None) -> di
     items = {}
     claims = [f"项目卖点 · {claim}" for claim in project.claims]
     for mix, run in db.execute(mixes):
-        lines = [
-            f"第{shot['slot']}段 · {shot['category_code']} · {line['text']} · {line['visual']}"
-            for shot, line in zip(mix.shots, run.segments, strict=True)
-        ]
+        segments = []
+        lines = []
+        for shot, line in zip(mix.shots, run.segments, strict=True):
+            slot, asset = shot["slot"], shot["asset_version_id"]
+            source = f"A 线第{slot}段 · {line['role']} · 配片 {asset[:8]}"
+            segments.append(
+                {
+                    "slot": slot,
+                    "source": source,
+                    "category": shot["category_code"],
+                    "asset_version_id": asset,
+                    "text": line["text"],
+                    "role": line["role"],
+                    "visual": line["visual"],
+                    "subtitle": "",
+                    "claims": [],
+                }
+            )
+            lines.append(f"{source} · {shot['category_code']} · {line['text']} · {line['visual']}")
         oid = mix.output_version_id
+        points = gen.extract_points(project.product, project.claims, segments)
         items[oid] = Delivery(
             schema.TitleOutput(
                 line="A",
                 label=f"A 线 · 混剪 v{mix.version} · {str(oid)[:8]}",
                 output_version_id=oid,
                 evidence=lines + claims,
+                points=points,
             ),
+            source_version=f"拆解 v{run.version} · 混剪 v{mix.version} · {oid}",
+            points=points,
             mix_id=mix.id,
         )
-    for render in db.scalars(renders):
-        shots = []
-        for n, shot in enumerate(render.inputs["shots"], 1):
-            copy = dict.fromkeys((shot["subtitle"], shot["voiceover"]))
-            shots.append(f"分镜 {n} · " + " · ".join(t for t in copy if t))
+    for render, script, brief in db.execute(renders):
+        segments = []
+        lines = []
+        for n, (shot, locked) in enumerate(
+            zip(render.inputs["shots"], script.shots, strict=True), 1
+        ):
+            # A revision may replace a subtitle, the spoken line and/or the selected asset.
+            # Use only the final fields for those. Do not revive discarded script text.
+            asset = shot["asset_version_id"]
+            source = f"B 线分镜 {n} · 锁稿 v{script.version} · 配片 {asset[:8]}"
+            segments.append(
+                {
+                    "slot": n,
+                    "source": source,
+                    "category": "",
+                    "asset_version_id": asset,
+                    "text": shot["voiceover"],
+                    "subtitle": shot["subtitle"],
+                    "visual": shot["visual"],
+                    "role": locked["purpose"],
+                    "claims": shot["claims"],
+                    "audience": brief.get("audience", ""),
+                }
+            )
+            words = dict.fromkeys((shot["subtitle"], shot["voiceover"], shot["visual"]))
+            lines.append(f"{source} · " + " · ".join(t for t in words if t))
         oid = render.output_version_id
+        points = gen.extract_points(project.product, project.claims, segments)
         items[oid] = Delivery(
             schema.TitleOutput(
                 line="B",
                 label=f"B 线 · 复刻 v{render.delivery_version} · {str(oid)[:8]}",
                 output_version_id=oid,
-                evidence=shots + claims,
+                evidence=lines + claims,
+                points=points,
             ),
+            source_version=f"锁稿 v{script.version} · 复刻 v{render.delivery_version} · {oid}",
+            points=points,
             render_id=render.id,
         )
     return items
@@ -144,10 +184,6 @@ def _resources(pid: UUID, kind: str = "history"):
     return select(TitleResource).where(TitleResource.project_id == pid, TitleResource.kind == kind)
 
 
-def _resource(row: TitleResource) -> dict:
-    return {"id": str(row.id), "batch_id": str(row.batch_id), **row.fields}
-
-
 def _conflict(project: Project, product: str) -> bool:
     key = rules.normalize(product)
     return key in {"lamp", "cup"} and key != project.product
@@ -155,7 +191,9 @@ def _conflict(project: Project, product: str) -> bool:
 
 def _view(row: TitleCandidate, project: Project, ref: TitleResource | None) -> schema.CandidateView:
     result = schema.CandidateView.model_validate(row)
+    result.hook_family = family_for(row.title, row.hook_family)
     result.blockers = rules.blockers(row.title, row.hashtags, project.forbidden)
+    result.blockers.extend(gen.product_issues(project.product, row.title, row.hashtags))
     if ref:
         result.reference = schema.Reference(**_resource(ref))
         if _conflict(project, ref.product_id):
@@ -240,6 +278,7 @@ def library(db: DB, member: Access, response: Response) -> schema.TitleLibrary:
         if rows
         else set()
     )
+    similarity = rank.similar_warnings(list(copies), originals) if copies else {}
     candidates = []
     for row in rows:
         item = _view(row, project, refs.get(row.reference_id))
@@ -247,6 +286,8 @@ def library(db: DB, member: Access, response: Response) -> schema.TitleLibrary:
         if row.output_version_id not in outputs:
             item.blockers.append("已更换成片或预检。仅供回看。")
         _warn(item, copies[row.normalized], row.normalized in originals)
+        if row.normalized in similarity:
+            item.warnings.append(similarity[row.normalized])
         candidates.append(item)
     patterns = [schema.Pattern(**_resource(r)) for r in db.scalars(_resources(pid, "patterns"))]
     tags = [schema.Tag(**_resource(r)) for r in db.scalars(_resources(pid, "tags"))]
@@ -272,6 +313,7 @@ def history(
     response: Response,
     member: Access,
     q: schema.Line = "",
+    family: schema.Family | None = None,
     product_id: schema.Short | None = None,
     sort: Literal["gmv", "views", "ctr"] = "gmv",
     offset: int = Query(0, ge=0, le=10**8),
@@ -283,6 +325,19 @@ def history(
         query = query.where(TitleResource.product_id == product_id)
     if q:
         query = query.where(TitleResource.search_text.contains(rules.normalize(q), autoescape=True))
+    if family:
+        # Before 0013 a project could have imported history with no valid family.
+        legacy = db.execute(
+            query.where(TitleResource.family.is_(None)).with_only_columns(
+                TitleResource.id, TitleResource.fields
+            )
+        )
+        inferred = [
+            key
+            for key, fields in legacy
+            if family_for(fields["title"], fields["hook_family"]) == family
+        ]
+        query = query.where((TitleResource.family == family) | TitleResource.id.in_(inferred))
     total = db.scalar(select(func.count()).select_from(query.subquery()))
     result = db.scalars(
         query.order_by(TitleResource.fields[sort].as_float().desc().nulls_last(), TitleResource.id)
@@ -292,6 +347,41 @@ def history(
     return schema.TitleHistory(
         total=total, items=[schema.Reference(**_resource(r)) for r in result]
     )
+
+
+def _search_text(fields: dict, family: str | None) -> str:
+    return rules.normalize(
+        " ".join(
+            [
+                fields.get("title", ""),
+                fields.get("title_id", ""),
+                family or "",
+                fields.get("source_video_id", ""),
+                *fields.get("hashtags", []),
+            ]
+        )
+    )
+
+
+@router.post("/history/{reference_id}/family")
+def set_family(
+    reference_id: UUID, data: schema.SetFamily, db: DB, member: Access
+) -> schema.Reference:
+    project = _edit(db, member)
+    row = _reference(db, project.id, reference_id)
+    previous = _resource(row)["hook_family"]
+    row.family = family_for(row.fields["title"], data.hook_family)
+    row.search_text = _search_text(row.fields, row.family)
+    log_event(
+        db,
+        member,
+        "titles.classified",
+        row.id,
+        previous=previous,
+        family=row.family,
+        automatic=not data.hook_family,
+    )
+    return schema.Reference(**_resource(row))
 
 
 def _resolve_import(
@@ -371,9 +461,8 @@ def import_titles(data: schema.ImportTitles, db: DB, member: Access) -> schema.I
     else:
         key = {"history": "title_id", "patterns": "pattern_id", "tags": "tag"}[data.kind]
         for row in rows:
-            search = " ".join(
-                [row.get(k, "") for k in ("title", "title_id", "hook_family", "source_video_id")]
-                + row.get("hashtags", [])
+            family = (
+                family_for(row["title"], row["hook_family"]) if data.kind == "history" else None
             )
             db.add(
                 TitleResource(
@@ -381,9 +470,10 @@ def import_titles(data: schema.ImportTitles, db: DB, member: Access) -> schema.I
                     batch_id=batch.id,
                     kind=data.kind,
                     external_id=row[key],
+                    family=family,
                     product_id=row.get("product_id", ""),
                     normalized=rules.normalize(row.get("title", "")),
-                    search_text=rules.normalize(search),
+                    search_text=_search_text(row, family),
                     fields=row,
                 )
             )
@@ -421,8 +511,16 @@ def match(data: schema.TitleMatch, db: DB, member: Access) -> schema.MatchedTitl
     ).all()
     if not rows:
         raise HTTPException(422, "该商品没有可匹配的标题。请检查历史库或手动添加。")
-    options = rules.match_titles(
-        [_resource(r) for r in rows if r.normalized not in seen], target.view.evidence, remaining
+    history = [_resource(r) for r in rows if r.normalized not in seen]
+    if data.family:
+        history = [r for r in history if r["hook_family"] == data.family]
+    options = rank.rank_history(
+        history,
+        target.view.evidence,
+        target.points,
+        project.product,
+        production.uses(db, project.id),
+        limit=remaining,
     )
     added = 0
     # The library shows newest first. Insert the strongest match last within this batch.
@@ -439,6 +537,21 @@ def match(data: schema.TitleMatch, db: DB, member: Access) -> schema.MatchedTitl
     if added:
         log_event(db, member, "titles.matched", data.output_version_id, added=added)
     return schema.MatchedTitles(added=added)
+
+
+@router.post("/generate")
+def generate_titles(
+    data: schema.TitleGenerationRequest, db: DB, member: Access
+) -> schema.GeneratedBatch:
+    project = _edit(db, member)
+    ids = data.output_version_ids
+    if len(set(ids)) != len(ids):
+        raise HTTPException(422, "同一批次不能重复选择成片。")
+    if data.product_id and _conflict(project, data.product_id):
+        raise HTTPException(422, "参考商品与本项目不符。")
+    # Lock in stable order, then process in the operator's batch order.
+    current = {oid: _target(db, project, oid) for oid in sorted(ids)}
+    return production.generate(db, project, member, data, [current[oid] for oid in ids])
 
 
 def _active(db: Session, pid: UUID, cid: UUID) -> TitleCandidate:
@@ -475,21 +588,47 @@ def write_title(data: schema.WriteTitle, db: DB, member: Access) -> schema.Candi
             raise HTTPException(409, "不能将文案版本移到其他成片。")
         if data.was_selected != (previous.status == "selected"):
             raise HTTPException(409, "选用状态已变化。请刷新后重新确认改写。")
-        previous.status = "superseded"
+    draft = None
+    if data.rewrite_id:
+        draft = db.scalar(
+            select(TitleRewrite).where(
+                TitleRewrite.id == data.rewrite_id,
+                TitleRewrite.project_id == project.id,
+                TitleRewrite.candidate_id == data.previous_id,
+                TitleRewrite.status == "waiting_review",
+            )
+        )
+        if not previous or not draft or not draft.text:
+            raise HTTPException(409, "请刷新待审改写及原稿。")
+        if production.rewrite_snapshot(project, previous, target) != (draft.context, draft.digest):
+            raise HTTPException(409, "改写依据已变化。请刷新。")
+        if rules.normalize(data.title) == rules.normalize(draft.text):
+            raise HTTPException(422, "请修改建议文本或返回改写预览进行采纳。")
+        draft.status = "edited"
+    if previous:
+        production.retire(db, previous, "superseded")
     row = target.candidate(
         project_id=project.id,
         actor_id=member.user_id,
         source="manual",
         version=previous.version + 1 if previous else 1,
-        reason="人工改写" if previous else "人工添加",
+        reason="AI 建议转人工改写" if draft else "人工改写" if previous else "人工添加",
         evidence=previous.evidence
         if previous and previous.reference_id == data.reference_id
         else "",
         edit_id=previous.edit_id if previous else "",
-        **data.model_dump(exclude={"output_version_id", "was_selected"}),
+        hook_family=family_for(data.title, data.hook_family),
+        generation=previous.generation if previous else None,
+        **data.model_dump(
+            exclude={"output_version_id", "was_selected", "hook_family", "rewrite_id"}
+        ),
     )
     db.add(row)
     db.flush()
+    if draft:
+        draft.result_candidate_id = row.id
+        draft.confirmed_by, draft.confirmed_at = member.user_id, now()
+        log_event(db, member, "title_rewrite.edited", draft.id, result_candidate_id=str(row.id))
     log_event(
         db, member, "titles.saved", row.id, version=row.version, output=str(row.output_version_id)
     )
@@ -522,7 +661,9 @@ def decide(
             raise HTTPException(422, " ".join(view.blockers))
         if ref and ref.product_id != data.confirmed_product_id:
             raise HTTPException(422, "请先核对参考商品编号与成片是否一致。")
-        if current and current != row:
+        if current == row:
+            return _saved_view(db, row, project, ref)
+        if current:
             current.status = "active"
             db.flush()
         row.status = "selected"
@@ -533,7 +674,7 @@ def decide(
     else:
         if row == current:
             raise HTTPException(409, "请先撤销选用。")
-        row.status = "archived"
+        production.retire(db, row, "archived")
     log_event(
         db,
         member,
@@ -580,7 +721,7 @@ def export(output_version_id: UUID, db: DB, member: Access) -> Response:
                 "edit_id": edit_id,
                 "title_id": title_id,
                 "title": row.title,
-                "hook_family": row.hook_family,
+                "hook_family": family_for(row.title, row.hook_family),
                 "hashtags": row.hashtags,
                 "ref_title_id": external_id or "",
                 "note": row.note,

@@ -166,7 +166,7 @@ function ToolsShell({ online, children, session, clearSession }: Props & {
             <span className="vt-pill">已登录 · {session.username}</span>
             {project && <ProjectAccess key={project.id} project={project} session={session}
               busy={busy} execute={execute} />}
-            {project && <TitleLibrary key={"titles-" + project.id} project={project} session={session} disabled={busy} />}
+            {project && <TitleLibrary key={"titles-" + project.id} project={project} session={session} disabled={busy} execute={execute} />}
             <Button size="small" disabled={busy} onClick={async () => {
               try { await session.logout(); }
               catch { message.warning("已清除本机登录，服务端会话可能尚未失效。"); }

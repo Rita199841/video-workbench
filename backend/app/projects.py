@@ -17,6 +17,7 @@ from app.models import (
     Project,
     Reservation,
     StoryboardRun,
+    TitleRewrite,
     User,
 )
 
@@ -274,7 +275,7 @@ def entries(db: DB, member: Access) -> list[EntryView]:
 @router.post("/{project_id}/cost-entries")
 def register_charge(data: ManualEntry, db: DB, member: Access) -> EntryView:
     require_editor(member)
-    if data.event_key.startswith(("analysis:", "storyboard:")):
+    if data.event_key.startswith(("analysis:", "storyboard:", "title_rewrite:")):
         raise HTTPException(409, "自动任务的费用请在原记录上核实。")
     budget_row(db, member.project_id)
     previous = db.scalar(
@@ -356,7 +357,9 @@ def reconcile(entry_id: UUID, data: ReviewCharge, db: DB, account: Account) -> E
     entry.amount_cents = data.amount_cents
     entry.revision += 1
     if before is None:
-        table = StoryboardRun if entry.event_key.startswith("storyboard:") else AnalysisRun
+        table = {"storyboard": StoryboardRun, "title_rewrite": TitleRewrite}.get(
+            entry.event_key.partition(":")[0], AnalysisRun
+        )
         run = db.scalar(
             select(table)
             .where(table.project_id == pid, table.charge_id == entry.id)

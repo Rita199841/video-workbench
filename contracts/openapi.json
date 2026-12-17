@@ -226,6 +226,16 @@
             "title": "Evidence",
             "type": "string"
           },
+          "generation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationTrace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "hashtags": {
             "items": {
               "type": "string"
@@ -281,7 +291,9 @@
             "enum": [
               "manual",
               "match",
-              "import"
+              "import",
+              "generated",
+              "ai"
             ],
             "title": "Source",
             "type": "string"
@@ -692,6 +704,15 @@
         "title": "DecodeView",
         "type": "object"
       },
+      "Direction": {
+        "enum": [
+          "natural",
+          "scene",
+          "contrast",
+          "story"
+        ],
+        "type": "string"
+      },
       "Draft": {
         "additionalProperties": false,
         "properties": {
@@ -867,6 +888,121 @@
           "created_at"
         ],
         "title": "Evidence",
+        "type": "object"
+      },
+      "Family": {
+        "enum": [
+          "人群场景",
+          "反差否定",
+          "体验赞叹",
+          "自述故事",
+          "促销行动",
+          "直述描述"
+        ],
+        "type": "string"
+      },
+      "GeneratedBatch": {
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "replayed": {
+            "default": false,
+            "title": "Replayed",
+            "type": "boolean"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/GeneratedCount"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "batch_id",
+          "results"
+        ],
+        "title": "GeneratedBatch",
+        "type": "object"
+      },
+      "GeneratedCount": {
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "archived": {
+            "title": "Archived",
+            "type": "integer"
+          },
+          "output_version_id": {
+            "format": "uuid",
+            "title": "Output Version Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "output_version_id",
+          "added",
+          "archived",
+          "reason"
+        ],
+        "title": "GeneratedCount",
+        "type": "object"
+      },
+      "GenerationTrace": {
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "engine": {
+            "title": "Engine",
+            "type": "string"
+          },
+          "point": {
+            "$ref": "#/components/schemas/SellingPoint"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "source_version": {
+            "title": "Source Version",
+            "type": "string"
+          },
+          "template": {
+            "title": "Template",
+            "type": "string"
+          },
+          "template_id": {
+            "title": "Template Id",
+            "type": "string"
+          },
+          "template_version": {
+            "title": "Template Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "engine",
+          "template_id",
+          "template",
+          "template_version",
+          "point",
+          "batch_id",
+          "source_version",
+          "rank"
+        ],
+        "title": "GenerationTrace",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -2399,6 +2535,10 @@
             ],
             "title": "Orders"
           },
+          "original_family": {
+            "title": "Original Family",
+            "type": "string"
+          },
           "post_date": {
             "title": "Post Date",
             "type": "string"
@@ -2451,6 +2591,7 @@
         "required": [
           "id",
           "batch_id",
+          "original_family",
           "title_id",
           "title",
           "hook_family",
@@ -3283,6 +3424,250 @@
         "title": "Revision",
         "type": "object"
       },
+      "RewriteDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "accept",
+              "discard"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "was_selected": {
+            "title": "Was Selected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action",
+          "was_selected",
+          "confirmed"
+        ],
+        "title": "RewriteDecision",
+        "type": "object"
+      },
+      "RewritePreview": {
+        "properties": {
+          "blockers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/Summary"
+          },
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "context": {
+            "additionalProperties": true,
+            "title": "Context",
+            "type": "object"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "reserve_cents": {
+            "title": "Reserve Cents",
+            "type": "integer"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RewriteView"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "configured",
+          "provider",
+          "model",
+          "reserve_cents",
+          "digest",
+          "context",
+          "runs",
+          "blockers",
+          "budget"
+        ],
+        "title": "RewritePreview",
+        "type": "object"
+      },
+      "RewriteStart": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "reserve_cents": {
+            "exclusiveMinimum": 0.0,
+            "title": "Reserve Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "direction",
+          "digest",
+          "provider",
+          "model",
+          "reserve_cents",
+          "confirmed",
+          "request_id"
+        ],
+        "title": "RewriteStart",
+        "type": "object"
+      },
+      "RewriteView": {
+        "properties": {
+          "charge_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Charge Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "result_candidate_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Candidate Id"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "request_id",
+          "direction",
+          "status",
+          "text",
+          "issues",
+          "warnings",
+          "error",
+          "model",
+          "created_at",
+          "charge_id",
+          "result_candidate_id",
+          "stale"
+        ],
+        "title": "RewriteView",
+        "type": "object"
+      },
       "RunView": {
         "properties": {
           "actor_id": {
@@ -3554,6 +3939,67 @@
           "confirmed"
         ],
         "title": "SelectMix",
+        "type": "object"
+      },
+      "SellingPoint": {
+        "properties": {
+          "asset_version_id": {
+            "format": "uuid",
+            "title": "Asset Version Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "slot",
+          "asset_version_id",
+          "source",
+          "quote"
+        ],
+        "title": "SellingPoint",
+        "type": "object"
+      },
+      "SetFamily": {
+        "additionalProperties": false,
+        "properties": {
+          "hook_family": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Family"
+              },
+              {
+                "const": "",
+                "type": "string"
+              }
+            ],
+            "title": "Hook Family"
+          }
+        },
+        "required": [
+          "hook_family"
+        ],
+        "title": "SetFamily",
         "type": "object"
       },
       "Shot": {
@@ -4309,6 +4755,65 @@
         "title": "TitleDecision",
         "type": "object"
       },
+      "TitleGenerationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "family": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Family"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mode": {
+            "default": "generate",
+            "enum": [
+              "generate",
+              "supplement",
+              "regenerate"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "output_version_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Output Version Ids",
+            "type": "array"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "request_key": {
+            "format": "uuid",
+            "title": "Request Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_key",
+          "output_version_ids"
+        ],
+        "title": "TitleGenerationRequest",
+        "type": "object"
+      },
       "TitleHistory": {
         "properties": {
           "items": {
@@ -4385,6 +4890,16 @@
       "TitleMatch": {
         "additionalProperties": false,
         "properties": {
+          "family": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Family"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "output_version_id": {
             "format": "uuid",
             "title": "Output Version Id",
@@ -4429,9 +4944,17 @@
             "format": "uuid",
             "title": "Output Version Id",
             "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/SellingPoint"
+            },
+            "title": "Points",
+            "type": "array"
           }
         },
         "required": [
+          "points",
           "output_version_id",
           "line",
           "label",
@@ -4660,6 +5183,18 @@
               }
             ],
             "title": "Reference Id"
+          },
+          "rewrite_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rewrite Id"
           },
           "title": {
             "maxLength": 160,
@@ -5851,6 +6386,208 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/titles/candidates/{candidate_id}/rewrites": {
+      "get": {
+        "operationId": "preview_api_v1_projects__project_id__titles_candidates__candidate_id__rewrites_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewritePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview",
+        "tags": [
+          "titles"
+        ]
+      },
+      "post": {
+        "operationId": "start_api_v1_projects__project_id__titles_candidates__candidate_id__rewrites_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start",
+        "tags": [
+          "titles"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/titles/candidates/{candidate_id}/rewrites/{run_id}/decision": {
+      "post": {
+        "operationId": "decide_api_v1_projects__project_id__titles_candidates__candidate_id__rewrites__run_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide",
+        "tags": [
+          "titles"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/titles/export": {
       "get": {
         "operationId": "export_api_v1_projects__project_id__titles_export_get",
@@ -5909,6 +6646,64 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/titles/generate": {
+      "post": {
+        "operationId": "generate_titles_api_v1_projects__project_id__titles_generate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TitleGenerationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratedBatch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Generate Titles",
+        "tags": [
+          "titles"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/titles/history": {
       "get": {
         "operationId": "history_api_v1_projects__project_id__titles_history_get",
@@ -5933,6 +6728,22 @@
               "pattern": "^[^\\x00]*$",
               "title": "Q",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "family",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Family"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Family"
             }
           },
           {
@@ -6021,6 +6832,74 @@
           }
         ],
         "summary": "History",
+        "tags": [
+          "titles"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/titles/history/{reference_id}/family": {
+      "post": {
+        "operationId": "set_family_api_v1_projects__project_id__titles_history__reference_id__family_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reference_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reference Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetFamily"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reference"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Family",
         "tags": [
           "titles"
         ]

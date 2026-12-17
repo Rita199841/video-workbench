@@ -408,6 +408,7 @@ class TitleBatch(Identity, Base):
     actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     kind: Mapped[str]
     fingerprint: Mapped[str]
+    generation: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -426,6 +427,7 @@ class TitleResource(Identity, Base):
     product_id: Mapped[str]
     normalized: Mapped[str]
     search_text: Mapped[str]
+    family: Mapped[str | None]
     fields: Mapped[dict] = mapped_column(JSON)
 
 
@@ -476,5 +478,21 @@ class TitleCandidate(Identity, Base):
     note: Mapped[str] = mapped_column(default="")
     evidence: Mapped[str] = mapped_column(default="")
     reason: Mapped[str] = mapped_column(default="")
+    generation: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     status: Mapped[str] = mapped_column(default="active")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class TitleRewrite(PaidAttempt, Base):
+    """A single approved text request. The original candidate remains immutable."""
+
+    __tablename__ = "title_rewrites"
+    __table_args__ = (UniqueConstraint("project_id", "request_key", name="uq_rewrite_request"),)
+    candidate_id: Mapped[UUID] = mapped_column(ForeignKey("title_candidates.id"), index=True)
+    result_candidate_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("title_candidates.id"), unique=True
+    )
+    direction: Mapped[str]
+    digest: Mapped[str]
+    context: Mapped[dict] = mapped_column(JSON)
+    text: Mapped[str | None]

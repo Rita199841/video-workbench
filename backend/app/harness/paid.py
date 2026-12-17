@@ -18,6 +18,7 @@ from app.models import (
     PaidAttempt,
     Reservation,
     StoryboardRun,
+    TitleRewrite,
     User,
     now,
 )
@@ -47,14 +48,14 @@ def lock_editor(db: Session, pid: UUID, uid: UUID) -> None:
 
 
 def ensure_idle(db: Session, pid: UUID) -> None:
-    # The caller holds this project's budget lock. Both queues use the same gate.
-    for table in (AnalysisRun, StoryboardRun):
+    # The caller holds this project's budget lock. All paid queues use the same gate.
+    for table in (AnalysisRun, StoryboardRun, TitleRewrite):
         if db.scalar(
             select(table.id)
             .where(table.project_id == pid, table.status.in_(("queued", "running")))
             .limit(1)
         ):
-            raise HTTPException(409, "项目已有拆解或分镜任务排队或运行中。")
+            raise HTTPException(409, "项目已有拆解、分镜或标题改写任务排队或运行中。")
 
 
 def check_quote(config: ModelSettings | None, provider: str, model: str, cents: int) -> None:
@@ -83,6 +84,8 @@ def _actor(run: PaidAttempt) -> Member:
 
 
 def _kind(run: PaidAttempt) -> str:
+    if isinstance(run, TitleRewrite):
+        return "title_rewrite"
     return "analysis" if isinstance(run, AnalysisRun) else "storyboard"
 
 
@@ -94,7 +97,7 @@ def _not_sent(db: Session, run: PaidAttempt, reason: str) -> None:
 
 def _record(db: Session, run: PaidAttempt, usage: dict, error: str | None) -> None:
     run.usage = usage
-    label = "拆解" if isinstance(run, AnalysisRun) else "分镜"
+    label = {"title_rewrite": "标题改写", "analysis": "拆解", "storyboard": "分镜"}[_kind(run)]
     tokens = usage.get("total_tokens")
     evidence = f"{label} {run.id} · tokens {tokens if tokens is not None else '待核实'}"
     if usage.get("amount_usd") is not None:
