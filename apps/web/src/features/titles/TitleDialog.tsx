@@ -3,6 +3,7 @@ import { useState } from "react";
 import { products } from "../video-tools/host-adapter";
 import type { Project } from "../video-tools/types";
 import type { Candidate, Decision, Kind, Library, Output, Reference, TitleApi } from "./api";
+import { families, familyOptions } from "./api";
 import { CandidateText, productName } from "./Catalog";
 
 export const sources = {
@@ -14,6 +15,7 @@ export const sources = {
 
 export type Action = { type: "import"; kind: Kind }
   | { type: "edit"; item?: Candidate; ref?: Reference }
+  | { type: "classify"; ref: Reference }
   | { type: "decide"; item: Candidate; choice: Decision };
 
 interface Props {
@@ -30,7 +32,7 @@ interface Props {
 }
 
 export function TitleDialog({ action, api, project, data, output, selected, busy, error, cancel, submit }: Props) {
-  const [kind, setKind] = useState<Kind>(action.type === "import" ? action.kind : "candidates");
+  const [kind, setKind] = useState<Kind>(action.type === "import" ? action.kind : action.type === "classify" ? "history" : "candidates");
   const [file, setFile] = useState<File>();
   const [editId, setEditId] = useState("");
   const [batch, setBatch] = useState("");
@@ -39,7 +41,10 @@ export function TitleDialog({ action, api, project, data, output, selected, busy
   const reference = action.type === "edit" ? action.ref ?? draft?.reference : undefined;
   const [title, setTitle] = useState(draft?.title ?? reference?.title ?? "");
   const [tags, setTags] = useState(draft?.hashtags ?? reference?.hashtags ?? []);
-  const [family, setFamily] = useState(draft?.hook_family ?? reference?.hook_family ?? "");
+  const original = draft?.hook_family ?? reference?.hook_family ?? "";
+  const [family, setFamily] = useState<string | undefined>(
+    action.type === "classify" ? action.ref.hook_family : families.includes(original) ? original : undefined,
+  );
   const [note, setNote] = useState(draft?.note ?? "");
   const product = products[project.product].name;
   const label = output?.label;
@@ -86,6 +91,24 @@ export function TitleDialog({ action, api, project, data, output, selected, busy
     </>);
   }
 
+  const classification = <>
+    <label htmlFor="vt-edit-family">标题类型</label>
+    <Select id="vt-edit-family" allowClear value={family} options={familyOptions}
+      placeholder="保存时自动分类" onChange={setFamily} disabled={busy} />
+    <span className="vt-muted">可指定类型，清空后按标题自动分类。</span>
+  </>;
+
+  if (action.type === "classify") {
+    return frame("调整历史标题分类", "保存分类", true, async () => {
+      await api.classify(action.ref.id, family ?? "");
+      return "已更新历史分类。";
+    }, <>
+      <strong>{action.ref.title || "无标题"}</strong>
+      {classification}
+      <p>保留原始分类和已有候选，不会改写已经选定的标题。</p>
+    </>);
+  }
+
   if (action.type === "decide") {
     const { item, choice } = action;
     const choose = choice === "select";
@@ -110,7 +133,7 @@ export function TitleDialog({ action, api, project, data, output, selected, busy
   const valid = length > 0 && length <= 160 && tags.length >= 3 && tags.length <= 8 && validTags;
   return frame(draft ? "改写为新版本" : "新建标题候选", draft ? "保存新版" : "保存候选", valid, async () => {
     await api.save({ output_version_id: output!.output_version_id, previous_id: draft?.id ?? null,
-      title: title.trim(), hashtags: tags, hook_family: family.trim(), note: note.trim(),
+      title: title.trim(), hashtags: tags, hook_family: family ?? "", note: note.trim(),
       reference_id: reference?.id ?? null, was_selected: draft?.status === "selected" });
     return draft ? "已保留旧版，请复核新版。" : "已新增候选。";
   }, <>
@@ -123,10 +146,9 @@ export function TitleDialog({ action, api, project, data, output, selected, busy
       disabled={busy} options={Array.from(new Set(data.tags.map(row => row.tag))).map(value => ({ value }))} />
     {!validTags &&
       <span className="vt-danger">标签以 # 开头，可用字母、汉字、数字和下划线，最长 128 个字符。</span>}
-    <Input aria-label="句式类型" placeholder="句式类型（选填）" maxLength={2000} disabled={busy}
-      value={family} onChange={e => setFamily(e.target.value)} />
+    {classification}
     <Input.TextArea aria-label="候选备注" placeholder="备注（选填）" rows={2} maxLength={2000}
       value={note} disabled={busy} onChange={e => setNote(e.target.value)} />
-    <p className="vt-muted">保存后系统会提示重复文案与待核事实。补货、价格和规格等说法须核实后再使用。</p>
+    <p className="vt-muted">保存后系统会提示重复文案与待核事实。发现补货、价格、规格、功效或商品不符等问题时，请改写后复核。</p>
   </>);
 }

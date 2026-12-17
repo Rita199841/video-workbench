@@ -4,7 +4,6 @@ import csv
 import io
 import re
 import unicodedata
-from collections import defaultdict
 
 _CANDIDATE = ("edit_id", "title_id", "title", "hook_family", "hashtags", "ref_title_id", "note")
 _COLUMNS = {
@@ -157,67 +156,10 @@ def _keywords(text: str) -> set[str]:
 
 
 def match_titles(history: list[dict], evidence: list[str], limit: int = 5) -> list[dict]:
-    """Rank project-filtered references by the best single segment, then GMV and views."""
-    if limit <= 0:
-        return []
-    segments: dict[str, list[int]] = defaultdict(list)
-    for i, text in enumerate(evidence):
-        for word in _keywords(text):
-            segments[word].append(i)
+    """PR-5 callers without project evidence use the shared ranking policy."""
+    from .title_ranking import rank_history
 
-    ranked = []
-    for row in history:
-        if not row["title"]:
-            continue
-        hits: dict[int, list[str]] = defaultdict(list)
-        for word in _keywords(row["title"]):
-            for i in segments.get(word, ()):
-                hits[i].append(word)
-        best = max(hits, key=lambda i: (len(hits[i]), -i), default=None)
-        words = sorted(hits[best]) if best is not None else []
-        rank = (
-            -len(words),
-            -row["gmv"] if row["gmv"] is not None else 1,
-            -row["views"] if row["views"] is not None else 1,
-            row["title_id"],
-            row["id"],
-        )
-        ranked.append((rank, row, words, best))
-    ranked.sort(key=lambda item: item[0])
-
-    # Within matches (then within fallbacks), first give each family one slot.
-    matches = []
-    seen = set()
-    for matched in (True, False):
-        families = set()
-        for diversify in (True, False):
-            for _, row, words, best in ranked:
-                family = row["hook_family"]
-                if bool(words) != matched or (diversify and family in families):
-                    continue
-                key = normalize(row["title"])
-                if not key or key in seen:
-                    continue
-                seen.add(key)
-                families.add(family)
-                reason = (
-                    f"命中关键词“{'、'.join(words[:5])[:80]}”。同分参考 GMV 与播放量"
-                    if words
-                    else "按历史表现补充。未命中关键词。请人工核对内容"
-                )
-                matches.append(
-                    {
-                        "reference_id": row["id"],
-                        "title": row["title"],
-                        "hook_family": family,
-                        "hashtags": row["hashtags"][:8],
-                        "reason": reason,
-                        "evidence": evidence[best] if best is not None else "",
-                    }
-                )
-                if len(matches) == limit:
-                    return matches
-    return matches
+    return rank_history(history, evidence, [], "", {}, limit)
 
 
 def format_issues(title: str, hashtags: list[str]) -> list[str]:
@@ -241,14 +183,21 @@ def _plain(text: str) -> str:
 
 def blockers(title: str, hashtags: list[str], forbidden: list[str]) -> list[str]:
     """Conservative editorial checks. Neither old campaigns nor spoken words verify claims."""
-    issues = format_issues(title, hashtags)
-    content = normalize(" ".join([title, *hashtags]))
+    return format_issues(title, hashtags) + fact_issues(" ".join([title, *hashtags]), forbidden)
+
+
+def fact_issues(text: str, forbidden: list[str]) -> list[str]:
+    """Apply the same claim gates to source fragments, templates, and final copy."""
+    issues = []
+    content = normalize(text)
     compact = _plain(content)
     if any(term and term in compact for term in map(_plain, forbidden)):
         issues.append("含项目禁词。请改写")
     if re.search(
         r"restock|instock|soldout|stockisback|backonshelves|availableagain|limitedstock|lowstock"
-        r"|补货|補貨|到货|到貨|上新|返场|有货|现货|库存|售罄|断货|补仓|补单|重新上架",
+        r"|only\d+left|while(?:stocks?|supplies)last|runningout|almostgone|sellingout"
+        r"|sell(?:s)?out|newarrival|lastchance|outofstock|stockavailable|available(?:now|today)"
+        r"|限量|仅剩|抢完|即将售完|补货|補貨|到货|到貨|上新|返场|有货|现货|库存|售罄|断货|补仓|补单|重新上架",
         compact,
     ):
         issues.append("补货或库存缺少依据。请改写")
@@ -256,17 +205,34 @@ def blockers(title: str, hashtags: list[str], forbidden: list[str]) -> list[str]
         r"[$€£¥]|[0-9]\s*(?:%|元|折|块|刀|usd|dollars?|off)"
         r"|价格|降价|低价|原价|半价|特价|优惠|折扣|打折|促销|免费|包邮|立减|仅售"
         r"|(?<![a-z])(?:price[sd]?|deals?|sale|bogo|usd|dollars?)(?![a-z])"
-        r"|discount|coupon|half.off|save\s+\d|(?:only|just|under)\s*\d+\.\d+",
+        r"|买一送一|免邮|满减|限时|秒杀|清仓|特惠|优惠券|领券|立省|(?:只要|到手|仅需)\s*\d"
+        r"|promo(?:code)?|clearance|savings|\bfree\b|discount|coupon|half.off|save\s+\d|(?:only|just|under)\s*\d+\.\d+",
         content,
     ) or re.search(
         r"\d+(?:percent)?off|onsale|freeshipping|hotdeal|lowestprice|折扣|半价|价格", compact
     ):
         issues.append("价格或优惠缺少依据。请改写")
     if re.search(
-        r"适配|适用|兼容|通用|规格|尺寸|英寸|厘米|毫升|盎司|千克"
+        r"适合所有|适合任何|适配|适用|兼容|通用|规格|尺寸|英寸|厘米|毫升|盎司|千克"
         r"|(?<![a-z])(?:fits?|fitting|size[ds]?|compatible|universal|dimensions?)(?![a-z])"
+        r"|[零一二三四五六七八九十百两\d]+\s*(?:档|升|层|瓦|米|公分|毫升|小时|公斤|斤|度)"
+        r"|\d[\s-]*(?:levels?|lit(?:er|re)s?|gallons?|watts?|hours?|hrs?|mah|volts?|grams?|inches)\b"
         r"|\d[\s-]*(?:x|\u00d7|\*|in(?:ch(?:es)?)?|cm|mm|oz|ml|[\"″]|w|kg|lbs?|ft)(?![a-z])",
         content,
     ) or re.search(r"fitsall|fitsany|onesize|compatiblewith|playpensize|适配|兼容|尺寸", compact):
         issues.append("适配或规格缺少依据。请改写")
+    if re.search(
+        r"治愈|治好|治疗|预防|治近视|改善视力|视力保护|保护视力|护眼|不伤眼|缓解|消除疲劳|"
+        r"助眠|改善睡眠|安眠|杀菌|抑菌|抗菌|排毒|减肥|消炎|止痛|防病|包治|疗效|无毒|"
+        r"绝对|百分百|永久|保证|零风险|防漏|防滑|最[佳好]|第一名|亲测|回购|用过|"
+        r"\b(?:cures?|heals?|treats?|prevents?|relieves?|guarantee\w*|clinically|"
+        r"proven|medically|safe(?:st)?|best|perfect|leakproof|antibacterial|miracle|"
+        r"doctor.recommended|improve[sd]?|eliminate[sd]?|reduce[sd]?|protects?)\b",
+        content,
+    ) or re.search(
+        r"eyecare|eyesafe|eyestrain|protectsyour|painfree|painrelief|weightloss|"
+        r"leakproof|nonslip|slipproof|no(?:more)?leaks|antibacterial|guaranteed|better(?:sleep|vision)",
+        compact,
+    ):
+        issues.append("功效或保证性说法缺少依据。请改写")
     return issues

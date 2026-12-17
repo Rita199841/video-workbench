@@ -1,13 +1,59 @@
+export const families = ["反差否定", "体验赞叹", "自述故事", "促销行动", "人群场景", "直述描述"];
+export const familyOptions = families.map(value => ({ value, label: value + "型" }));
+
+export interface Point {
+  kind: string;
+  text: string;
+  source: string;
+  quote: string;
+  slot: number;
+  asset_version_id: string;
+}
+
+interface Trace {
+  engine: string;
+  template_id: string;
+  template: string;
+  template_version: string;
+  point: Point;
+  batch_id: string;
+  source_version: string;
+  rank: number;
+}
+
+export type Mode = "generate" | "supplement" | "regenerate";
+
+interface GenerateRequest {
+  request_key: string;
+  mode: Mode;
+  output_version_ids: string[];
+  product_id?: string;
+  family?: string;
+}
+
+export interface GenerationReport {
+  batch_id: string;
+  replayed: boolean;
+  results: {
+    output_version_id: string;
+    added: number;
+    archived: number;
+    reason: string;
+  }[];
+}
+
 export interface Output {
   output_version_id: string;
   line: "A" | "B";
   label: string;
   evidence: string[];
+  points: Point[];
 }
 
 type Source = { id: string; batch_id: string };
 export interface Reference extends Source {
   title_id: string;
+  original_family: string;
   title: string;
   hook_family: string;
   category: string;
@@ -37,7 +83,8 @@ interface Draft {
 
 export interface Candidate extends Draft {
   id: string;
-  source: "manual" | "match" | "import";
+  source: "manual" | "match" | "import" | "generated";
+  generation: Trace | null;
   version: number;
   status: "active" | "selected" | "archived" | "superseded";
   reference: Reference | null;
@@ -88,8 +135,11 @@ export function titleApi(projectId: string, call: Call) {
       call<HistoryPage>(base + "/history?" + query, { signal }),
     importCsv: (data: ImportData) =>
       post<{ batch_id: string; imported: number; skipped: number }>("/import", data),
-    match: (output_version_id: string, product_id: string) =>
-      post<{ added: number }>("/match", { output_version_id, product_id }),
+    classify: (id: string, hook_family: string) =>
+      post<Reference>("/history/" + id + "/family", { hook_family }),
+    match: (output_version_id: string, product_id: string, family?: string) =>
+      post<{ added: number }>("/match", { output_version_id, product_id, family }),
+    generate: (data: GenerateRequest) => post<GenerationReport>("/generate", data),
     save: (data: Draft & { reference_id: string | null; was_selected: boolean }) => post<Candidate>("/candidates", data),
     decide: (id: string, action: Decision, previous_selected_id: string | null, confirmed_product_id?: string) =>
       post<Candidate>("/candidates/" + id + "/decision", { action, previous_selected_id, confirmed_product_id }),
