@@ -9,6 +9,10 @@ from pydantic import ValidationError
 from app.harness.registry import SKILLS_ROOT, RegistryError, load_registry
 
 BUILTINS = {
+    "asset-tagging",
+    "audio-production",
+    "content-analytics",
+    "ugc-image-text",
     "video-analysis",
     "script-storyboard",
     "hypit-viral-clone",

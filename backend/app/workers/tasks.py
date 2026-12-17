@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.assets import storage
 from app.auth import engine
-from app.harness import renders, storyboard, title_rewrite, track_a_mix, video_analysis
+from app.harness import media_proxy, renders, storyboard, title_rewrite, track_a_mix, video_analysis
 from app.workers.celery_app import celery_app
 
 
@@ -111,3 +111,15 @@ def recover_title_rewrites() -> None:
         pending = title_rewrite.recover(db)
     for rid in pending:
         title_rewrite.dispatch(rid)
+
+
+@celery_app.task(
+    name="video_workbench.media_proxy.execute",
+    ignore_result=True,
+    max_retries=0,
+    soft_time_limit=840,
+    time_limit=900,
+)
+def generate_proxy(project_id: str, version_id: str, ticket: str) -> None:
+    with Session(engine()) as db:
+        media_proxy.execute(db, storage(), UUID(project_id), UUID(version_id), ticket)

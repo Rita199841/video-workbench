@@ -9,6 +9,12 @@
 | [hypit-viral-clone](hypit-viral-clone/SKILL.md) | `b` | `fast_utility` | `G2` |
 | [track-a-decode](track-a-decode/SKILL.md) | `a` | `vision_analyst` | `G1` |
 | [title-rewrite](title-rewrite/SKILL.md) | `shared` | `creative_copy` | `G3` |
+| [asset-tagging](asset-tagging/SKILL.md) | `shared` | `vision_analyst` | `none` |
+| [audio-production](audio-production/SKILL.md) | `shared` | `creative_copy` | `none` |
+| [ugc-image-text](ugc-image-text/SKILL.md) | `shared` | `creative_copy` | `G3` |
+| [content-analytics](content-analytics/SKILL.md) | `shared` | `orchestrator` | `none` |
+
+镜像构建与 Compose 冒烟都检查九个内置包。登录后可用 `GET /api/v1/harness/skills` 查看能力列表。新增能力的参考资料见 [编排原则](../docs/harness/orchestrator-principles.md) 和 [B 线预评估](../docs/harness/trend-validation-gate.md)。
 
 ## 声明契约
 

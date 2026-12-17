@@ -96,6 +96,8 @@ def _not_sent(db: Session, run: PaidAttempt, reason: str) -> None:
 
 def _settlement(usage: dict, reserve_cents: int) -> tuple[int | None, bool, str]:
     """Only trusted adapter receipts enter here. Never equate tokens or USD with CNY."""
+    if usage.get("needs_reconciliation") is True:
+        return None, False, "missing_receipt"
     for key in ("amount_cents", "estimated_cents"):
         value = usage.get(key)
         if value is not None:
@@ -125,6 +127,8 @@ def _settlement(usage: dict, reserve_cents: int) -> tuple[int | None, bool, str]
             if cents > 10**12:
                 return None, False, "invalid_receipt"
             return cents, True, f"usd_cny@{rate}"
+        if usage.get("currency") == "USD":
+            return None, False, "missing_receipt"
         metered = True
     if metered:
         # The quote explicitly authorizes this per-call estimate when no CNY price is available.

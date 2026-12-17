@@ -1,4 +1,4 @@
-"""Offline request/build entry point adapted from huloo-tkstudio v0.4 (8c1b902).
+"""Offline request/build entry point adapted from the upstream v0.4 toolkit (8c1b902).
 
 Build exits 0 for G1 review, 3 for a shortage with retained evidence, or 2 for
 invalid inputs. No network, model invocation, rendering or publication.

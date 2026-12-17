@@ -21,6 +21,7 @@ celery_app.conf.update(
         Queue(q, routing_key=q) for q in ("video-workbench", "track_a_mix", "hypit_render")
     ),
     task_routes={
+        "video_workbench.media_proxy.execute": {"queue": "track_a_mix"},
         "video_workbench.track_a_mix.execute": {"queue": "track_a_mix"},
         "video_workbench.render.execute": {"queue": "hypit_render"},
     },
