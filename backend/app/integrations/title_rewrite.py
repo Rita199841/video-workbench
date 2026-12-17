@@ -6,6 +6,7 @@ import unicodedata
 from http.client import HTTPSConnection
 
 from app.integrations import swanyo_responses
+from app.integrations.titles import unsafe_text
 from app.integrations.video_analysis import CreativeAIError, ModelSettings, _object
 
 
@@ -47,18 +48,11 @@ _PROMPT = (
     "不得添加价格、优惠、库存、规格、适配、效果、保证或用户证言。不得声称已观看视频。"
     "只输出符合要求的 JSON。title 为 1 至 160 字的单行正文。不含标签、链接、说明或编号。"
 )
-_UNSAFE = re.compile(
-    r"//|\bwww\.|\bdata:\s*[\w.+-]+/|;base64,|@[\w.-]"
-    r"|(?<!\w)/(?=\S)|(?:~|[a-z]:|\.{1,2})[/\\]|\\\\"
-    r"|\b(?:bearer\s+|sk-[\w-]{12,}|(?:api[_-]?key|password|token)\s*[:=])"
-    r"|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|[\ud800-\udfff]",
-    re.I,
-)
 
 
 def _unsafe(value: str, key: str) -> bool:
     text = unicodedata.normalize("NFKC", value)
-    return key in text or bool(_UNSAFE.search(text))
+    return key in text or unsafe_text(text)
 
 
 def preflight(context: dict, config: TitleSettings | None) -> None:

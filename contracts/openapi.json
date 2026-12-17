@@ -110,6 +110,32 @@
         "title": "AudioSource",
         "type": "object"
       },
+      "Batch": {
+        "properties": {
+          "created_at": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "items"
+        ],
+        "title": "Batch",
+        "type": "object"
+      },
       "Brief": {
         "additionalProperties": false,
         "properties": {
@@ -354,6 +380,38 @@
         "title": "CandidateView",
         "type": "object"
       },
+      "Center": {
+        "properties": {
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/Batch"
+            },
+            "title": "Batches",
+            "type": "array"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/Plan"
+            },
+            "title": "Plans",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source-Output"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources",
+          "plans",
+          "batches"
+        ],
+        "title": "Center",
+        "type": "object"
+      },
       "Check": {
         "additionalProperties": false,
         "properties": {
@@ -477,22 +535,43 @@
         "title": "Check",
         "type": "object"
       },
-      "Confirm": {
+      "Checklist": {
         "additionalProperties": false,
         "properties": {
-          "confirmed": {
-            "title": "Confirmed",
+          "account": {
+            "title": "Account",
             "type": "boolean"
           },
-          "report": {
-            "$ref": "#/components/schemas/Report"
+          "copy": {
+            "title": "Copy",
+            "type": "boolean"
+          },
+          "product": {
+            "title": "Product",
+            "type": "boolean"
+          },
+          "schedule": {
+            "title": "Schedule",
+            "type": "boolean"
+          },
+          "tags": {
+            "title": "Tags",
+            "type": "boolean"
+          },
+          "video": {
+            "title": "Video",
+            "type": "boolean"
           }
         },
         "required": [
-          "report",
-          "confirmed"
+          "video",
+          "account",
+          "copy",
+          "tags",
+          "product",
+          "schedule"
         ],
-        "title": "Confirm",
+        "title": "Checklist",
         "type": "object"
       },
       "Credentials": {
@@ -704,6 +783,10 @@
         "title": "DecodeView",
         "type": "object"
       },
+      "Digest": {
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      },
       "Direction": {
         "enum": [
           "natural",
@@ -888,6 +971,32 @@
           "created_at"
         ],
         "title": "Evidence",
+        "type": "object"
+      },
+      "Export": {
+        "additionalProperties": false,
+        "properties": {
+          "plan_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Plan Ids",
+            "type": "array"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "plan_ids"
+        ],
+        "title": "Export",
         "type": "object"
       },
       "Family": {
@@ -1142,6 +1251,60 @@
           "skipped"
         ],
         "title": "ImportedTitles",
+        "type": "object"
+      },
+      "Instant": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "Item": {
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "caption_sha256": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "plan_id": {
+            "format": "uuid",
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "receipts": {
+            "items": {
+              "$ref": "#/components/schemas/Receipt"
+            },
+            "title": "Receipts",
+            "type": "array"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/State"
+          },
+          "video_sha256": {
+            "$ref": "#/components/schemas/Digest"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "plan_id",
+          "account",
+          "row",
+          "video_sha256",
+          "caption_sha256",
+          "status",
+          "receipts"
+        ],
+        "title": "Item",
         "type": "object"
       },
       "ItemView": {
@@ -2174,6 +2337,14 @@
         "title": "MixView",
         "type": "object"
       },
+      "Outcome": {
+        "enum": [
+          "success",
+          "failed",
+          "timeout"
+        ],
+        "type": "string"
+      },
       "Pattern": {
         "properties": {
           "avg_gmv": {
@@ -2272,6 +2443,150 @@
           "start_ms"
         ],
         "title": "Pick",
+        "type": "object"
+      },
+      "Plan": {
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "blockers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "candidate_id": {
+            "format": "uuid",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "caption_sha256": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hashtags",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "line": {
+            "enum": [
+              "A",
+              "B"
+            ],
+            "title": "Line",
+            "type": "string"
+          },
+          "output_version_id": {
+            "format": "uuid",
+            "title": "Output Version Id",
+            "type": "string"
+          },
+          "previous_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Id"
+          },
+          "product_url": {
+            "title": "Product Url",
+            "type": "string"
+          },
+          "root_id": {
+            "format": "uuid",
+            "title": "Root Id",
+            "type": "string"
+          },
+          "scheduled_at": {
+            "title": "Scheduled At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "confirmed",
+              "stale",
+              "superseded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "video_sha256": {
+            "title": "Video Sha256",
+            "type": "string"
+          },
+          "video_size": {
+            "title": "Video Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "output_version_id",
+          "line",
+          "label",
+          "title",
+          "hashtags",
+          "version",
+          "video_sha256",
+          "video_size",
+          "blockers",
+          "id",
+          "root_id",
+          "previous_id",
+          "account",
+          "product_url",
+          "scheduled_at",
+          "caption_sha256",
+          "digest",
+          "status",
+          "created_at",
+          "confirmed_at"
+        ],
+        "title": "Plan",
         "type": "object"
       },
       "PreviewAccess": {
@@ -2427,6 +2742,33 @@
           "role"
         ],
         "title": "ProjectView",
+        "type": "object"
+      },
+      "Receipt": {
+        "properties": {
+          "created_at": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "outcome",
+          "created_at",
+          "reason"
+        ],
+        "title": "Receipt",
         "type": "object"
       },
       "Reference": {
@@ -3824,6 +4166,76 @@
         "title": "RunView",
         "type": "object"
       },
+      "Save": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "pattern": "^@?[a-zA-Z0-9_.-]{1,64}$",
+            "title": "Account",
+            "type": "string"
+          },
+          "candidate_id": {
+            "format": "uuid",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "hashtags": {
+            "items": {
+              "maxLength": 128,
+              "pattern": "^[^\\x00]*$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 3,
+            "title": "Hashtags",
+            "type": "array"
+          },
+          "previous_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Id"
+          },
+          "product_url": {
+            "maxLength": 2048,
+            "title": "Product Url",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "scheduled_at": {
+            "format": "date-time",
+            "title": "Scheduled At",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "candidate_id",
+          "account",
+          "title",
+          "hashtags",
+          "product_url",
+          "scheduled_at"
+        ],
+        "title": "Save",
+        "type": "object"
+      },
       "Segment": {
         "additionalProperties": false,
         "properties": {
@@ -4090,6 +4502,39 @@
         "title": "Shot",
         "type": "object"
       },
+      "Simulate": {
+        "additionalProperties": false,
+        "properties": {
+          "caption_sha256": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "plan_id": {
+            "format": "uuid",
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "video_sha256": {
+            "$ref": "#/components/schemas/Digest"
+          }
+        },
+        "required": [
+          "request_id",
+          "outcome",
+          "plan_id",
+          "video_sha256",
+          "caption_sha256"
+        ],
+        "title": "Simulate",
+        "type": "object"
+      },
       "Soundtrack": {
         "additionalProperties": false,
         "properties": {
@@ -4122,7 +4567,7 @@
         "title": "Soundtrack",
         "type": "object"
       },
-      "Source": {
+      "Source-Input": {
         "additionalProperties": false,
         "properties": {
           "asset_version_id": {
@@ -4147,6 +4592,76 @@
         },
         "required": [
           "source_url"
+        ],
+        "title": "Source",
+        "type": "object"
+      },
+      "Source-Output": {
+        "properties": {
+          "blockers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "candidate_id": {
+            "format": "uuid",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hashtags",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "line": {
+            "enum": [
+              "A",
+              "B"
+            ],
+            "title": "Line",
+            "type": "string"
+          },
+          "output_version_id": {
+            "format": "uuid",
+            "title": "Output Version Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "video_sha256": {
+            "title": "Video Sha256",
+            "type": "string"
+          },
+          "video_size": {
+            "title": "Video Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "output_version_id",
+          "line",
+          "label",
+          "title",
+          "hashtags",
+          "version",
+          "video_sha256",
+          "video_size",
+          "blockers"
         ],
         "title": "Source",
         "type": "object"
@@ -4250,6 +4765,15 @@
         ],
         "title": "StartUpload",
         "type": "object"
+      },
+      "State": {
+        "enum": [
+          "exported",
+          "simulated",
+          "failed",
+          "needs_review"
+        ],
+        "type": "string"
       },
       "Stock": {
         "additionalProperties": false,
@@ -5216,6 +5740,47 @@
         ],
         "title": "WriteTitle",
         "type": "object"
+      },
+      "app__harness__analysis_schema__Confirm": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "report": {
+            "$ref": "#/components/schemas/Report"
+          }
+        },
+        "required": [
+          "report",
+          "confirmed"
+        ],
+        "title": "Confirm",
+        "type": "object"
+      },
+      "app__publish_schema__Confirm": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "$ref": "#/components/schemas/Checklist"
+          },
+          "digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "digest",
+          "checks"
+        ],
+        "title": "Confirm",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -6071,6 +6636,408 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/publishing": {
+      "get": {
+        "operationId": "center_api_v1_projects__project_id__publishing_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Center"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Center",
+        "tags": [
+          "publishing"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/publishing/attempts/{attempt_id}/receipts": {
+      "post": {
+        "operationId": "simulate_api_v1_projects__project_id__publishing_attempts__attempt_id__receipts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Simulate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Simulate",
+        "tags": [
+          "publishing"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/publishing/exports": {
+      "post": {
+        "operationId": "export_api_v1_projects__project_id__publishing_exports_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Export"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Batch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export",
+        "tags": [
+          "publishing"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/publishing/exports/{batch_id}/download": {
+      "get": {
+        "operationId": "download_api_v1_projects__project_id__publishing_exports__batch_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Download",
+        "tags": [
+          "publishing"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/publishing/plans": {
+      "post": {
+        "operationId": "save_api_v1_projects__project_id__publishing_plans_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Save"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save",
+        "tags": [
+          "publishing"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/publishing/plans/{plan_id}/confirm": {
+      "post": {
+        "operationId": "confirm_api_v1_projects__project_id__publishing_plans__plan_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__publish_schema__Confirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm",
+        "tags": [
+          "publishing"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/publishing/plans/{plan_id}/video": {
+      "get": {
+        "operationId": "preview_api_v1_projects__project_id__publishing_plans__plan_id__video_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview",
+        "tags": [
+          "publishing"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/research-items": {
       "get": {
         "operationId": "items_api_v1_projects__project_id__research_items_get",
@@ -6173,7 +7140,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Source"
+                "$ref": "#/components/schemas/Source-Input"
               }
             }
           },
@@ -9018,7 +9985,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Confirm"
+                "$ref": "#/components/schemas/app__harness__analysis_schema__Confirm"
               }
             }
           },

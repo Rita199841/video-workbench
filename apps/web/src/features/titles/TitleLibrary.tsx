@@ -1,6 +1,7 @@
 import { Alert, App, Button, Modal, Select, Spin, Tabs } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { canEdit, products } from "../video-tools/host-adapter";
+import { PublishCenter } from "../publish/PublishCenter";
 import type { LiveSession } from "../video-tools/live-host";
 import type { Project } from "../video-tools/types";
 import { familyOptions, type Candidate, type GenerationReport, type Kind, type Library } from "./api";
@@ -135,6 +136,7 @@ function Workspace({ session, project, outputId, close, execute }: Props & { clo
             options={data.outputs.map(row => ({ value: row.output_version_id, label: outputLabel(row) }))}
             onChange={view} />
           {current && <span className="vt-muted">本版 {active.length} 个候选 · {selected ? "已选定标题" : "待选定"}</span>}
+          {selected && writable && <PublishCenter project={project} session={session} disabled={busy} candidateId={selected.id} />}
         </div> : <p className="vt-muted">先在 A 线混剪或 B 线复刻完成审核并选定成片。现在可整理项目参考、句式与标签。</p>}
         {output && !current && <Alert type="warning" title="原成片已不在当前选片中，请重新选择。旧候选保留为只读记录。" />}
         <Tabs activeKey={tab} onChange={key => { setTab(key as Kind); setError(""); }}

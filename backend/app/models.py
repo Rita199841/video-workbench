@@ -496,3 +496,69 @@ class TitleRewrite(PaidAttempt, Base):
     digest: Mapped[str]
     context: Mapped[dict] = mapped_column(JSON)
     text: Mapped[str | None]
+
+
+class PublishPlan(Identity, Base):
+    """Each revision freezes an account-specific copy, schedule and exact G2 source."""
+
+    __tablename__ = "publish_plans"
+    __table_args__ = (
+        UniqueConstraint("root_id", "version", name="uq_publish_revision"),
+        CheckConstraint("version > 0", name="ck_publish_version"),
+        Index(
+            "uq_publish_account",
+            "output_version_id",
+            "account_key",
+            unique=True,
+            postgresql_where=text("superseded_at IS NULL"),
+            sqlite_where=text("superseded_at IS NULL"),
+        ),
+    )
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    root_id: Mapped[UUID]
+    previous_id: Mapped[UUID | None] = mapped_column(ForeignKey("publish_plans.id"), unique=True)
+    version: Mapped[int]
+    candidate_id: Mapped[UUID] = mapped_column(ForeignKey("title_candidates.id"))
+    output_version_id: Mapped[UUID]
+    account_key: Mapped[str]
+    snapshot: Mapped[dict] = mapped_column(JSON)
+    digest: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    confirmed_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    checks: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    superseded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PublishBatch(Identity, Base):
+    __tablename__ = "publish_batches"
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class PublishAttempt(Identity, Base):
+    """An ordered row in a local export, never a platform publication."""
+
+    __tablename__ = "publish_attempts"
+    __table_args__ = (
+        UniqueConstraint("batch_id", "row", name="uq_publish_row"),
+        UniqueConstraint("batch_id", "plan_id", name="uq_publish_batch_plan"),
+        CheckConstraint(
+            "status IN ('exported','simulated','failed','needs_review')", name="ck_publish_attempt"
+        ),
+    )
+    batch_id: Mapped[UUID] = mapped_column(ForeignKey("publish_batches.id"))
+    plan_id: Mapped[UUID] = mapped_column(ForeignKey("publish_plans.id"), index=True)
+    row: Mapped[int]
+    status: Mapped[str] = mapped_column(default="exported")
+
+
+class PublishReceipt(Identity, Base):
+    __tablename__ = "publish_receipts"
+    attempt_id: Mapped[UUID] = mapped_column(ForeignKey("publish_attempts.id"), index=True)
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    reported: Mapped[dict] = mapped_column(JSON)
+    reason: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
