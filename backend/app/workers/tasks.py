@@ -178,3 +178,25 @@ def plan_project(attempt_id: str) -> None:
 def inspect_scenes(run_id: str, step_id: str, actor_id: str) -> None:
     with Session(engine()) as db:
         orchestration_media.execute(db, storage(), UUID(run_id), UUID(step_id), UUID(actor_id))
+
+
+@celery_app.task(name="video_workbench.daily.scan", ignore_result=True)
+def daily_scan():
+    from app.harness.daily_automation import scan
+
+    with Session(engine()) as db:
+        scan(db)
+
+
+@celery_app.task(
+    name="video_workbench.daily.prepare",
+    ignore_result=True,
+    soft_time_limit=220,
+    time_limit=240,
+    max_retries=0,
+)
+def prepare_daily(batch_id: str):
+    from app.harness.daily_automation import execute
+
+    with Session(engine()) as db:
+        execute(db, storage(), UUID(batch_id))

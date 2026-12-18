@@ -1,3 +1,4 @@
+import type { Morning, DailyRules, Batch, Result } from "./daily";
 import type { Source } from "../video-tools/live-host";
 import type { Project, Role } from "../video-tools/types";
 
@@ -122,6 +123,10 @@ type Call = <T>(path: string, init?: RequestInit) => Promise<T>;
 export function workbenchApi(projectId: string, call: Call) {
   const base = "/projects/" + projectId;
   const runs = base + "/orchestrator/runs";
+  const daily = base + "/daily-automation";
+  const jsonBody=(method:string,body:object)=>({
+    method,headers: {"Content-Type":"application/json"},body:JSON.stringify(body),
+  });
   // Reuse the key after a lost response. Only one command can be submitted at a time.
   let retry: { signature: string; key: string } | undefined;
   async function post(path: string, body: object) {
@@ -133,6 +138,11 @@ export function workbenchApi(projectId: string, call: Call) {
     return result;
   }
   return {
+    morning: () => call<Morning>(daily + "/brief"),
+    saveRules: (data: DailyRules) => call<DailyRules>(daily+"/config",jsonBody("PUT",data)),
+    prepare: (request_id: string) => call<Batch>(daily+"/run",jsonBody("POST",{request_id})),
+    approveDaily: (request_id:string,items:object[]) =>
+      call<Result[]>(daily+"/batch-approve",jsonBody("POST",{request_id,items})),
     overview: () => call<Overview>(base + "/overview"),
     report: (from = "", to = "") => {
       const query = new URLSearchParams();

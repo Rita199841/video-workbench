@@ -78,9 +78,13 @@ def validate_assets(db: Session, pid: UUID, data: RunInputs):
 
 
 @dataclass
-class Services:
+class PlanningContext:
     db: Session
     member: Member
+
+
+@dataclass
+class Services(PlanningContext):
     account: LoginSession
     store: StorageAdapter
     background: BackgroundTasks

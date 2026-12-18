@@ -1,5 +1,6 @@
 "use client";
 
+import { DailyAutomation } from "./DailyAutomation";
 import { Alert, Button, Drawer, Modal, Popconfirm, Skeleton } from "antd";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -57,6 +58,23 @@ function Evidence({run}:{run:Detail}) {
 }
 
 export function Console() {
+  const { project } = useVideoTools();
+  const params = useSearchParams();
+  const daily = params.get("tab") === "daily";
+  const href = (automation: boolean) => {
+    const q = new URLSearchParams(params.toString());
+    q.set("projectId", project.id);
+    if (automation) q.set("tab","daily"); else q.delete("tab");
+    return "/orchestrator?" + q.toString();
+  };
+  const tabs = <nav aria-label="编排视图" className="daily-tabs">
+    <Link href={href(false)} aria-current={!daily ? "page" : undefined}>运行控制台</Link>
+    <Link href={href(true)} aria-current={daily ? "page" : undefined}>每日自动化</Link>
+  </nav>;
+  return <>{tabs}{daily ? <DailyAutomation/> : <RunConsole key={params.get("runId") || ""}/>}</>;
+}
+
+function RunConsole() {
   const { project, session, busy, execute } = useVideoTools();
   const pid = project.id;
   const api = useMemo(() => session.workbench(pid), [session,pid]);
@@ -66,7 +84,7 @@ export function Console() {
   const [runs,setRuns] = useState<Run[]>([]);
   const [sources,setSources] = useState<Source[]>([]);
   const [detail,setDetail] = useState<Detail>();
-  const [selected,setSelected] = useState("");
+  const [selected,setSelected] = useState(useSearchParams().get("runId") ?? "");
   const [error,setError] = useState("");
   const [loading,setLoading] = useState(true);
   const [reload,update] = useState(0);

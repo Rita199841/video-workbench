@@ -1,5 +1,6 @@
 "use client";
 
+import { MorningBanner } from "./DailyAutomation";
 import { Alert, Button, Skeleton } from "antd";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -84,6 +85,7 @@ export function Dashboard() {
         <Link className="wb-link primary" href={projectUrl("/orchestrator",project.id)}>主 Agent 编排台 →</Link>
       </div>
     </div>
+    <MorningBanner />
     {error ? <Alert title={error} type="error"/> : a && b && pub ? <div className="wb-tracks">
       <Status title="本地素材混剪" mark="A" href={projectUrl("/tools/local-mix",project.id)} values={[["待分流",a.preflights.awaiting_route],["缺素材",a.preflights.needs_material],["待审核",a.mixes.waiting_review],["已选片",a.selected]]}/>
       <Status title="爆款视频复刻" mark="B" href={projectUrl("/tools/viral-clone",project.id)} values={[["已分析",b.analysis.confirmed],["已锁稿",b.storyboards.confirmed],["待审核",b.renders.waiting_review],["已选片",b.selected]]}/>

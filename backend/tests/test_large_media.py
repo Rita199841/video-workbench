@@ -118,10 +118,10 @@ def test_celery_routes_every_execute_and_recovery_to_a_consumer():
         "title_rewrite": "video-workbench",
     }
     schedule = app.conf.beat_schedule
-    assert len(schedule) == 5
+    assert len(schedule) == 6
     assert {entry["task"] for entry in schedule.values()} == {
         f"video_workbench.{job}.recover" for job in jobs
-    }
+    } | {"video_workbench.daily.scan"}
     for job, queue in jobs.items():
         for suffix, target in (("execute", queue), ("recover", "video-workbench")):
             name = f"video_workbench.{job}.{suffix}"

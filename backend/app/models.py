@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
@@ -677,3 +677,34 @@ class PlannerAttempt(PaidAttempt, Base):
     step_id: Mapped[UUID] = mapped_column(ForeignKey("orchestrator_steps.id"), unique=True)
     payload: Mapped[dict] = mapped_column(JSON)
     result: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+
+
+class DailyAutomationBatch(Identity, Base):
+    __tablename__ = "daily_automation_batches"
+    __table_args__ = (
+        UniqueConstraint("project_id", "batch_date", "slot_index", name="uq_daily_batch"),
+        CheckConstraint("slot_index >= 1", name="ck_daily_slot"),
+        CheckConstraint("trigger_mode in ('scheduled','manual')", name="ck_daily_trigger"),
+        CheckConstraint(
+            "status in ('queued','running','ready_for_review','degraded_ready','skipped','failed')",
+            name="ck_daily_status",
+        ),
+        CheckConstraint(
+            "acquisition_status in ('sorftime_mcp','fallback_existing','skipped','failed')",
+            name="ck_daily_acquisition",
+        ),
+    )
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"))
+    batch_date: Mapped[date]
+    slot_index: Mapped[int] = mapped_column(default=1, server_default="1")
+    trigger_mode: Mapped[str]
+    status: Mapped[str] = mapped_column(default="queued")
+    acquisition_status: Mapped[str] = mapped_column(default="skipped")
+    fetched_count: Mapped[int] = mapped_column(default=0)
+    new_research_count: Mapped[int] = mapped_column(default=0)
+    proxies_queued: Mapped[int] = mapped_column(default=0)
+    runs_created: Mapped[int] = mapped_column(default=0)
+    summary_json: Mapped[dict] = mapped_column(PACK_JSON, default=dict)
+    actor_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)

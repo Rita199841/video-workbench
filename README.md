@@ -39,13 +39,17 @@ Compose 先等待 PostgreSQL，再运行一次 Alembic 迁移，迁移成功后�
 
 登录后访问 `GET /api/v1/harness/skills` 获取内置能力的只读摘要。详见 [清单字段](skills/README.md) 和 [Harness 接入说明](backend/app/harness/README.md)。后端镜像需要同时包含 `backend/` 和 `skills/`，手动构建时在仓库根目录运行 `docker build -f backend/Dockerfile -t video-workbench-backend:local .`。Compose 已使用相同的构建上下文。
 
+## 每日备料与审批
+
+项目默认关闭定时备料。进入「主 Agent 编排台 → 每日自动化」设置时间、查询词、配额和降级策略。首页晨报可查看今日入池、代理和待审批数量。定时任务只生成免费的趋势证据卡，付费与发布仍需人工确认。详见[配置、操作与排障](docs/daily-automation.md)。
+
 ## 任务队列和大文件
 
 | 默认服务 | 消费队列 | 工作范围 |
 | --- | --- | --- |
-| `worker-ai` | `video-workbench` | 分析、分镜、标题改写和五类恢复检查，并发 2 |
-| `worker-mix` | `track_a_mix` | A 线 FFmpeg 混剪，并发 1 |
-| `beat` | 仅调度 | 每 60 秒发送分析、分镜、改写、混剪和渲染恢复任务 |
+| `worker-ai` | `video-workbench` | 分析、分镜、标题改写、每日扫描与备料、五类恢复检查，并发 2 |
+| `worker-mix` | `track_a_mix` | A 线 FFmpeg 混剪及 720p 代理，并发 1 |
+| `beat` | 仅调度 | 每 60 秒触发每日扫描及分析、分镜、改写、混剪和渲染恢复任务 |
 | 可选 `worker-hypit` | `hypit_render` | [B 线专用渲染环境](docs/hypit-render.md)，默认关闭新渲染 |
 
 恢复检查只重新派发尚未领取且符合条件的任务。分析覆盖配置复用默认 Beat。升级前先暂停接单并排空旧队列，停止旧 `worker` 和 `analysis-scheduler`，备份数据库与素材，再运行迁移并启动新版。检查 `docker compose -f infra/compose.yaml logs beat worker-ai worker-mix`，确认每个恢复任务都有成功记录。源码命令 `worker` 兼容映射至 `worker-ai`。

@@ -1,0 +1,467 @@
+"""Durable Beijing-day preparation. Never advance past the first trend evidence gate."""
+
+from datetime import datetime, timedelta
+from uuid import UUID, uuid4
+
+from fastapi import HTTPException
+from pydantic import ValidationError
+from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert as postgres
+from sqlalchemy.dialects.sqlite import insert as sqlite
+from sqlalchemy.orm import Session
+
+from app import research
+from app.auth import log_event, require_editor
+from app.daily_config import DailyAutomationConfig, rules
+from app.harness import media_proxy, orchestrator, paid
+from app.harness.orchestration_inputs import Create, RunInputs, Trend
+from app.harness.orchestration_services import PlanningContext
+from app.integrations.viral_pool import (
+    SHANGHAI,
+    MCPSorftimeClient,
+    SorftimeClient,
+    normalize_and_score,
+)
+from app.models import (
+    Asset,
+    AssetVersion,
+    AuditEvent,
+    Member,
+    OrchestratorRun,
+    Project,
+    ResearchItem,
+    now,
+)
+from app.models import DailyAutomationBatch as Batch
+
+
+def today():
+    return now().astimezone(SHANGHAI).date()
+
+
+def _lock(db, pid):
+    # SQLite ignores FOR UPDATE. Take the writer lock before looking up request
+    # receipts and calculating extra slots, without changing any project fields.
+    if db.get_bind().dialect.name == "sqlite":
+        db.execute(update(Project).where(Project.id == pid).values(name=Project.name))
+    return db.scalars(
+        select(Project)
+        .filter_by(id=pid)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    ).one()
+
+
+def claim(db: Session, member: Member, day, *, request_id=None, extra=False):
+    require_editor(member)
+    pid = member.project_id
+    _lock(db, pid)
+    paid.lock_editor(db, pid, member.user_id)
+    lookup = dict(target_id=pid, action="daily.requested", request_key=request_id)
+    if request_id:
+        previous = db.scalar(select(AuditEvent).filter_by(**lookup))
+        if previous:
+            if previous.actor_id != member.user_id or previous.details["extra"] != extra:
+                raise HTTPException(409, "该请求编号已用于其他操作。")
+            return db.get_one(Batch, UUID(previous.details["batch_id"])), False
+    slot = 1
+    if extra:
+        slot = 1 + (
+            db.scalar(select(func.max(Batch.slot_index)).filter_by(project_id=pid, batch_date=day))
+            or 0
+        )
+    key = dict(project_id=pid, batch_date=day, slot_index=slot)
+    insert = postgres if db.get_bind().dialect.name == "postgresql" else sqlite
+    bid = db.scalar(
+        insert(Batch)
+        .values(
+            **key,
+            id=uuid4(),
+            actor_id=member.user_id if request_id else None,
+            trigger_mode="manual" if request_id else "scheduled",
+        )
+        .on_conflict_do_nothing(index_elements=["project_id", "batch_date", "slot_index"])
+        .returning(Batch.id)
+    )
+    row = db.scalars(select(Batch).filter_by(**key)).one()
+    if bid:
+        log_event(db, member, "daily.queued", bid, slot=slot, trigger=row.trigger_mode)
+    if request_id:
+        log_event(
+            db,
+            member,
+            "daily.requested",
+            pid,
+            request_key=request_id,
+            batch_id=str(row.id),
+            extra=extra,
+        )
+    return row, bool(bid)
+
+
+def send_batch(bid):
+    from app.workers.tasks import prepare_daily
+
+    try:
+        prepare_daily.apply_async(args=[str(bid)], queue="video-workbench", retry=False)
+    except Exception:
+        # The queued row is the outbox. Beat retries delivery without another batch.
+        return False
+    return True
+
+
+def scan(db: Session, current: datetime | None = None):
+    ts = current or now()
+    local = ts.astimezone(SHANGHAI)
+    day = local.date()
+    with db.begin():
+        seen = (
+            select(Batch.id)
+            .where(Batch.project_id == Project.id, Batch.batch_date == day, Batch.slot_index == 1)
+            .exists()
+        )
+        rows = db.execute(select(Project.id, Project.pack_config).where(~seen)).all()
+        retry = list(
+            db.scalars(
+                select(Batch.id).where(
+                    ((Batch.status == "queued") & (Batch.updated_at < ts - timedelta(minutes=2)))
+                    | (
+                        (Batch.status == "running")
+                        & (Batch.updated_at < ts - timedelta(minutes=10))
+                    )
+                )
+            )
+        )
+    for pid, pack in rows:
+        try:
+            cfg = rules(pack)
+            if not cfg.enabled or local.strftime("%H:%M") < cfg.run_time_local:
+                continue
+            with db.begin():
+                p = _lock(db, pid)
+                cfg = rules(p.pack_config)
+                member = db.get(Member, (pid, p.owner_id))
+                if not member or not cfg.enabled or local.strftime("%H:%M") < cfg.run_time_local:
+                    continue
+                batch, created = claim(db, member, day)
+                if created:
+                    retry.append(batch.id)
+        except (ValidationError, HTTPException):
+            continue
+    for bid in retry:
+        send_batch(bid)
+    return len(retry)
+
+
+def _operator(db, row, p):
+    uid = row.actor_id or p.owner_id
+    paid.lock_editor(db, p.id, uid)
+    return db.get_one(Member, (p.id, uid))
+
+
+def _fetch(cfg: DailyAutomationConfig, day, client: SorftimeClient | None):
+    if not cfg.sorftime_queries:
+        return [], "未设置 Sorftime 查询词。"
+    try:
+        service = client or MCPSorftimeClient()
+        data = []
+        for q in cfg.sorftime_queries:
+            for page in range(1, cfg.sorftime_pages + 1):
+                data.extend(service.search(q, cfg.sorftime_site, page))
+        scored = normalize_and_score(data, day)
+        if data and not scored:
+            return [], "Sorftime 无可用来源。"
+        return scored, None
+    except Exception:
+        # Do not persist endpoint, headers, raw payloads or provider exceptions.
+        return [], "Sorftime MCP 未配置、超时或不可用。"
+
+
+def _acquire(db, member, rows):
+    pid = member.project_id
+    existing = {
+        r.source_key: r
+        for r in db.scalars(
+            select(ResearchItem)
+            .filter_by(project_id=pid)
+            .order_by(ResearchItem.created_at, ResearchItem.id)
+        )
+    }
+    added = []
+    ranked = {}
+    for r in rows:
+        try:
+            source = research.Source(source_type="viral_pool", source_url=r["source_url"])
+        except ValidationError:
+            continue
+        url = str(source.source_url)
+        key = research.source_key(url)
+        item = existing.get(key)
+        if not item:
+            item = ResearchItem(
+                id=uuid4(),
+                project_id=pid,
+                actor_id=member.user_id,
+                source_url=url,
+                source_key=key,
+                source_type="viral_pool",
+            )
+            db.add(item)
+            existing[key] = item
+            added.append(str(item.id))
+            log_event(db, member, "research.link", item.id, asset_version_id=None, origin="daily")
+        if item.source_type == "viral_pool":
+            ranked.setdefault(item.id, (item, r))
+    db.flush()
+    return added, list(ranked.values())
+
+
+def _warm(db, member, store):
+    versions = (
+        select(
+            AssetVersion.id.label("vid"),
+            func.row_number()
+            .over(
+                partition_by=AssetVersion.asset_id,
+                order_by=(AssetVersion.created_at.desc(), AssetVersion.id.desc()),
+            )
+            .label("pos"),
+        )
+        .join(Asset)
+        .where(
+            Asset.project_id == member.project_id,
+            Asset.scope.in_(["internal_original", "licensed_editable"]),
+        )
+        .subquery()
+    )
+    ids = list(
+        db.scalars(
+            select(AssetVersion.id)
+            .join(versions, versions.c.vid == AssetVersion.id)
+            .where(versions.c.pos == 1, AssetVersion.proxy_720.is_(None))
+            .order_by(AssetVersion.created_at.desc(), AssetVersion.id)
+            .limit(5)
+        )
+    )
+    tickets = []
+    for vid in ids:
+        _, ticket = media_proxy.prepare(db, member, store, vid)
+        if ticket:
+            tickets.append((vid, ticket))
+    return tickets
+
+
+def _trend(row, cfg):
+    if not row:
+        return Trend(evidence="来自已有参考池。无本次 Sorftime 指标。")
+    metrics = [
+        ("日均播放", "views_per_day", ",.2f"),
+        ("互动率", "engagement_rate", ".2%"),
+        ("池内排名", "viral_rank", "d"),
+    ]
+    evidence = " · ".join(
+        label + " " + (format(row[key], spec) if row[key] is not None else "未知")
+        for label, key, spec in metrics
+    )
+    return Trend(
+        market=cfg.sorftime_site,
+        evidence=evidence,
+        attention=(row["views"] > 0 if row["views"] is not None else None),
+    )
+
+
+def _build_runs(db, member, batch, candidates, cfg):
+    pid = member.project_id
+    used = (
+        db.scalar(
+            select(func.sum(Batch.runs_created)).filter_by(
+                project_id=pid, batch_date=batch.batch_date
+            )
+        )
+        or 0
+    )
+    quota = max(0, cfg.daily_video_quota - used)
+    if not quota:
+        return []
+    sources = select(OrchestratorRun.context_json["source"]["research_item_id"].as_string()).where(
+        OrchestratorRun.project_id == pid
+    )
+    booked = set(db.scalars(sources))
+    runs = []
+    for item, score in candidates:
+        if str(item.id) in booked:
+            continue
+        key = f"daily:{batch.batch_date}:{batch.slot_index}:{item.id}"
+        cmd = Create(
+            request_id=key,
+            track="b",
+            goal="每日备料 · 审核趋势证据",
+            research_item_id=item.id,
+            inputs=RunInputs(trend=_trend(score, cfg)),
+        )
+        run = orchestrator.daily_trend(PlanningContext(db, member), cmd, batch.id)
+        if score:
+            run.context_json = {
+                **run.context_json,
+                "daily_score": {
+                    k: score[k]
+                    for k in ("views_per_day", "engagement_rate", "viral_rank", "viral_score")
+                },
+            }
+        runs.append(run)
+        booked.add(str(item.id))
+        if len(runs) >= quota:
+            break
+    return runs
+
+
+def _finish(db, member, row, cfg, scored, warning, store):
+    warnings = []
+    row.fetched_count = len(scored)
+    added, candidates = [], []
+    if warning:
+        row.acquisition_status = {
+            "existing_pool": "fallback_existing",
+            "skip_research": "skipped",
+            "fail": "failed",
+        }[cfg.fallback_mode]
+        warnings.append(
+            warning
+            + {
+                "existing_pool": "已回退到现有爆款池。",
+                "skip_research": "已跳过采集。",
+                "fail": "已按规则终止。",
+            }[cfg.fallback_mode]
+        )
+        if cfg.fallback_mode == "existing_pool":
+            candidates = [
+                (r, None)
+                for r in db.scalars(
+                    select(ResearchItem)
+                    .filter_by(project_id=member.project_id, source_type="viral_pool")
+                    .order_by(ResearchItem.created_at.desc(), ResearchItem.id)
+                )
+            ]
+    else:
+        row.acquisition_status = "sorftime_mcp"
+        added, candidates = _acquire(db, member, scored)
+    row.new_research_count = len(added)
+    log_event(
+        db,
+        member,
+        "daily.acquisition",
+        row.id,
+        source=row.acquisition_status,
+        fetched=row.fetched_count,
+        added=len(added),
+        warnings=warnings,
+    )
+    tickets, runs = [], []
+    if row.acquisition_status == "failed":
+        row.status = "failed"
+    else:
+        tickets = _warm(db, member, store)
+        runs = _build_runs(db, member, row, candidates, cfg)
+        row.status = "degraded_ready" if warning else "ready_for_review"
+        if not (runs or added or tickets):
+            row.status = "skipped"
+    row.proxies_queued = len(tickets)
+    row.runs_created = len(runs)
+    row.summary_json = {
+        "warnings": warnings,
+        "new_item_ids": added,
+        "proxy_ids": [str(vid) for vid, _ in tickets],
+        "run_ids": [str(r.id) for r in runs],
+        "go_pilot": sum(
+            r.context_json.get("trend_validation", {}).get("recommendation") == "GO_PILOT"
+            for r in runs
+        ),
+    }
+    log_event(
+        db,
+        member,
+        "daily.finished",
+        row.id,
+        status=row.status,
+        runs=len(runs),
+        proxies=len(tickets),
+    )
+    return tickets
+
+
+def execute(db: Session, store, bid: UUID, client: SorftimeClient | None = None):
+    """Claim a lease, fetch without holding any lock, commit all local effects together."""
+    with db.begin():
+        lease, stamp = str(uuid4()), now()
+        # A single compare-and-set claims the lease even on SQLite.
+        row = db.scalar(
+            update(Batch)
+            .where(
+                Batch.id == bid,
+                (Batch.status == "queued")
+                | (
+                    (Batch.status == "running") & (Batch.updated_at < stamp - timedelta(minutes=10))
+                ),
+            )
+            .values(status="running", summary_json={"lease": lease}, updated_at=stamp)
+            .returning(Batch)
+            .execution_options(synchronize_session=False, populate_existing=True)
+        )
+        if row is None:
+            return
+        pid, day = row.project_id, row.batch_date
+        p = db.get_one(Project, pid)
+        uid = row.actor_id or p.owner_id
+        cfg = rules(p.pack_config)
+        actor = Member(project_id=pid, user_id=uid)
+        log_event(db, actor, "daily.started", bid)
+        try:
+            _operator(db, row, p)
+        except HTTPException:
+            row.status = "failed"
+            row.summary_json = {"warnings": ["操作者已停用或无编辑权限。"]}
+            log_event(db, actor, "daily.failed", bid, reason="permission")
+            return
+        if day != today() or (row.trigger_mode == "scheduled" and not cfg.enabled):
+            row.status = "skipped"
+            row.summary_json = {"warnings": ["日期已变更或规则已停用。"]}
+            log_event(db, actor, "daily.skipped", bid)
+            return
+    scored, warning = _fetch(cfg, day, client)
+    try:
+        with db.begin():
+            project = _lock(db, pid)
+            row = db.scalar(
+                select(Batch)
+                .filter_by(id=bid)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+            if row.status != "running" or row.summary_json.get("lease") != lease:
+                return
+            member = _operator(db, row, project)
+            if day != today() or cfg != rules(project.pack_config):
+                row.status = "skipped"
+                row.summary_json = {"warnings": ["规则或日期已变更。请人工重试。"]}
+                log_event(db, member, "daily.skipped", bid)
+                return
+            tickets = _finish(db, member, row, cfg, scored, warning, store)
+    except Exception:
+        with db.begin():
+            row = db.scalar(select(Batch).filter_by(id=bid).with_for_update())
+            if row.status == "running" and row.summary_json.get("lease") == lease:
+                row.status = "failed"
+                row.summary_json = {"warnings": ["本地备料未完成。已回滚入池与建单。"]}
+                log_event(db, Member(project_id=pid, user_id=uid), "daily.failed", bid)
+        raise
+    for vid, ticket in tickets:
+        try:
+            media_proxy.dispatch(db, pid, vid, ticket)
+        except HTTPException:
+            with db.begin():
+                row = db.get_one(Batch, bid, with_for_update=True)
+                row.status = "degraded_ready"
+                row.summary_json = {
+                    **row.summary_json,
+                    "warnings": [*row.summary_json["warnings"], "代理队列不可用。请在素材页重试。"],
+                }

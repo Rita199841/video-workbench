@@ -1,0 +1,69 @@
+.daily-tabs { display:flex; width:min(1380px,94%); margin:16px auto 0; gap:22px;
+  color:var(--vw-text-secondary); border-bottom:1px solid var(--vw-border-subtle); }
+.daily-tabs a { padding:8px 3px 10px; font-weight:570; color:inherit; border-bottom:2px solid transparent; }
+.daily-tabs a[aria-current], .daily-tabs a:hover { color:var(--vw-brand-highlight); border-color:var(--vw-brand-primary); }
+.daily-tabs+.wb-body { padding-top:18px; }
+.daily-brief,.daily-progress.wb-panel {
+  background:linear-gradient(105deg,var(--vw-brand-primary-soft),transparent 85%),var(--vw-bg-surface);
+  border:1px solid var(--vw-border-active); padding:14px 18px; border-radius:14px;
+}
+.daily-brief { padding-block:11px; }
+.daily-brief strong,.daily-brief b,.daily-link { color:var(--vw-brand-highlight); }
+.daily-brief .wb-group { gap:14px; }
+.daily-brief .wb-group > span:not(.wb-tag) { font-size:12px; color:var(--vw-text-secondary); }
+.daily-brief b { font-size:14px; margin-left:3px; }
+.daily-page.wb-body { gap:16px; }
+.daily-grid { display:grid; grid-template-columns:minmax(0,3fr) minmax(340px,2fr); gap:16px; align-items:start; }
+.daily-progress code { color:var(--vw-text-secondary); font-size:12px; overflow-wrap:anywhere; }
+.daily-progress ol { margin:15px 0 0; padding:0; list-style:none; display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+.daily-progress li { display:flex; align-items:center; gap:10px; min-width:0; }
+.daily-progress li:not(:last-child)::after { content:""; flex:1; margin-inline:6px; border-top:1px dashed var(--vw-border-strong); }
+.daily-progress li b { border-radius:50%; width:28px; height:28px; display:grid; place-items:center;
+  color:var(--vw-text-secondary); border:1px solid var(--vw-border-strong); flex:none; }
+.daily-progress li[data-ready=true] b { color:var(--vw-brand-highlight); border-color:var(--vw-border-active); background:var(--vw-brand-primary-soft); }
+.daily-progress .wb-muted { font-size:12px; margin-top:2px; }
+.daily-warning, .daily-progress .daily-warning, .daily-queue [data-advice=HOLD_NEED_DATA] {
+  color:var(--vw-status-warning); background:var(--vw-status-warning-bg); padding:6px 10px; border-radius:7px;
+}
+.daily-brief .daily-warning,.daily-progress .daily-warning { margin-top:9px; font-size:12px; }
+.daily-queue [data-advice=HOLD_NEED_DATA] { padding:3px 8px; }
+.daily-queue [data-advice=HOOK_INSPIRATION_ONLY] { background:var(--vw-bg-hover); color:var(--vw-brand-violet); }
+.daily-queue [data-advice=SKIP] { color:var(--vw-status-danger); background:var(--vw-status-danger-bg); }
+.daily-queue,.daily-rules { display:flex; flex-direction:column; gap:14px; }
+.daily-grid .wb-panel { padding:18px; }
+.daily-queue article { background:var(--vw-bg-inset); padding:15px; border-radius:12px; display:grid; gap:9px;
+  border:1px solid var(--vw-border-subtle); }
+.daily-queue article[data-selected=true] { border-color:var(--vw-border-active); background:var(--vw-brand-primary-soft); }
+.daily-queue .daily-source { font-size:12px; color:var(--vw-text-secondary); overflow-wrap:anywhere; }
+.daily-queue small,.daily-queue summary { font-size:12px; color:var(--vw-text-secondary); }
+.daily-queue summary,.daily-history summary { cursor:pointer; }
+.daily-queue dl { margin:9px 0; }
+.daily-queue dl>div { display:flex; align-items:baseline; flex-wrap:wrap; gap:8px; }
+.daily-queue dd { margin:0; }
+.daily-queue .wb-group { gap:8px; }
+.daily-actions { position:sticky; bottom:10px; background:var(--vw-bg-sidebar);
+  padding:12px 14px; box-shadow:0 4px 14px var(--vw-shadow); border:1px solid var(--vw-border-active); border-radius:12px; z-index:1; }
+.daily-actions b { color:var(--vw-brand-highlight); }
+.daily-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; }
+.daily-fields label { display:flex; flex-direction:column; gap:5px; min-width:0; color:var(--vw-text-secondary); font-size:12px; }
+.daily-fields :is(.ant-input-number,.ant-select) { width:100%; min-width:0; }
+.daily-wide { grid-column:1/-1; }
+.daily-fields input[type=time] { color:var(--vw-text-primary); background:var(--vw-bg-sidebar);
+  border:1px solid var(--vw-border-strong); border-radius:9px; height:34px; padding:0 10px; font:14px system-ui; }
+.daily-safety { font-size:12px; color:var(--vw-brand-highlight); background:var(--vw-brand-primary-soft); padding:10px; border-radius:9px; }
+.daily-empty { display:grid; justify-items:center; align-content:center; gap:14px; min-height:255px; color:var(--vw-text-secondary); }
+.daily-history.wb-panel { padding:16px 20px; }
+.daily-history summary { font-size:14px; font-weight:580; }
+.daily-history .wb-scroll { margin-top:12px; }
+@container workspace (max-width:980px) {
+  .daily-grid { grid-template-columns:1fr; }
+  .daily-progress ol { grid-template-columns:repeat(2,1fr); }
+  .daily-progress li::after { display:none; }
+}
+@media (max-width:480px) {
+  .daily-progress li { font-size:12px; gap:6px; }
+  .daily-progress li b { width:21px; height:21px; }
+  .daily-progress.wb-panel,.daily-grid .wb-panel { padding:12px; }
+  .daily-queue article { padding:11px; }
+  .daily-brief .wb-group { gap:8px; }
+}
