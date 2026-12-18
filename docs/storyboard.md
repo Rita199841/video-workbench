@@ -19,7 +19,7 @@
 | `SWANYO_SCRIPT_MODEL` | 默认 `gpt-6.2-astra`。使用 Swanyo 的 `POST /v1/responses`，结构化文本输出，不自动换模型。 |
 | `CREATIVE_SCRIPT_RESERVE_CENTS` | 默认 0，停用分镜生成。批准后独立配置人民币整数分。拆解的预留参数不会启用分镜。 |
 | `SWANYO_API_KEY_FILE` | 原生部署与拆解共用服务端凭据。Compose 由宿主机 `ANALYSIS_KEY_FILE` 指定文件，只读挂载给 API 和 Worker。 |
-| `VIDEO_TOOLS_API_ORIGIN` | Web 应指向实际 API。未设置时仍使用内存演示。 |
+| `VIDEO_TOOLS_API_ORIGIN` | Web 应指向实际 API。默认开发脚本指向本机服务。 |
 
 API 和 Worker 需采用相同配置与代码。迁移后启动或重启这两个进程、单实例 Celery Beat 和 Web。容器部署沿用 [Compose 覆盖文件](../infra/compose.analysis.yaml)。模型密钥不得注入浏览器、写进镜像或与媒体签名密钥共用。
 

@@ -1,6 +1,8 @@
 "use client";
 
 import { App, Button, Checkbox, Col, Form, Input, InputNumber, Modal, Row, Select } from "antd";
+import Link from "next/link";
+import { channels, projectUrl, type Channel } from "../workbench/api";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -14,6 +16,8 @@ import { DecodePanel } from "./DecodePanel";
 const pageSize = 50;
 
 interface Props {
+  channel: Channel;
+  setChannel: (channel: Channel) => void;
   session: LiveSession;
   url: string;
   reference?: Asset;
@@ -27,9 +31,11 @@ interface Sheet {
   versions: Evidence[];
 }
 
-export function ResearchPanel({ session, url, reference, onSelect }: Props) {
+export function ResearchPanel({ session, url, reference, onSelect, channel, setChannel }: Props) {
   const { project, busy, execute } = useVideoTools();
   const { message } = App.useApp();
+  const [recent, setRecent] = useState<Source>();
+  const [duplicate, setDuplicate] = useState(false);
   const [waiting, setWaiting] = useState<Source[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [sheet, setSheet] = useState<Sheet>();
@@ -62,6 +68,20 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
   const handoffId = useSearchParams().get("handoff");
   const versionId = reference?.versionId;
   useEffect(() => {
+    setRecent(undefined);
+    setDuplicate(false);
+    if (!versionId) return;
+    let active = true;
+    session.boundSource(project.id, versionId).then(row => {
+      if (active) {
+        setRecent(row);
+        setChannel(row.source_type);
+      }
+    }).catch(() => { if (active) message.warning("参考来源暂不可用，请核对登记记录。"); });
+    return () => { active = false; };
+  }, [versionId, url, project.id, session, setChannel, message]);
+
+  useEffect(() => {
     if (!handoffId || !versionId) return;
     let active = true;
     session.handoff(handoffId).then(run => {
@@ -85,7 +105,11 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
 
   const editor = canEdit(project.role);
   function sourceForPanel() {
-    if (editor) return session.registerSource(project.id, url, reference?.versionId);
+    if (editor) return session.registerSource(project.id, url, reference?.versionId, channel).then(row => {
+      setRecent(row);
+      setDuplicate(waiting.some(item => item.id === row.id) || row.source_type !== channel);
+      return row;
+    });
     if (!reference) throw new Error("仅项目编辑或管理员可登记来源。");
     return session.boundSource(project.id, reference.versionId);
   }
@@ -133,12 +157,20 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
       setSheet(result.sheet);
     } else if (result.row.asset_version_id) {
       message.info("该链接已有参考文件，请从项目选择对应的 MP4。");
-    } else {
-      message.success("已保存来源链接，等待补充 MP4。");
     }
   }
 
   return <>
+    {editor && <div className="wb-source">
+      <div role="group" aria-label="参考来源">{(["manual_url","viral_pool"] as const).map(k =>
+        <button key={k} type="button" disabled={busy || !!(reference && recent)} aria-pressed={channel === k}
+          onClick={() => setChannel(k)}>{channels[k]}</button>)}</div>
+      <small>按规范化链接去重，重复登记沿用原入口。替换视频保留历史版本。</small>
+    </div>}
+    {recent && !reference && <small role="status">{duplicate ? "已匹配已有记录，沿用原入口。" : "来源已登记，可补充 MP4 或进入编排。"}</small>}
+    {recent && <div className="wb-source-row"><span className="wb-tag">{channels[recent.source_type]}</span>
+      <span title={recent.source_url}>{recent.source_url}</span>
+      <Link href={projectUrl("/orchestrator",project.id) + "&source=" + recent.id}>去编排 →</Link></div>}
     <form id="vt-analysis-open" onSubmit={event => {
       event.preventDefault();
       if (!busy && reference && validUrl(url)) void openAnalysis();
@@ -156,8 +188,16 @@ export function ResearchPanel({ session, url, reference, onSelect }: Props) {
     </Button>
     {waiting.length > 0 && <Select showSearch={{ optionFilterProp: "label" }}
       aria-label="待补充 MP4 的来源" placeholder={"待补充 MP4（" + waiting.length + "）"}
-      disabled={busy} value={null} onChange={value => { if (value) onSelect(value); }}
-      options={waiting.map(item => ({ value: item.source_url, label: item.source_url }))} />}
+      disabled={busy} value={null} onChange={(value: string | null) => {
+        const row = waiting.find(item => item.id === value);
+        if (row) { setChannel(row.source_type); onSelect(row.source_url); }
+      }}
+      options={waiting.map(item => ({ value: item.id, label: channels[item.source_type] + " · " + item.source_url }))} />}
+    {waiting.slice(0,3).map(row => <button className="wb-source-row" type="button" key={row.id}
+      onClick={() => { setChannel(row.source_type); onSelect(row.source_url); }}>
+      <span className="wb-tag">{channels[row.source_type]}</span>
+      <span title={row.source_url}>{row.source_url}</span>
+    </button>)}
     {hasMore && <Button type="link" disabled={busy} onClick={moreWaiting}>加载更多待补充来源</Button>}
     {decode && reference && decode.sheet.asset.versionId === reference.versionId &&
       <DecodePanel key={decode.source.id} session={session} itemId={decode.source.id} asset={reference}

@@ -6,6 +6,7 @@ x-backend: &backend
     context: ..
     dockerfile: backend/Dockerfile
   environment:
+    WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:3000}
     POSTGRES_HOST: postgres
     POSTGRES_PORT: 5432
     POSTGRES_DB: ${POSTGRES_DB:-video_workbench}
@@ -107,6 +108,7 @@ services:
       context: ../apps/web
     environment:
       API_BASE_URL: http://api:8000
+      VIDEO_TOOLS_API_ORIGIN: ${VIDEO_TOOLS_API_ORIGIN:-http://127.0.0.1:8000}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

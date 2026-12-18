@@ -438,6 +438,32 @@
         "title": "Center",
         "type": "object"
       },
+      "Charges": {
+        "properties": {
+          "confirmed_cents": {
+            "default": 0,
+            "title": "Confirmed Cents",
+            "type": "integer"
+          },
+          "estimated_cents": {
+            "default": 0,
+            "title": "Estimated Cents",
+            "type": "integer"
+          },
+          "pending_count": {
+            "default": 0,
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "refund_offset_cents": {
+            "default": 0,
+            "title": "Refund Offset Cents",
+            "type": "integer"
+          }
+        },
+        "title": "Charges",
+        "type": "object"
+      },
       "Check": {
         "additionalProperties": false,
         "properties": {
@@ -615,6 +641,118 @@
           "request_id"
         ],
         "title": "Command",
+        "type": "object"
+      },
+      "CostReportView": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted_deliveries": {
+            "minimum": 0.0,
+            "title": "Accepted Deliveries",
+            "type": "integer"
+          },
+          "by_kind": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Charges"
+            },
+            "title": "By Kind",
+            "type": "object"
+          },
+          "confirmed_cents": {
+            "title": "Confirmed Cents",
+            "type": "integer"
+          },
+          "cost_per_accepted_cents": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Accepted Cents"
+          },
+          "currency": {
+            "default": "USD",
+            "title": "Currency",
+            "type": "string"
+          },
+          "estimated_cents": {
+            "title": "Estimated Cents",
+            "type": "integer"
+          },
+          "from_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Date"
+          },
+          "net_cost_cents": {
+            "title": "Net Cost Cents",
+            "type": "integer"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "pending_count": {
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "refund_offset_cents": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Refund Offset Cents",
+            "type": "integer"
+          },
+          "to_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Date"
+          },
+          "total_cost_cents": {
+            "minimum": 0.0,
+            "title": "Total Cost Cents",
+            "type": "integer"
+          },
+          "track_a": {
+            "title": "Track A",
+            "type": "integer"
+          },
+          "track_b": {
+            "title": "Track B",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_cost_cents",
+          "net_cost_cents",
+          "accepted_deliveries",
+          "from_date",
+          "to_date",
+          "by_kind",
+          "track_a",
+          "track_b",
+          "confirmed_cents",
+          "estimated_cents",
+          "pending_count"
+        ],
+        "title": "CostReportView",
         "type": "object"
       },
       "Create": {
@@ -3057,6 +3195,92 @@
           "username"
         ],
         "title": "Profile",
+        "type": "object"
+      },
+      "ProjectContext": {
+        "additionalProperties": false,
+        "properties": {
+          "assets_by_scope": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Assets By Scope",
+            "type": "object"
+          },
+          "banned_words": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Banned Words",
+            "type": "array"
+          },
+          "claims": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "editable_assets": {
+            "title": "Editable Assets",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pack_config": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Pack Config",
+            "type": "object"
+          },
+          "product": {
+            "title": "Product",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "publishing": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Publishing",
+            "type": "object"
+          },
+          "track_a": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Track A",
+            "type": "object"
+          },
+          "track_b": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Track B",
+            "type": "object"
+          }
+        },
+        "required": [
+          "project_id",
+          "name",
+          "product",
+          "claims",
+          "banned_words",
+          "pack_config",
+          "assets_by_scope",
+          "editable_assets",
+          "track_a",
+          "track_b",
+          "publishing"
+        ],
+        "title": "ProjectContext",
         "type": "object"
       },
       "ProjectData": {
@@ -7895,6 +8119,89 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/cost-report": {
+      "get": {
+        "description": "Inclusive UTC+08 business dates. Count each delivery on its first approval.",
+        "operationId": "cost_report_api_v1_projects__project_id__cost_report_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostReportView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cost Report",
+        "tags": [
+          "costs"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/cost-summary": {
       "get": {
         "operationId": "read_summary_api_v1_projects__project_id__cost_summary_get",
@@ -8435,6 +8742,54 @@
         "summary": "Resolve",
         "tags": [
           "orchestrator"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/overview": {
+      "get": {
+        "operationId": "overview_api_v1_projects__project_id__overview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectContext"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Overview",
+        "tags": [
+          "projects"
         ]
       }
     },

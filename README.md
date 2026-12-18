@@ -2,6 +2,8 @@
 
 面向内部团队的短视频创意与生产工作台。两条生产线的分工、资源共享、审核与联调见[视频工作台架构与协作规范 v0.2](docs/workbench-integration.md)。产品范围与分阶段验收见 [MVP v0.3](docs/MVP.md)，初始化验收见[启动报告](docs/bootstrap-report.md)。
 
+进入[项目首页](http://127.0.0.1:3000)后，使用顶栏切换项目，打开编排台、生产工作区、标题库或发布中心。首次创建账号见 [M1 联调](docs/m1-integration.md)。[PR-8 操作与验收](docs/harness/phase2-pr8.md)说明门禁、成本口径与部署变量。
+
 ## 环境与版本
 
 | 用途 | 版本 |
@@ -27,9 +29,9 @@ docker compose --env-file .env -f infra/compose.yaml exec -T api \
   python -m app.smoke --api-url http://127.0.0.1:8000 --web-url http://web:3000
 ```
 
-- 工作台 [http://localhost:3000](http://localhost:3000)
-- API 健康 [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health)
-- OpenAPI 文档 [http://localhost:8000/docs](http://localhost:8000/docs)
+- 工作台 [http://127.0.0.1:3000](http://127.0.0.1:3000)
+- API 健康 [http://127.0.0.1:8000/api/v1/health](http://127.0.0.1:8000/api/v1/health)
+- OpenAPI 文档 [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 
 Compose 先等待 PostgreSQL，再运行一次 Alembic 迁移，迁移成功后启动 API 和 Worker。数据库与本地素材使用命名卷。Redis 保存开发队列的临时消息和结果。用 `docker compose --env-file .env -f infra/compose.yaml down` 停止服务并保留命名卷。
 
@@ -79,6 +81,7 @@ uv sync --directory backend --locked
 ## 提交前检查
 
 ```sh
+pnpm --dir apps/web test
 pnpm --dir apps/web typecheck
 pnpm --dir apps/web build
 uv run --directory backend --locked ruff check .

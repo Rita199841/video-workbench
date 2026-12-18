@@ -23,7 +23,7 @@ API 与 Worker 使用同一数据库、Redis、媒体目录和模型配置。原
 | `SWANYO_API_KEY_FILE` | 建议指向素材目录外的独立私密文件，单行，无软链接，权限 0600。指定文件失效会停用调用。仅在没有指定文件时读取服务端 `SWANYO_API_KEY`。禁止与媒体签名密钥共用。 |
 | `CREATIVE_ANALYSIS_RESERVE_CENTS` | 默认 0，禁用提交。经批准后由服务端设置单次预留，单位人民币分，例如 100 表示 1 元。项目预算上限独立设置。**实际扣费可能超过预留。** |
 
-启动前在仓库根目录执行迁移，随后分别打开四个终端运行 API、Worker、单实例 Beat 和 Web。未设置 `VIDEO_TOOLS_API_ORIGIN` 时 Web 使用内存示例。
+启动前在仓库根目录执行迁移，随后分别打开四个终端运行 API、Worker、单实例 Beat 和 Web。开发脚本默认将 `VIDEO_TOOLS_API_ORIGIN` 指向本机 API。
 
 ```sh
 ./scripts/dev.sh migrate

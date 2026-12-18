@@ -1,7 +1,5 @@
-import { ElementSwapWorkspace } from "../../../features/element-swap/ElementSwapWorkspace";
+import Link from "next/link";
 
-export const metadata = { title: "镜头级元素替换 · 视频工作台" };
-
-export default function ElementSwapPage() {
-  return <ElementSwapWorkspace />;
+export default function DisabledPage() {
+  return <main className="vt vt-empty-wrap"><h1>功能未启用</h1><Link href="/">返回首页</Link></main>;
 }
