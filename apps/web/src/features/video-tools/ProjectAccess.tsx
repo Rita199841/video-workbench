@@ -48,13 +48,15 @@ export function SignIn({ origin, online, onLogin }: { origin: string; online: bo
 }
 
 interface Props {
+  section: "ledger" | "assets";
+  close: () => void;
   project: Project;
   session: LiveSession;
   busy: boolean;
   execute: <T>(work: () => Promise<T>) => Promise<T | undefined>;
 }
 
-export function ProjectAccess({ project, session, busy, execute }: Props) {
+export function ProjectAccess({ section, close, project, session, busy, execute }: Props) {
   const [balance, setBalance] = useState<Balance>();
   const [entries, setEntries] = useState<Charge[]>([]);
   const [review, setReview] = useState<Charge>();
@@ -68,7 +70,21 @@ export function ProjectAccess({ project, session, busy, execute }: Props) {
     if (video) URL.revokeObjectURL(video.url);
   }, [video]);
 
-  async function open() {
+  const [failure, setFailure] = useState(false);
+  useEffect(() => {
+    if (section !== "ledger") return;
+    let current = true;
+    Promise.all([session.summary(project.id), session.entries(project.id)])
+      .then(([summary, charges]) => {
+        if (!current) return;
+        setLimit(summary.limit_cents);
+        setBalance(summary);
+        setEntries(charges);
+      }).catch(() => { if (current) setFailure(true); });
+    return () => { current = false; };
+  }, [section, session, project.id]);
+
+  async function refreshLedger() {
     const current = await execute(() => Promise.all([
       session.summary(project.id), session.entries(project.id),
     ]));
@@ -76,20 +92,20 @@ export function ProjectAccess({ project, session, busy, execute }: Props) {
     setLimit(current[0].limit_cents);
     setBalance(current[0]);
     setEntries(current[1]);
-    setConfirmed(false);
     setReview(undefined);
-    if (balance) form.resetFields();
+    form.resetFields();
   }
 
   return (
-    <>
-      <Button size="small" disabled={busy} onClick={open}>项目素材与预算</Button>
-      <Modal title={project.name} open={!!balance} footer={null} closable={!busy} mask={{ closable: !busy }} keyboard={!busy} onCancel={() => { form.resetFields(); setReview(undefined); setBalance(undefined); setVideo(undefined); }}>
-        {balance && <div className="vt-stack">
+    <Modal title={(section === "assets" ? "素材库" : "费用台账") + " · " + project.name} open
+      footer={null} closable={!busy} mask={{ closable: !busy }} keyboard={!busy} onCancel={close}>
+      {section === "ledger" && !balance && (failure ?
+        <Alert type="error" title="费用加载失败，请重新打开台账。"/> : <p>读取费用中…</p>)}
+      {balance && <div className="vt-stack">
           <div>预算 {money(balance.limit_cents)} · 可用 {money(balance.available_cents)}</div>
           <div>已确认 {money(balance.confirmed_cents)} · 预估 {money(balance.estimated_cents)} · 已预留 {money(balance.reserved_cents)} · 待核实 {balance.pending_count} 笔</div>
           {balance.pending_count > 0 && <div role="status">待核费用仅暂停同类任务，其他任务仍须满足项目预算。</div>}
-          <details>
+          <details open>
             <summary style={{ cursor: "pointer" }}>费用明细与凭据（{entries.length}）</summary>
             <div className="vt-stack" style={{ marginTop: 12 }}>
               {entries.map(row => <div className="vt-row" key={row.id}>
@@ -114,7 +130,7 @@ export function ProjectAccess({ project, session, busy, execute }: Props) {
                   });
                   if (!result) return;
                   message.success(result.billing_status === "pending" ? "已登记，等待管理员核实。" : "费用已确认。");
-                  await open();
+                  await refreshLedger();
                 }}>
                 {review ? <div>核对 {review.tool} · {review.event_key}，填写更正后的总额。</div> : <>
                   <Form.Item name="event_key" label="收费事件编号（重试沿用同一编号）" rules={[{ required: true, whitespace: true }]}>
@@ -153,6 +169,8 @@ export function ProjectAccess({ project, session, busy, execute }: Props) {
                 }
               }}>保存预算</Button>
             </div>}
+        </div>}
+        {section === "assets" && <div className="vt-stack">
           {canEdit(project.role) && <>
             <Checkbox checked={confirmed} onChange={e => setConfirmed(e.target.checked)}>
               我确认该 MP4 为项目自有实拍，允许用于制作
@@ -186,7 +204,6 @@ export function ProjectAccess({ project, session, busy, execute }: Props) {
             <a download={video.name} href={video.url}>下载所选原片</a>
           </>}
         </div>}
-      </Modal>
-    </>
+    </Modal>
   );
 }

@@ -6,7 +6,7 @@
 }
 
 .vt-analysis video {
-  background: #090b10;
+  background: var(--vw-video);
   width: 100%;
   height: clamp(210px, 39vh, 430px);
   object-fit: contain;

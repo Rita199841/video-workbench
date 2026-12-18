@@ -36,7 +36,7 @@ function Note({ event, seek }: { event: MixEvent; seek: (ms: number) => void }) 
   return <div className="vt-box dark">
     <div className="vt-row">
       {event.severity && <Tag color={event.severity === "blocker" ? "red" :
-        event.severity === "change" ? "orange" : "blue"}>{levels[event.severity]}</Tag>}
+        event.severity === "change" ? "orange" : "processing"}>{levels[event.severity]}</Tag>}
       {event.at_ms != null && event.end_ms != null &&
         <Button size="small" onClick={() => seek(event.at_ms!)}>
           第 {event.shot_number} 段 · {event.at_ms}–{event.end_ms} ms

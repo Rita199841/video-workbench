@@ -307,7 +307,7 @@ function EvidenceEditor({ sheet, session, close }: {
         <div className="vt-stack">
           <video ref={player} src={clipUrl} controls aria-label="参考原片"
             onLoadedData={() => setPlayback("ready")} onError={() => setPlayback("failed")}
-            style={{ width: "100%", maxHeight: "46vh", borderRadius: 10, background: "#090b10" }} />
+            style={{ width: "100%", maxHeight: "46vh", borderRadius: 10, background: "var(--vw-video)" }} />
           {playback === "failed" && <div role="alert">
             浏览器无法播放该原片。请<a href={clipUrl} download={sheet.asset.name}>下载参考 MP4</a>
             后用本机播放器核对时间与内容。仅供项目内分析。
@@ -336,7 +336,7 @@ function EvidenceEditor({ sheet, session, close }: {
             {(fields, { add, remove }) => <>
               <div className="vt-stack" style={{ maxHeight: "57vh", overflowY: "auto", paddingRight: 4 }}>
                 {fields.map(({ name, key: fieldKey }) => <fieldset key={fieldKey}
-                  style={{ border: "1px solid #343D52", borderRadius: 10, padding: 14, minWidth: 0 }}>
+                  style={{ border: "1px solid var(--vw-border-strong)", borderRadius: 10, padding: 14, minWidth: 0 }}>
                   <legend>镜头 {name + 1}</legend>
                   <div className="vt-inline">
                     {(["start_ms", "end_ms"] as const).map(field => <Form.Item key={field}

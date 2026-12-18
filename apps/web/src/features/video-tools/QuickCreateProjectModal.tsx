@@ -1,14 +1,11 @@
 "use client";
 
 import { Button, Form, Input, Modal } from "antd";
-import { useState } from "react";
-
-import { Icon } from "./Scene";
 import type { ProjectInput } from "./types";
 
 interface Props {
   busy: boolean;
-  compact?: boolean;
+  close: () => void;
   live?: boolean;
   current?: ProjectInput;
   create: (data: ProjectInput) => Promise<boolean>;
@@ -18,19 +15,13 @@ function lines(value?: string): string[] {
   return [...new Set((value ?? "").split(/\r?\n/).map(s => s.trim()).filter(Boolean))];
 }
 
-export function QuickCreateProjectModal({ busy, compact, live, current, create }: Props) {
-  const [open, setOpen] = useState(false);
+export function QuickCreateProjectModal({ busy, close, live, current, create }: Props) {
   const pack = current?.pack_config;
   const structured = typeof pack?.brief === "object";
   const title = current ? "项目配置" : "快速新建项目";
   const required = [{ required: true, whitespace: true, message: "请输入有效内容" }];
-  return <>
-    <Button icon={current ? undefined : <Icon name="plus" />} size={current ? "small" : "middle"}
-      aria-label={title} title={title} disabled={busy} onClick={() => setOpen(true)}>
-      {compact ? null : title}
-    </Button>
-    <Modal title={title} open={open} destroyOnHidden footer={null}
-      closable={!busy} onCancel={() => !busy && setOpen(false)}>
+  return <Modal title={title} open destroyOnHidden footer={null}
+      closable={!busy} onCancel={() => !busy && close()}>
       <Form layout="vertical" disabled={busy} initialValues={{
         name: current?.name, product: current?.product, claims: current?.claims.join("\n"),
         forbidden: current?.forbidden.join("\n"), locale: pack?.locale, tone: pack?.tone,
@@ -48,11 +39,11 @@ export function QuickCreateProjectModal({ busy, compact, live, current, create }
             conflicting_terms: lines(values.conflicting_terms),
           },
         };
-        if (await create(data)) setOpen(false);
+        if (await create(data)) close();
       }}>
         <Form.Item name="name" label="项目名称" rules={required}><Input maxLength={128} /></Form.Item>
         <Form.Item name="product" label="商品或自定义品类" rules={required}
-          extra={live && !current ? "新项目预算为零，请在项目素材与预算中设置。" : undefined}>
+          extra={live && !current ? "新项目预算为零，请在费用台账中设置。" : undefined}>
           <Input maxLength={128} placeholder="填写实际商品名称或品类" />
         </Form.Item>
         <Form.Item name="claims" label="已核实卖点（每行一条）">
@@ -70,10 +61,9 @@ export function QuickCreateProjectModal({ busy, compact, live, current, create }
           </Form.Item>
         </details>
         <div className="vt-actions">
-          <Button onClick={() => setOpen(false)}>取消</Button>
+          <Button onClick={close}>取消</Button>
           <Button type="primary" htmlType="submit" loading={busy}>{current ? "保存配置" : "创建并选用"}</Button>
         </div>
       </Form>
-    </Modal>
-  </>;
+    </Modal>;
 }

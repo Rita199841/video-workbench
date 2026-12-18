@@ -27,7 +27,7 @@
   max-height: 68vh;
   aspect-ratio: 9 / 16;
   object-fit: contain;
-  background: #08090d;
+  background: var(--vw-video);
   border-radius: 8px;
 }
 
@@ -60,7 +60,7 @@
 }
 
 .vt-review-clock {
-  color: #a6c9ff;
+  color: var(--vw-brand-highlight);
   font-weight: 600;
   margin-right: auto;
 }
@@ -128,7 +128,7 @@
 }
 
 .vt-review-note b {
-  color: #a6c9ff;
+  color: var(--vw-brand-highlight);
 }
 
 .vt-review-note small {
@@ -242,7 +242,7 @@
 
 .vt-sound audio {
   height: 36px;
-  color-scheme: dark;
+  color-scheme: inherit;
 }
 
 .vt-sound input::file-selector-button {
@@ -262,7 +262,7 @@
 
 .vt-sound summary {
   cursor: pointer;
-  color: #a6c9ff;
+  color: var(--vw-brand-highlight);
 }
 
 .vt-sound code {

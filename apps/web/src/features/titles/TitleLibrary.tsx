@@ -27,11 +27,11 @@ export function TitleLibrary(props: Props) {
     </Button>
     {props.outputId && canEdit(props.project.role) &&
       <span className="vt-muted">可自动生成、匹配历史或手动新建，候选支持 AI 创意改写。选定后仍需在发布前确认。</span>}
-    {open && <Workspace {...props} close={() => setOpen(false)} />}
+    {open && <TitleWorkspace {...props} close={() => setOpen(false)} />}
   </>;
 }
 
-function Workspace({ session, project, outputId, close, execute }: Props & { close: () => void }) {
+export function TitleWorkspace({ session, project, outputId, close, execute }: Props & { close: () => void }) {
   const api = useMemo(() => session.titles(project.id), [session, project.id]);
   const { message } = App.useApp();
   const [data, setData] = useState<Library>();

@@ -1,0 +1,123 @@
+/* Project-wide controls stay outside each production desk's own grid. */
+.ws-frame.vt {
+  --ws-width: 224px;
+  display: grid;
+  grid-template-columns: var(--ws-width) minmax(0, 1fr);
+  background: transparent;
+  min-height: 100dvh;
+}
+.ws-frame[data-compact=true] { --ws-width: 60px; }
+.ws-main { min-width: 0; display: flex; flex-direction: column; container: workspace / inline-size; }
+.ws-sidebar {
+  position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column;
+  min-width: 0; background: var(--vw-bg-sidebar); border-right: 1px solid var(--vw-border-subtle);
+  color: var(--vw-text-primary); font-size: 13px; line-height: 1.5;
+}
+.ws-sidebar button, .ws-bar button {
+  font: inherit; background: transparent; border: 0; cursor: pointer; color: inherit; padding: 0;
+}
+.ws-sidebar button:disabled, .ws-bar button:disabled { opacity: .52; cursor: not-allowed; }
+.ws-sidebar svg, .ws-bar svg { flex-shrink: 0; }
+.ws-head, .ws-account, .ws-bar, .ws-crumb, .ws-status, .ws-budget, .ws-online {
+  display: flex; align-items: center; gap: 10px;
+}
+.ws-head { height: 60px; flex: none; padding: 0 17px; justify-content: space-between; }
+.wb-logo { display: flex; gap: 10px; align-items: center; font-weight: 680; font-size: 16px;
+  color: var(--vw-text-primary) !important; white-space: nowrap; }
+.wb-logo i { flex: none; width: 29px; height: 29px; border-radius: 9px; display: grid; place-items: center;
+  background: linear-gradient(145deg, var(--vw-brand-highlight), var(--vw-brand-primary)); }
+.wb-logo i::before { content: ""; width: 11px; height: 13px; margin-left: 2px;
+  clip-path: polygon(0 0,100% 50%,0 100%); background: var(--vw-brand-on); }
+.ws-project { display: grid; gap: 7px; padding: 0 13px 14px; border-bottom: 1px solid var(--vw-border-subtle); }
+.ws-picker { position: relative; min-width: 0; }
+.ws-picker .ant-select { width: 100%; font-size: 13px; background: var(--vw-bg-inset); }
+.ws-sidebar .ws-new, .ws-sidebar .ws-item, .ws-icon, .ws-modes button {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  border-radius: 8px; text-decoration: none;
+}
+.ws-sidebar .ws-new { border: 1px dashed var(--vw-border-strong); color: var(--vw-text-secondary); height: 31px; gap: 5px; }
+.ws-new svg, .ws-modes svg, .ws-status svg { width: 16px; height: 16px; }
+.ws-sidebar nav { flex: 1; min-height: 0; overflow: auto; padding: 4px 10px 14px; scrollbar-width: thin; }
+.ws-sidebar h2 { margin: 0; padding: 14px 11px 6px; font-size: 11px; font-weight: 550;
+  color: var(--vw-text-muted); letter-spacing: .09em; }
+.ws-sidebar .ws-item { width: 100%; position: relative; min-height: 35px; padding: 7px 10px;
+  justify-content: flex-start; color: var(--vw-text-secondary); font-weight: 500; margin-block: 1px;
+  border: 1px solid transparent; white-space: nowrap; }
+.ws-sidebar .ws-item:not(.ws-placeholder):hover, .ws-sidebar .ws-new:hover, .ws-icon:hover {
+  background: var(--vw-bg-hover); color: var(--vw-text-primary);
+}
+.ws-sidebar .ws-item[aria-current=page] {
+  color: var(--vw-brand-highlight); background: var(--vw-brand-primary-soft);
+  border-color: var(--vw-border-active); font-weight: 640;
+}
+.ws-sidebar .ws-placeholder { color: var(--vw-text-muted); cursor: default; }
+.ws-placeholder small, .ws-count, .ws-user span {
+  margin-left: auto; background: var(--vw-bg-elevated); border-radius: 5px;
+  padding: 2px 5px; font-size: 10px; font-weight: 500; line-height: 1.4;
+}
+.ws-placeholder small {
+  color: var(--vw-text-muted);
+  background: color-mix(in srgb, var(--vw-text-muted) 12%, transparent);
+}
+.ws-count { color: var(--vw-status-warning); background: var(--vw-status-warning-bg);
+  font-size: 11px; font-weight: 700; min-width: 20px; text-align: center; border-radius: 10px; }
+.ws-foot { padding: 12px 12px 0; border-top: 1px solid var(--vw-border-subtle); }
+.ws-modes { display: flex; gap: 3px; padding: 3px; border-radius: 9px; margin-bottom: 6px;
+  background: var(--vw-bg-inset); border: 1px solid var(--vw-border-subtle); }
+.ws-modes button { flex: 1; gap: 6px; height: 27px; font-size: 12px; color: var(--vw-text-secondary); }
+.ws-modes button[aria-pressed=true] { background: var(--vw-bg-hover); color: var(--vw-brand-highlight); font-weight: 650; }
+.ws-account { margin-top: 6px; border-top: 1px solid var(--vw-border-subtle); padding: 11px 0; }
+.ws-user { display: grid; justify-items: start; gap: 2px; min-width: 0; flex: 1; }
+.ws-user strong { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ws-user span { margin-left: 0; color: var(--vw-text-secondary); }
+.ws-avatar { width: 30px; height: 30px; display: grid; place-items: center; flex: none; border-radius: 50%;
+  background: var(--vw-brand-primary-soft); color: var(--vw-brand-highlight); font-weight: 650; }
+.ws-bar { height: 46px; flex: none; gap: 14px; padding-inline: 18px 26px;
+  background: var(--vw-bg-surface); border-bottom: 1px solid var(--vw-border-subtle); }
+.ws-bar .ws-icon, .ws-sidebar .ws-icon { flex: none; width: 32px; height: 32px; color: var(--vw-text-secondary); }
+.ws-crumb { min-width: 0; color: var(--vw-text-secondary); }
+.ws-crumb span { white-space: nowrap; }
+.ws-crumb span::after { content: "/"; margin-left: 10px; color: var(--vw-text-muted); }
+.ws-crumb b { color: var(--vw-text-primary); font-weight: 580; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-status { margin-left: auto; font-size: 12px; gap: 17px; color: var(--vw-text-secondary); }
+.ws-budget, .ws-online { white-space: nowrap; gap: 7px; }
+.ws-budget b { color: var(--vw-text-primary); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ws-online { padding-left: 16px; border-left: 1px solid var(--vw-border-strong); }
+.ws-online i { width: 7px; height: 7px; border-radius: 50%; background: var(--vw-status-danger); }
+.ws-online[data-online=true] i { background: var(--vw-brand-primary); box-shadow: 0 0 0 3px var(--vw-brand-primary-soft); }
+
+[data-compact=true] .ws-sidebar :is(.wb-logo span, .ws-new span, .ws-item span, .ws-item small, h2, .ws-user) { display: none; }
+[data-compact=true] .ws-head, [data-compact=true] .ws-foot { padding-inline: 0; justify-content: center; }
+[data-compact=true] .ws-sidebar nav { padding-inline: 8px; }
+[data-compact=true] .ws-sidebar .ws-item { justify-content: center; padding-inline: 0; }
+[data-compact=true] .ws-sidebar section { padding-block: 6px; }
+[data-compact=true] .ws-sidebar section+section { border-top: 1px solid var(--vw-border-subtle); }
+[data-compact=true] .ws-project { padding-inline: 10px; }
+[data-compact=true] .ws-picker .ant-select { opacity: 0; }
+[data-compact=true] .ws-picker { display: grid; place-items: center; border-radius: 7px; background: var(--vw-bg-elevated); }
+[data-compact=true] .ws-picker:focus-within { outline: 2px solid var(--vw-brand-primary); }
+.ws-picker > svg { pointer-events: none; position: absolute; }
+[data-compact=true] .ws-foot, [data-compact=true] .ws-account { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+[data-compact=true] .ws-account { padding: 8px 0; margin: 0; }
+[data-compact=true] .ws-count { position: absolute; top: -2px; right: -1px; line-height: 13px; padding: 1px 4px;
+  min-width: 16px; font-size: 10px; background: var(--vw-status-warning); color: var(--vw-bg-sidebar); }
+@media (max-height: 845px) {
+  .ws-head { height: 48px; }
+  .ws-sidebar h2 { padding-block: 7px 3px; }
+  .ws-sidebar .ws-item { min-height: 31px; padding-block: 4px; }
+  .ws-foot { padding-top: 7px; }
+  .ws-account { padding-block: 7px; }
+  .ws-project { padding-bottom: 8px; }
+}
+@media (max-height: 480px) { .ws-sidebar { overflow: auto; } .ws-sidebar nav { flex: none; overflow: visible; } }
+@media (width < 768px) {
+  .ws-frame.vt { grid-template-columns: minmax(0, 1fr); }
+  .ws-frame > .ws-sidebar, .ws-crumb span, .ws-budget span { display: none; }
+  .ws-bar { gap: 5px; padding-inline: 8px 12px; }
+  .ws-status { gap: 8px; }
+  .ws-online { padding-left: 8px; }
+  .ws-drawer .ws-sidebar { height: 100%; }
+  .ws-drawer .ws-item { min-height: 36px; }
+  .ws-drawer .ws-sidebar h2 { padding-block: 6px 2px; }
+  .ws-drawer .ws-sidebar nav { padding-block: 0 4px; }
+}

@@ -51,7 +51,7 @@
   color: var(--vw-text-primary);
 }
 .vt-title-tags {
-  color: #92bcff;
+  color: var(--vw-brand-highlight);
 }
 .vt-title-copy {
   font-size: 15px;
@@ -77,12 +77,12 @@
 .vt-title-point {
   color: var(--vw-text-primary);
   padding: 8px 10px;
-  border-left: 2px solid #4775bd;
-  background: #131f34;
+  border-left: 2px solid var(--vw-brand-primary);
+  background: var(--vw-brand-primary-soft);
   border-radius: 0 6px 6px 0;
 }
 .vt-title-attribution {
-  color: #bad6ff;
+  color: var(--vw-brand-highlight);
 }
 .vt-title-results {
   max-height: min(200px, 32dvh);
