@@ -24,7 +24,7 @@ function gate(page: AnalysisPage, editor: boolean) {
     return "AI 未启用，请联系管理员检查服务端模型密钥和单次预留金额。";
   }
   if (page.budget.pending_by_kind.analysis) return "拆解有待核实费用，暂停新增拆解。";
-  if (page.budget.available_cents < page.reserve_cents) return "余额不足，请在「项目素材与预算」调整上限。";
+  if (page.budget.available_cents < page.reserve_cents) return "余额不足，请在「费用台账」调整上限。";
 }
 
 interface Props {
@@ -192,7 +192,7 @@ export function VideoAnalysis({ itemId, asset, session, close, decode }: Props) 
             <b>本次预留 {money(page.reserve_cents)}</b>
           </div>
           {page.budget.pending_by_kind.analysis > 0 && <span role="status">
-            请管理员在「项目素材与预算」核实 {page.budget.pending_by_kind.analysis} 笔费用。报告可单独审核。
+            请管理员在「费用台账」核实 {page.budget.pending_by_kind.analysis} 笔费用。报告可单独审核。
           </span>}
           {block && <span className="vt-muted">{block}</span>}
           <Button type="primary" disabled={!!block || busy || loading || !!issue || !!offset || !!draft}

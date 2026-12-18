@@ -33,7 +33,7 @@ interface BriefInput {
 function blocked(page: StoryPage, editor: boolean) {
   if (!editor) return "仅项目编辑和管理员可生成分镜、另存和锁稿。";
   if (page.runs.some(processing)) return "任务已进入队列，关闭后仍会继续。";
-  if (page.budget.pending_by_kind.storyboard) return "请管理员先在「项目素材与预算」核实分镜费用。";
+  if (page.budget.pending_by_kind.storyboard) return "请管理员先在「费用台账」核实分镜费用。";
   if (!page.configured || page.provider !== "swanyo" || !page.model || page.reserve_cents <= 0) {
     return "AI 分镜未启用，请检查服务端配置和分镜预留金额。";
   }
@@ -150,7 +150,7 @@ export function Storyboard({ ref, session, analysisId, referenceVersionId, repor
   }
 
   const notice = !project.claims.length ? "请先补充项目卖点。" :
-    !pool.length ? "请在「项目素材与预算」上传参考原片以外的自有或授权可编辑素材。" :
+    !pool.length ? "请在「素材库」上传参考原片以外的自有或授权可编辑素材。" :
     chosen.length !== form.assets.length ? "所选素材已变化，请重新选择。" :
     !brief.audience || !brief.language || !brief.duration_sec || !chosen.length ?
       "请填写受众、语言和时长，至少选择一条授权素材。" :

@@ -1,22 +1,4 @@
 .vt, .vt-drawer {
-  --vw-bg-canvas: #0b0d12;
-  --vw-bg-surface: #13161f;
-  --vw-bg-elevated: #1a1f2c;
-  --vw-bg-hover: #232a3b;
-  --vw-border-subtle: #242a38;
-  --vw-border-strong: #343d52;
-  --vw-text-primary: #f3f5f9;
-  --vw-text-secondary: #9ca3b5;
-  --vw-text-muted: #646e85;
-  --vw-brand-primary: #3b82f6;
-  --vw-brand-primary-soft: #172540;
-  --vw-brand-violet: #8b5cf6;
-  --vw-status-success: #22c55e;
-  --vw-status-success-bg: #0f2a1d;
-  --vw-status-warning: #f59e0b;
-  --vw-status-warning-bg: #2d220d;
-  --vw-status-danger: #ef4444;
-  --vw-status-danger-bg: #2f1418;
   color: var(--vw-text-primary);
   font: 13px/1.5 system-ui, "PingFang SC", "Noto Sans SC", sans-serif;
 }
@@ -25,27 +7,14 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--vw-bg-canvas);
+  background: transparent;
 }
 
 .vt :is(h1, h2, h3, p), .vt-drawer :is(h3, p) {
   margin: 0;
 }
 
-/* ==================== 56px 极简 Studio 顶栏 ==================== */
-.vt-studio-header {
-  min-height: 56px;
-  background: var(--vw-bg-surface);
-  border-bottom: 1px solid var(--vw-border-subtle);
-  padding: 8px 20px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-}
-
-.vt-studio-left, .vt-studio-right, .vt-inline, .vt-row {
+.vt-inline, .vt-row {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -57,66 +26,6 @@
 
 .vt-row {
   justify-content: space-between;
-}
-
-.vt-back-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 10px;
-  background: var(--vw-bg-elevated);
-  border: 1px solid var(--vw-border-strong);
-  color: var(--vw-text-primary);
-  font-size: 12px;
-  font-weight: 500;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: border-color .18s, background .18s;
-}
-
-.vt-back-btn:hover {
-  border-color: var(--vw-brand-primary);
-  background: var(--vw-bg-hover);
-  color: var(--vw-text-primary);
-}
-
-.vt-seg {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--vw-bg-canvas);
-  border: 1px solid var(--vw-border-subtle);
-}
-
-.vt-seg a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border-radius: 6px;
-  color: var(--vw-text-secondary);
-  font-size: 12px;
-  font-weight: 500;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: color .18s, background .18s;
-}
-
-.vt-seg a:hover {
-  color: var(--vw-text-primary);
-}
-
-.vt-seg a[aria-current="page"] {
-  background: var(--vw-brand-primary);
-  color: var(--vw-text-primary);
-  font-weight: 600;
-}
-
-.vt-project-select {
-  width: 224px;
 }
 
 .vt-money {
@@ -324,7 +233,7 @@
   border-radius: 4px;
   font-size: 11px;
   color: var(--vw-text-primary);
-  background: #0b0d12cc;
+  background: var(--vw-overlay);
 }
 
 .vt-thumb input[type="checkbox"] {
@@ -403,7 +312,7 @@
   border-radius: 14px;
   background: var(--vw-bg-surface);
   border: 2px solid var(--vw-brand-primary);
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 32px var(--vw-shadow);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -459,7 +368,7 @@
 
 .vt-cinema-card.after {
   border-color: var(--vw-brand-primary);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 8px 28px var(--vw-shadow);
 }
 
 .vt-cinema-frame {
@@ -720,8 +629,5 @@
 @media (max-width: 720px) {
   .vt-dual-stage, .vt-choices, .vt-preview, .vt-strip.cols-3, .vt-strip.cols-4 {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .vt-project-select {
-    width: 100%;
   }
 }

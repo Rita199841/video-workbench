@@ -28,11 +28,11 @@ export function PublishCenter({ disabled, ...props }: Props) {
     <Button size="small" disabled={disabled} onClick={() => setOpen(true)}>
       {props.candidateId ? "用此标题建计划" : "发布中心"}
     </Button>
-    {open && <Workspace {...props} close={() => setOpen(false)} />}
+    {open && <PublishWorkspace {...props} close={() => setOpen(false)} />}
   </>;
 }
 
-function Workspace({ project, session, candidateId, close }: Omit<Props, "disabled"> & { close: () => void }) {
+export function PublishWorkspace({ project, session, candidateId, close }: Omit<Props, "disabled"> & { close: () => void }) {
   const api = useMemo(() => session.publishing(project.id), [session, project.id]);
   const editor = canEdit(project.role);
   const { message } = App.useApp();

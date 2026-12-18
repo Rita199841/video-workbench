@@ -104,9 +104,10 @@ interface Props {
   session: LiveSession;
   story: StoryRun;
   script: StoryVersion;
+  initialRenderId?: string;
 }
 
-export function HypitRender({ session, story, script }: Props) {
+export function HypitRender({ session, story, script, initialRenderId }: Props) {
   const { project, busy, execute } = useVideoTools();
   const editor = canEdit(project.role);
   const locked = story.status === "confirmed" && story.project_id === project.id &&
@@ -114,12 +115,12 @@ export function HypitRender({ session, story, script }: Props) {
   const [page, setPage] = useState<RenderPage>();
   const [offset, setOffset] = useState(0);
   const [refresh, setRefresh] = useState(0);
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = useState(initialRenderId);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [submissionError, setSubmissionError] = useState("");
   const key = useRef<{ value: string; signature: string } | undefined>(undefined);
-  const locate = useRef<string | undefined>(undefined);
+  const locate = useRef(initialRenderId);
   const runs = page?.runs ?? [];
   const run = runs.find(r => r.id === selected) ?? runs[0];
   const active = runs.some(processing);

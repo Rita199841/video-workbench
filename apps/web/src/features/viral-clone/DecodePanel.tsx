@@ -178,7 +178,7 @@ export function DecodePanel({ session, itemId, asset, video, initial, evidence, 
           {run.segments.map(s => <section key={s.slot} className="vt-box dark">
             <div className="vt-row">
               <b>{s.slot} · {s.role} / {s.category_code}</b>
-              <Tag color={!s.mix_ok ? "orange" : s.substitute ? "blue" : "green"}>
+              <Tag color={!s.mix_ok ? "orange" : s.substitute ? "processing" : "green"}>
                 {!s.mix_ok ? "缺料" : s.substitute ? "替代 · " + s.substitute : "可匹配"}
               </Tag>
               <Button disabled={!ready} size="small" onClick={() => seek(s.start_ms)}>

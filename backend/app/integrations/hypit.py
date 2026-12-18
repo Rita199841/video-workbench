@@ -14,6 +14,7 @@ from uuid import UUID
 from zipfile import ZipFile
 
 from app.core.config import get_settings
+from app.integrations.caption_style import CaptionStyle
 from app.integrations.hypit_audio import FPS, RATE, AudioPlan, frame_at, prepare, verify_mix
 
 DEFAULT_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -89,10 +90,54 @@ def _wrap_word(word: str, size: int) -> str:
     return r"\N".join(lines)
 
 
-def _caption(directory: Path, ffmpeg: str, number: int, text: str) -> None:
-    # Only generated file names enter SVML. Caption content is rendered as data.
-    text = " ".join(_wrap_word(word, 46) for word in text.split())
-    width, height, size, margins = 720, 1280, 46, "2,70,70,265"
+def _place(directory: Path, inputs: tuple[str, ...], layout: CaptionStyle) -> str:
+    # Measure actual glyphs including the outline and shadow, independent of OS font metrics.
+    info = _run(
+        directory,
+        *inputs,
+        "-vf",
+        "ass=caption.ass:alpha=1,alphaextract,bbox=min_val=1,metadata=print:file=-",
+        "-frames:v",
+        "1",
+        "-f",
+        "null",
+        "-",
+    )
+    bounds = {}
+    for line in info.splitlines():
+        if line.startswith("lavfi.bbox."):
+            key, value = line.removeprefix("lavfi.bbox.").split("=", 1)
+            bounds[key] = int(value)
+    if not bounds:
+        raise ValueError("字幕没有可显示的文字。")
+    x, y = bounds["x1"], bounds["y1"]
+    w, h = bounds["w"], bounds["h"]
+    if x == 0 or y == 0 or x + w == 1440 or y + h == 3072:
+        raise ValueError("字幕超出排版范围。请缩短文字或减小字号。")
+    # Maintain 24 px of clearance. Scale only if moving alone cannot fit the whole block.
+    ratio = min(1, 672 / w, 1232 / h)
+    width, height = max(1, int(w * ratio)), max(1, int(h * ratio))
+    left = max(24, min(layout.x - width // 2, 696 - width))
+    top = max(24, min(layout.y - height // 2, 1256 - height))
+    return (
+        f",crop={w}:{h}:{x}:{y},scale={width}:{height},"
+        f"pad=720:1280:{left}:{top}:color=black@0,setsar=1"
+    )
+
+
+def _caption(
+    directory: Path, ffmpeg: str, number: int, text: str, caption_style: dict | None = None
+) -> None:
+    # Rasterize user text locally as data. SVML references only generated filenames.
+    words = text.replace("\x00", "\ufffd").split()
+    layout = CaptionStyle.model_validate(caption_style) if caption_style is not None else None
+    if layout:
+        # Extra room to measure wrapped lines before placing them on the final canvas.
+        width, height, size, margins = 1440, 3072, layout.font_size, "5,430,430,0"
+        text = " ".join(_wrap_word(word, size) for word in words)
+    else:
+        width, height, size, margins = 720, 1280, 46, "2,70,70,265"
+        text = " ".join(_wrap_word(word, size) for word in words)
     font = "Hiragino Sans GB" if sys.platform == "darwin" else "Noto Sans CJK SC"
     style = (
         f"[Script Info]\nScriptType: v4.00+\nPlayResX: {width}\nPlayResY: {height}\nWrapStyle: 0\n"
@@ -116,11 +161,12 @@ def _caption(directory: Path, ffmpeg: str, number: int, text: str) -> None:
         "-i",
         f"color=black@0:s={width}x{height},format=rgba",
     )
+    placement = _place(directory, inputs, layout) if layout else ""
     _run(
         directory,
         *inputs,
         "-vf",
-        "ass=caption.ass:alpha=1",
+        "ass=caption.ass:alpha=1" + placement,
         "-frames:v",
         "1",
         "-update",
@@ -188,6 +234,10 @@ def _require_video_span(directory: Path, ffprobe: str, path: str, required_ms: i
         raise InvalidVideoSpan("素材画面时长不足以覆盖分镜。")
 
 
+def _media_id(shot: dict) -> str:
+    return str(shot.get("picture_id") or shot["asset_version_id"])
+
+
 def _compile(
     directory: Path,
     shots: list[dict],
@@ -200,13 +250,19 @@ def _compile(
     media, windows, picture, captions = [], [], [], []
     # All shots start at the beginning of their source. Check the longest use once.
     required_ms: dict[str, int] = {}
+    start = 0
     for shot in shots:
-        key = str(shot["asset_version_id"])
-        required_ms[key] = max(required_ms.get(key, 0), shot["duration_ms"])
+        key = _media_id(shot)
+        end = start + shot["duration_ms"]
+        needed = shot["duration_ms"]
+        if shot.get("picture_id"):
+            needed = (frame_at(end) - frame_at(start)) * 1000 // FPS
+        required_ms[key] = max(required_ms.get(key, 0), needed)
+        start = end
     sources: dict[str, int] = {}
     elapsed_ms = frame = 0
     for i, shot in enumerate(shots):
-        key = str(shot["asset_version_id"])
+        key = _media_id(shot)
         if key not in sources:
             index = len(sources)
             sources[key] = index
@@ -229,7 +285,7 @@ def _compile(
         )
         title = shot["subtitle"].strip()
         if title and not audio:
-            _caption(directory, ffmpeg, i, title)
+            _caption(directory, ffmpeg, i, title, shot.get("caption_style"))
             media.append(f'<asset:Image id="title-{i}" src="./assets/title-{i}.png"/>')
             captions.append(
                 f'<visual:Clip id="sub-{i}" image={{title-{i}}} extent={{size}} '
@@ -254,7 +310,10 @@ def _compile(
             )
             film_audio.append(f"<film:Track source={{{name}-track.audio}}/>")
         for i, cue in enumerate(audio.words):
-            _caption(directory, ffmpeg, i, cue.text)
+            if layout := shots[cue.shot_number - 1].get("caption_style"):
+                _caption(directory, ffmpeg, i, cue.text, layout)
+            else:
+                _caption(directory, ffmpeg, i, cue.text)
             media.append(f'<asset:Image id="title-{i}" src="./assets/title-{i}.png"/>')
             windows.append(
                 f'<time:Window id="word-{i}" from="{frame_at(cue.start_ms)}f" '
@@ -325,9 +384,10 @@ def _compile(
     mapping = [
         {
             "asset_version_id": str(s["asset_version_id"]),
-            "src": f"./assets/video-{sources[str(s['asset_version_id'])]}.mp4",
+            "src": f"./assets/video-{sources[_media_id(s)]}.mp4",
             "duration_ms": s["duration_ms"],
             "subtitle": s["subtitle"],
+            **{k: s[k] for k in ("caption_style", "picture_id", "picture_sha256") if k in s},
         }
         for s in shots
     ]
@@ -480,7 +540,7 @@ def _decode(directory: Path, ffmpeg: str, frames: int, *, voiced: bool) -> None:
 
 def _package(directory: Path, shots: list[dict], audio: AudioPlan | None) -> None:
     names = ["main.svml", "main.svrun", "look.svs", "package.json", "shots.json"]
-    count = len({str(s["asset_version_id"]) for s in shots})
+    count = len({_media_id(s) for s in shots})
     names.extend(f"assets/video-{i}.mp4" for i in range(count))
     if audio:
         names.extend(["audio.json", "assets/narration.wav", "assets/score.wav"])
@@ -507,7 +567,7 @@ def render(
     if not 1 <= len(shots) <= 60:
         raise ValueError("镜头数量超出范围。")
     for shot in shots:
-        key = str(shot["asset_version_id"])
+        key = _media_id(shot)
         if (
             str(UUID(key)) != key
             or shot.get("mode") != "real_clip"

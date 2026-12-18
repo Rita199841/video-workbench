@@ -427,6 +427,31 @@ class RenderReview(Identity, Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class RenderEdit(Identity, Base):
+    """Append-only timeline proposal. Only the sample worker updates status and receipt."""
+
+    __tablename__ = "render_edits"
+    __table_args__ = (
+        UniqueConstraint("render_id", "request_key", name="uq_render_edit_request"),
+        ForeignKeyConstraint(
+            ["render_id", "output_version_id"],
+            ["render_runs.id", "render_runs.output_version_id"],
+            name="fk_edit_render_output",
+        ),
+        CheckConstraint("status IN ('queued','running','ready','failed')", name="ck_edit_status"),
+    )
+    render_id: Mapped[UUID]
+    output_version_id: Mapped[UUID]
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    comment_id: Mapped[UUID] = mapped_column(ForeignKey("render_reviews.id"))
+    request_key: Mapped[UUID]
+    payload: Mapped[dict] = mapped_column(JSON)
+    status: Mapped[str]
+    sample: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class TitleBatch(Identity, Base):
     """Idempotent project import. The original CSV never leaves the request."""
 

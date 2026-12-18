@@ -5,11 +5,13 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import "antd/dist/reset.css";
+import { paletteStyles } from "../features/workbench/palette";
+import { themeKey } from "../features/workbench/shell";
 import "./styles.css";
 import "./tools/tools.css";
 import "../features/workbench/workbench.css";
 
-const toolIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#3b82f6"/><path d="M12 8v16l13-8z" fill="white"/></svg>';
+const toolIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#34d399"/><path d="M12 8v16l13-8z" fill="#042318"/></svg>';
 
 
 async function checkHealth() {
@@ -36,7 +38,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   await connection();
   const online = await checkHealth();
   return (
-    <html lang="zh-CN">
+    <html lang="zh-CN" data-theme="dark" suppressHydrationWarning>
+      <head>
+        <style>{paletteStyles}</style>
+        <script dangerouslySetInnerHTML={{ __html:
+          `try{if(localStorage.getItem("${themeKey}")==="light")document.documentElement.dataset.theme="light"}catch{}`
+        }}/>
+      </head>
       <body data-api-status={online ? "ok" : "unavailable"}>
         <AntdRegistry>
           <VideoToolsProvider online={online} apiOrigin={process.env.VIDEO_TOOLS_API_ORIGIN ?? ""}>

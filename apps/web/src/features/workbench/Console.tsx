@@ -109,7 +109,7 @@ export function Console() {
   const initialChoiceMissing = choice.startsWith("r-") && !sources.some(r => r.id === choice.slice(2));
   const current = detail?.steps.find(s => !["completed","skipped"].includes(s.status));
   const ref = project.assets.find(a => a.versionId === ctx?.source?.asset_version_id && a.scope === "reference_only");
-  const production = projectUrl("/tools/viral-clone", pid) + (ref ? "&refAssetId=" + ref.id : "");
+  const production = projectUrl(ctx?.track === "a" ? "/tools/local-mix" : ctx?.track === "b" ? "/tools/viral-clone" : "/tools/research", pid) + (ref ? "&refAssetId=" + ref.id : "");
   const options = project.assets.filter(a => track !== "b" || a.scope === "reference_only");
   function page(next:number) { setOffset(next); setSelected(""); setDetail(undefined); }
   const disabled = busy || loading;

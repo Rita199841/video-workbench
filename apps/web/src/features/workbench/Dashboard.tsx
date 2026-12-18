@@ -52,9 +52,9 @@ function Costs({ api }: { api: Workbench }) {
   </section>;
 }
 
-function Status({ title, mark, values }: {title:string; mark:string; values:[string,number][]}) {
+function Status({ title, mark, values, href }: {href?:string; title:string; mark:string; values:[string,number][]}) {
   return <section className="wb-panel">
-    <div className="wb-group"><span className="wb-mark">{mark}</span><h2>{title}</h2></div>
+    <div className="wb-group"><span className="wb-mark">{mark}</span><h2>{href ? <Link className="wb-link" href={href}>{title} ↗</Link> : title}</h2></div>
     <dl className="wb-stats">{values.map(([name,n]) => <div key={name}><dt>{name}</dt><dd>{n ?? 0}</dd></div>)}</dl>
   </section>;
 }
@@ -80,13 +80,13 @@ export function Dashboard() {
       <div><p className="wb-kicker">项目总览</p><h1>{project.name}</h1></div>
       <div className="wb-group">
         <Button onClick={() => execute(async () => true)} loading={busy}>刷新</Button>
-        <Link className="wb-link" href={projectUrl("/tools/viral-clone",project.id)}>进入生产工作区 ↗</Link>
+        <Link className="wb-link" href={projectUrl("/tools/research",project.id)}>打开爆款参考池 ↗</Link>
         <Link className="wb-link primary" href={projectUrl("/orchestrator",project.id)}>主 Agent 编排台 →</Link>
       </div>
     </div>
     {error ? <Alert title={error} type="error"/> : a && b && pub ? <div className="wb-tracks">
-      <Status title="本地素材混剪" mark="A" values={[["待分流",a.preflights.awaiting_route],["缺素材",a.preflights.needs_material],["待审核",a.mixes.waiting_review],["已选片",a.selected]]}/>
-      <Status title="爆款视频复刻" mark="B" values={[["已分析",b.analysis.confirmed],["已锁稿",b.storyboards.confirmed],["待审核",b.renders.waiting_review],["已选片",b.selected]]}/>
+      <Status title="本地素材混剪" mark="A" href={projectUrl("/tools/local-mix",project.id)} values={[["待分流",a.preflights.awaiting_route],["缺素材",a.preflights.needs_material],["待审核",a.mixes.waiting_review],["已选片",a.selected]]}/>
+      <Status title="爆款视频复刻" mark="B" href={projectUrl("/tools/viral-clone",project.id)} values={[["已分析",b.analysis.confirmed],["已锁稿",b.storyboards.confirmed],["待审核",b.renders.waiting_review],["已选片",b.selected]]}/>
       <Status title="发布中心" mark="↗" values={[["全部计划",total(pub.plans)],["草稿",pub.plans.draft],["已确认",pub.plans.confirmed],["需核实",pub.attempts.needs_review]]}/>
     </div> : <Skeleton active/>}
     <div className="wb-overview">

@@ -180,7 +180,7 @@ function Editor({ session, run, library, page, saved, onDirty, cancel, revision 
           return <section key={row.slot} className={"vt-box " + (focus === i ? "accent" : "dark")}>
             <div className="vt-row">
               <strong>{s.slot} · {s.role} · {s.start_ms / 1000}–{s.end_ms / 1000}s · {row.frames} 帧</strong>
-              <Tag color={s.substitute ? "orange" : "blue"}>{s.substitute ?
+              <Tag color={s.substitute ? "orange" : "processing"}>{s.substitute ?
                 s.category_code + " → " + row.category_code + " 替代" : row.category_code}</Tag>
             </div>
             {fixes.filter(e => e.shot_number === row.slot).map(e =>
@@ -282,7 +282,7 @@ function Preview({ session, run, library, mix, historical, canRevise, update, re
     <aside className="vt-stack vt-mix-monitor">
       <div className="vt-row">
         <strong>成片预览 · v{mix.version}</strong>
-        <Tag color={mix.status === "failed" ? "red" : "blue"}>{mixStatus(mix)}</Tag>
+        <Tag color={mix.status === "failed" ? "red" : "processing"}>{mixStatus(mix)}</Tag>
       </div>
       {verified ? <Player key={mix.output_version_id} session={session} source={{ mix }} cue={cue} observe={observe} /> :
         mix.status === "failed" || ready ? <Alert type="error" showIcon title={mix.error || "逐段帧数不符，无法预览。"} /> :

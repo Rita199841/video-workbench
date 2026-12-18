@@ -23,7 +23,7 @@
   color: var(--vw-text-secondary);
 }
 .pub-window input[type="datetime-local"] {
-  color-scheme: dark;
+  color-scheme: inherit;
 }
 .pub-window :is(.vt-inline, .ant-select, .ant-select-selection-item, .ant-input, .vt-row > *) {
   min-width: 0;
@@ -65,7 +65,7 @@
   border-radius: 10px;
   overflow: hidden;
   min-height: 124px;
-  background: #080b10;
+  background: var(--vw-video);
 }
 .pub-player video {
   display: block;
@@ -76,7 +76,7 @@
   font-size: 15px;
 }
 .pub-tags {
-  color: #92bcff;
+  color: var(--vw-brand-highlight);
 }
 .pub-warning {
   color: var(--vw-status-warning);

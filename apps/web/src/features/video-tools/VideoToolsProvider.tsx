@@ -1,18 +1,19 @@
 "use client";
 
-import { Alert, App, Button, ConfigProvider, Select, Skeleton, theme } from "antd";
-import Link from "next/link";
+import { Alert, App, Button, ConfigProvider, Skeleton, theme } from "antd";
+import { WorkspaceShell } from "../workbench/WorkspaceShell";
+import { designTokens, palette } from "../workbench/palette";
+import { canConfigure, readPreference, remember, themeKey, themeValue, type Mode, type Panel } from "../workbench/shell";
 import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { TitleLibrary } from "../titles/TitleLibrary";
-import { PublishCenter } from "../publish/PublishCenter";
-import { canEdit, money } from "./host-adapter";
+import { TitleWorkspace } from "../titles/TitleLibrary";
+import { PublishWorkspace } from "../publish/PublishCenter";
 import type { LiveSession } from "./live-host";
 import { ProjectAccess, SignIn } from "./ProjectAccess";
 import { QuickCreateProjectModal } from "./QuickCreateProjectModal";
 import { ResultPreviewDrawer } from "./ResultPreviewDrawer";
-import { activeProject, navigation, projectUrl, signOut } from "../workbench/api";
+import { activeProject, projectUrl, signOut } from "../workbench/api";
 import type { Project, Run, VideoToolsHost, WorkspaceData } from "./types";
 
 interface Context {
@@ -35,52 +36,58 @@ export function useVideoTools() {
   return context;
 }
 
-const roles = { editor: "项目编辑", admin: "管理员", member: "项目成员" };
 type Props = { online: boolean; apiOrigin: string; children: ReactNode };
 
 export function VideoToolsProvider(props: Props) {
   const [session, setSession] = useState<LiveSession>();
   const pathname = usePathname();
+  const [mode, setMode] = useState<Mode>("dark");
+  useEffect(() => {
+    const sync = () => {
+      const value = themeValue(readPreference(themeKey));
+      document.documentElement.dataset.theme = value;
+      setMode(value);
+    };
+    sync();
+    const listen = (e: StorageEvent) => { if (!e.key || e.key === themeKey) sync(); };
+    window.addEventListener("storage", listen);
+    return () => window.removeEventListener("storage", listen);
+  }, []);
+  function changeMode(value: Mode) {
+    document.documentElement.dataset.theme = value;
+    remember(themeKey, value);
+    setMode(value);
+  }
   if (pathname === "/tools/element-swap") return props.children;
   return (
-    <ConfigProvider
-      theme={{
-        algorithm: theme.darkAlgorithm,
-        token: {
-          colorPrimary: "#3B82F6",
-          colorBgBase: "#0B0D12",
-          colorBgContainer: "#13161F",
-          colorBgElevated: "#1A1F2C",
-          colorBorder: "#343D52",
-          colorBorderSecondary: "#242A38",
-          colorText: "#F3F5F9",
-          colorTextSecondary: "#9CA3B5",
-          colorSuccess: "#22C55E",
-          colorWarning: "#F59E0B",
-          colorError: "#EF4444",
-          fontFamily: "inherit",
-          borderRadius: 10,
-          controlHeight: 34,
-        },
-      }}
-    >
+    <ConfigProvider theme={{
+      algorithm: mode === "dark" ? theme.darkAlgorithm : theme.defaultAlgorithm,
+      token: designTokens(mode),
+      components: {
+        Button: { primaryColor: palette[mode]["brand-on"], primaryShadow: "none" },
+        Select: { optionSelectedBg: palette[mode]["brand-primary-soft"] },
+      },
+    }}>
       <App>
         <Suspense fallback={<main className="vt-empty-wrap"><Skeleton active /></main>}>
           {!session
             ? <SignIn origin={props.apiOrigin} online={props.online} onLogin={setSession} />
-            : <ToolsShell {...props} session={session} clearSession={() => setSession(undefined)} />}
+            : <ToolsShell {...props} mode={mode} changeMode={changeMode} session={session} clearSession={() => setSession(undefined)} />}
         </Suspense>
       </App>
     </ConfigProvider>
   );
 }
 
-function ToolsShell({ online, children, session, clearSession }: Props & {
+function ToolsShell({ online, children, session, clearSession, mode, changeMode }: Props & {
+  mode: Mode; changeMode: (value: Mode) => void;
   session: LiveSession; clearSession: () => void;
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const tool = "viral-clone";
+  const [panel, open] = useState<Panel>();
+  const close = () => open(undefined);
   const [logoutError, setLogoutError] = useState("");
   const projectId = params.get("projectId");
   const host = session.host;
@@ -124,60 +131,35 @@ function ToolsShell({ online, children, session, clearSession }: Props & {
   const results = runs.filter(run => run.status === "completed");
   const current = results.find(run => run.id === previewId);
 
-
   function choose(id: string) {
+    close();
     setPreviewId(undefined);
     window.history.replaceState(null, "", projectUrl(pathname, id));
   }
 
-  return (
-    <div className="vt">
-      <header className="wb-bar">
-        <div className="wb-inner wb-row">
-          <div className="wb-group">
-            <Link className="wb-logo" href={project ? projectUrl("/", project.id) : "/"}><i />视频工作台</Link>
-            <span className="wb-divider" />
-            <Select id="vt-project" aria-label="所属项目" className="wb-selector" placeholder="选择项目"
-              value={project?.id} loading={!data} disabled={busy} onChange={choose}
-              options={data?.projects.map(item => ({ value: item.id, label: item.name }))} />
-            <QuickCreateProjectModal live busy={busy} compact create={async data => {
-              const created = await execute(() => host.createProject(data));
-              if (created) choose(created.id);
-              return Boolean(created);
-            }} />
-          </div>
-          <div className="wb-group">
-            {project && <><span className="wb-muted">可用预算 <strong>{money(project.availableCents)}</strong></span>
-            <span className="wb-divider" /></>}
-            <span className="wb-person" title={online ? "API 已连接" : "API 暂不可达"}>
-              <i className={online ? "ok" : ""} />{session.username}
-            </span>
-            {project && <span className="wb-tag">{roles[project.role]}</span>}
-            <Button type="text" size="small" disabled={busy} onClick={async () => {
-              if (locked.current) return;
-              locked.current = true;
-              setBusy(true);
-              const error = await signOut(session.logout, clearSession);
-              if (error) { setLogoutError(error); setBusy(false); locked.current = false; }
-            }}>退出登录</Button>
-          </div>
-        </div>
-        {project && <div className="wb-inner wb-row wb-tabs" key={project.id}>
-          <nav aria-label="工作区">
-            {navigation.map(([path, name]) => <Link key={path} aria-current={pathname === path ? "page" : undefined}
-              href={projectUrl(path, project.id)}>{name}</Link>)}
-            <TitleLibrary project={project} session={session} disabled={busy} execute={execute} />
-            <PublishCenter project={project} session={session} disabled={busy} />
-          </nav>
-          <div className="wb-group">
-            <ProjectAccess project={project} session={session} busy={busy} execute={execute} />
-            {canEdit(project.role) && <QuickCreateProjectModal current={project} live busy={busy}
-              create={async data => Boolean(await execute(() => session.updateProject(project.id, data)))} />}
-          </div>
-        </div>}
-      </header>
-      {logoutError && <Alert type="error" role="alert" title={logoutError} showIcon />}
+  async function logout() {
+    if (locked.current) return;
+    locked.current = true;
+    setBusy(true);
+    const error = await signOut(session.logout, clearSession);
+    if (error) {
+      setLogoutError(error);
+      setBusy(false);
+      locked.current = false;
+    }
+  }
 
+  return (
+    <WorkspaceShell project={project} projects={data?.projects} pathname={pathname} session={session}
+      busy={busy} online={online} mode={mode} changeMode={changeMode} choose={choose} open={open} logout={logout}>
+      {logoutError && <Alert type="error" role="alert" title={logoutError} showIcon
+        action={<Button size="small" disabled={busy} onClick={logout}>重试退出</Button>} />}
+      {panel === "create" && <QuickCreateProjectModal live busy={busy} close={close} create={async input => {
+        const created = await execute(() => host.createProject(input));
+        if (created) choose(created.id);
+        return Boolean(created);
+      }} />}
+      {project && <ProjectPanels key={project.id} {...{ project, session, busy, panel, close, execute }}/>}
       {loadError ? (
         <main className="vt-empty-wrap" role="alert">项目加载失败，请检查服务或重新登录。<Button disabled={busy} onClick={()=>execute(async()=>true)}>重试</Button></main>
       ) : !data ? (
@@ -192,9 +174,22 @@ function ToolsShell({ online, children, session, clearSession }: Props & {
       ) : (
         <main className="vt-empty-wrap">
           <h2>{data.projects.length ? "请选择所属项目" : "创建第一个项目"}</h2>
-          <p className="vt-muted">{data.projects.length ? "当前项目不可用，请从顶栏重新选择。" : "点击顶栏的 + 新建项目，或联系管理员加入已有项目。"}</p>
+          <p className="vt-muted">{data.projects.length ? "当前项目不可用，请打开侧栏重新选择。" : "在侧栏选择「新建项目」，或联系管理员加入已有项目。"}</p>
         </main>
       )}
-    </div>
+    </WorkspaceShell>
   );
+}
+
+function ProjectPanels({ project, session, busy, panel, close, execute }: Pick<Context,
+  "project" | "session" | "busy" | "execute"> & { panel?: Panel; close: () => void }) {
+  const common = { project, session, close };
+  if (panel === "titles") return <TitleWorkspace {...common} disabled={busy} execute={execute}/>;
+  if (panel === "publish") return <PublishWorkspace {...common}/>;
+  if (panel === "assets" || panel === "ledger")
+    return <ProjectAccess {...common} section={panel} busy={busy} execute={execute}/>;
+  if (panel === "configure" && canConfigure(project.role))
+    return <QuickCreateProjectModal current={project} live busy={busy} close={close}
+      create={async input => Boolean(await execute(() => session.updateProject(project.id, input)))} />;
+  return null;
 }

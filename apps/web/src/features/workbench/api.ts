@@ -1,9 +1,18 @@
 import type { Source } from "../video-tools/live-host";
 import type { Project, Role } from "../video-tools/types";
 
-export const navigation = [
-  ["/", "项目总览"], ["/orchestrator", "主 Agent 编排台"], ["/tools/viral-clone", "A/B 线生产"],
+export const routeGroups = [
+  { name: "总控", items: [
+    ["/", "项目总览", "home"], ["/orchestrator", "主 Agent 编排台", "agent"],
+  ] },
+  { name: "内容生产", items: [
+    ["/tools/research", "爆款参考池", "research"],
+    ["/tools/local-mix", "A · 本地素材混剪", "mix"],
+    ["/tools/viral-clone", "B · 爆款视频复刻", "clone"],
+  ] },
 ] as const;
+type Route = typeof routeGroups[number]["items"][number];
+export const navigation = routeGroups.flatMap<Route>(group => group.items);
 
 export function activeProject(projects: Project[], id: string | null, hasReference: boolean) {
   return id || hasReference ? projects.find(p => p.id === id) : projects[0];
@@ -133,7 +142,7 @@ export function workbenchApi(projectId: string, call: Call) {
     },
     skills: () => call<Skill[]>("/harness/skills"),
     sources: (offset = 0) => call<Source[]>(base + "/research-items?limit=100&offset=" + offset),
-    list: (offset = 0) => call<Run[]>(runs + "?limit=50&offset=" + offset),
+    list: (offset = 0, signal?: AbortSignal) => call<Run[]>(runs + "?limit=50&offset=" + offset, signal ? {signal} : undefined),
     detail: (id: string) => call<Detail>(runs + "/" + id),
     create: (body: object) => post("", body),
     advance: (id: string) => post("/" + id + "/advance", {}),

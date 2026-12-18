@@ -19,13 +19,13 @@ from sqlalchemy.orm import Session
 from app import assets, research
 from app.auth import DB, Account, log_event, membership, require_editor
 from app.core.config import PROJECT_ROOT, get_settings
-from app.harness import paid, render_audio, storyboard
+from app.harness import edit_plan, paid, render_audio, storyboard
 from app.harness.analysis_schema import Approval, Input, Timestamp
 from app.harness.story_schema import Plan
 from app.integrations import hypit
 from app.integrations.storage import StorageAdapter
 from app.media_response import PRIVATE, checked_copy, media_response
-from app.models import AssetVersion, Member, RenderReview, RenderRun, StoryboardRun, now
+from app.models import AssetVersion, Member, RenderEdit, RenderReview, RenderRun, StoryboardRun, now
 
 router = APIRouter(tags=["hypit-render"])
 PATH = "/storyboards/{run_id}/renders"
@@ -115,9 +115,11 @@ def _snapshot(
     base: RenderRun | None = None,
     patch: dict | None = None,
     soundtrack: dict | None = None,
+    draft: RenderEdit | None = None,
 ) -> dict:
     fixed = storyboard.locked_version(db, parent, version)
     shots = fixed.shots
+    styles, pictures = {}, {}
     if base:
         if (
             not patch
@@ -138,11 +140,8 @@ def _snapshot(
         ):
             raise HTTPException(422, "请选择当前版的时间点批注。")
         idx = comment.shot_number - 1
-        shots = list(base.inputs["shots"])
-        changed = dict(
-            shots[idx], subtitle=patch["subtitle"], asset_version_id=patch["asset_version_id"]
-        )
-        original = shots[idx]
+        shots, styles, pictures = edit_plan.resolve(db, base, patch, idx, draft)
+        original, changed = base.inputs["shots"][idx], shots[idx]
         if soundtrack and original["subtitle"] != changed["subtitle"]:
             # A voiced revision explicitly replaces this shot's spoken line as well.
             changed["voiceover"] = changed["subtitle"]
@@ -160,17 +159,18 @@ def _snapshot(
         if key not in sources:
             _, clip = assets.preview_version(db, UUID(key))
             sources[key] = {"sha256": clip.sha256, "bytes": clip.size_bytes}
-    if base and (
-        original["subtitle"].split() == changed["subtitle"].split()
-        and base.inputs["sources"][original["asset_version_id"]]["sha256"]
-        == sources[changed["asset_version_id"]]["sha256"]
-    ):
-        raise HTTPException(422, "字幕及画面素材未发生实质变化。")
+    for index, receipt in pictures.items():
+        if sources[shots[int(index)]["asset_version_id"]]["sha256"] != receipt["source_sha256"]:
+            raise HTTPException(409, "样片对应的原片已变化。")
+    if base:
+        edit_plan.check_change(base, idx, shots, sources, styles, patch, draft)
     return {
         "spec": "hypit-voiced@1" if soundtrack else "hypit-silent@1",
         **({"soundtrack": soundtrack} if soundtrack else {}),
         "analysis_id": str(parent.analysis_id),
         "shots": shots,
+        **({"styles": styles} if styles else {}),
+        **({"pictures": pictures} if pictures else {}),
         **(
             {"patch": patch, "parent_svml_sha256": base.artifacts["svml"]["sha256"]} if base else {}
         ),
@@ -301,6 +301,16 @@ def submit(
         comment_id=patch["comment_id"] if patch else None,
         provider_requests=0,
     )
+    if patch and patch.get("edit_id"):
+        log_event(
+            db,
+            member,
+            "render.edit_confirmed",
+            UUID(patch["edit_id"]),
+            request_key=str(data.request_key),
+            sample_sha256=patch["sample_sha256"],
+            child_render_id=str(job.id),
+        )
     db.flush()
     background.add_task(enqueue, job.id)
     return view(db, job)
@@ -412,6 +422,22 @@ def _carry_open_issues(db: Session, job: RenderRun) -> None:
         RenderReview.id != target,
         RenderReview.severity.in_(("change", "blocker")),
     )
+    previous = db.get_one(RenderRun, job.parent_render_id)
+
+    def edges(row):
+        elapsed = 0
+        result = [0]
+        for shot in row.inputs["shots"]:
+            elapsed += shot["duration_ms"]
+            result.append(((elapsed * 30 + 500) // 1000 * 1000 + 29) // 30)
+        return result
+
+    before, after = edges(previous), edges(job)
+
+    def shift(note):
+        i = note.shot_number - 1
+        return min(after[i + 1] - 1, after[i] + note.at_ms - before[i])
+
     for note in db.scalars(unresolved):
         db.add(
             RenderReview(
@@ -422,7 +448,7 @@ def _carry_open_issues(db: Session, job: RenderRun) -> None:
                 request_key=uuid4(),
                 action="comment",
                 message=note.message,
-                at_ms=note.at_ms,
+                at_ms=shift(note),
                 shot_number=note.shot_number,
                 severity=note.severity,
             )
@@ -456,7 +482,10 @@ def execute(db: Session, store: StorageAdapter, render_id: UUID) -> None:
         db.commit()
         return
 
-    project, shots, frames = job.project_id, job.inputs["shots"], job.frame_count
+    project, shots, frames = job.project_id, [dict(s) for s in job.inputs["shots"]], job.frame_count
+    for key, style in job.inputs.get("styles", {}).items():
+        shots[int(key)]["caption_style"] = style
+    pictures = job.inputs.get("pictures", {})
     script_version_id, actor_id = job.script_version_id, job.actor_id
     audio = job.inputs.get("soundtrack")
     job.status, job.started_at = "running", now()
@@ -473,6 +502,19 @@ def execute(db: Session, store: StorageAdapter, render_id: UUID) -> None:
                 with path.open("wb") as dest:
                     assets.copy_original(store, clip, dest)
                 paths[vid] = path
+            for key, receipt in pictures.items():
+                eid = UUID(receipt["id"])
+                path = Path(tmp) / f"picture-{eid}.mp4"
+                with path.open("xb") as dest:
+                    checked_copy(
+                        store,
+                        edit_plan.sample_key(project, eid),
+                        receipt["size"],
+                        receipt["sha256"],
+                        dest,
+                    )
+                paths[str(eid)] = path
+                shots[int(key)].update(picture_id=str(eid), picture_sha256=receipt["sha256"])
             reason = "本地编译或渲染失败。请检查 Hypit、Chrome、字体和媒体工具。"
             folder = Path(tmp) / "edit"
             folder.mkdir()

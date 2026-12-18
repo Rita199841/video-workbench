@@ -10,6 +10,7 @@ import type {
   LiveSession, RenderReview, RenderRun, ReviewEvent, ReviewInput, RevisionInput, Severity, Soundtrack, StoryRun,
 } from "../video-tools/live-host";
 import { useVideoTools } from "../video-tools/VideoToolsProvider";
+import { TimelineEditor } from "./TimelineEditor";
 import { SoundtrackFields } from "./SoundtrackFields";
 
 const levels = { note: "建议", change: "需修改", blocker: "阻断" };
@@ -90,6 +91,7 @@ export function ReviewPanel({ session, story, run, video, title, canRevise, upda
   const [note, setNote] = useState("");
   const [severity, setSeverity] = useState<Severity>("change");
   const [selected, setSelected] = useState<string>();
+  const [editing, editTimeline]=useState(false);
   const [confirm, setConfirm] = useState<Decision | Edit>();
   const [reason, setReason] = useState("");
   const [exception, setException] = useState("");
@@ -112,7 +114,7 @@ export function ReviewPanel({ session, story, run, video, title, canRevise, upda
   const revisedShots = useMemo(() => {
     if (!review || !story.latest || typeof confirm !== "object") return [];
     return review.shots.map((s, i) => ({
-      duration_ms: story.latest!.shots[i].duration_ms,
+      duration_ms: s.duration_ms,
       subtitle: s.number === shot?.number ? confirm.subtitle : s.subtitle,
       voiceover: s.number === shot?.number && confirm.subtitle !== s.subtitle ? confirm.subtitle : s.voiceover,
     }));
@@ -221,6 +223,20 @@ export function ReviewPanel({ session, story, run, video, title, canRevise, upda
           <Button size="small" disabled={busy || loading || saving} id="vt-review-refresh"
             onClick={() => { setError(""); setLoading(true); setRefresh(n => n + 1); }}>刷新记录</Button>
         </div>
+        {review && <div className="tb-cuts">
+          <strong>成片时间线 · v{run.delivery_version}</strong>
+          <div className="tb-roll-scroll">
+            <div className="tb-roll" style={{minWidth:Math.max(300,review.shots.length*78)}}>
+              {review.shots.map(s=><button type="button" key={s.number}
+                style={{flex:s.end_ms-s.start_ms}} aria-pressed={anchor?.number===s.number}
+                aria-label={"镜头 "+s.number+" "+s.subtitle}
+                disabled={blocked || badMedia} onClick={()=>seek(s.start_ms)}>
+                {s.number} · {time(s.start_ms)}
+              </button>)}
+            </div>
+          </div>
+          <span className="vt-muted">{anchor?.subtitle}</span>
+        </div>}
         {loading && <Spin size="small" />}
         {!confirm && failure}
         {review && <>
@@ -287,6 +303,11 @@ export function ReviewPanel({ session, story, run, video, title, canRevise, upda
           {returned && !review.child_render_id && editor && target && shot && <>
             {!canRevise && <p>本地渲染未启用或有任务正在制作，请稍后刷新。</p>}
             {comments.length > 1 && <p className="vt-muted">点击一条批注选择本次返修的镜头。</p>}
+            <Button type="primary" disabled={blocked} onClick={() => {player.current?.pause();editTimeline(true);}}>
+              时间线编辑与画面修复
+            </Button>
+            {editing && <TimelineEditor key={target.id} review={review} story={story} comment={target}
+              canRevise={canRevise} original={video} selectRun={selectRun} close={()=>editTimeline(false)} />}
             <RevisionForm key={target.id} shot={shot} story={story} comment={target}
               next={next} disabled={blocked || !canRevise} confirm={setConfirm} />
           </>}

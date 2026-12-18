@@ -29,8 +29,8 @@ function gate(page: RewritePage) {
   if (!page.configured || !page.provider || !page.model || page.reserve_cents <= 0) {
     return "AI 改写尚未启用，请联系管理员配置模型和单次预留金额。仍可使用人工改写。";
   }
-  if (page.budget.pending_by_kind.title_rewrite) return "标题改写有待核实费用，请先在「项目素材与预算」核实账单。";
-  if (page.budget.available_cents < page.reserve_cents) return "余额不足，请先在「项目素材与预算」调整上限。";
+  if (page.budget.pending_by_kind.title_rewrite) return "标题改写有待核实费用，请先在「费用台账」核实账单。";
+  if (page.budget.available_cents < page.reserve_cents) return "余额不足，请先在「费用台账」调整上限。";
   return page.blockers.join(" · ");
 }
 

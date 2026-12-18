@@ -406,6 +406,36 @@
         "title": "CandidateView",
         "type": "object"
       },
+      "CaptionStyle": {
+        "additionalProperties": false,
+        "properties": {
+          "font_size": {
+            "maximum": 88.0,
+            "minimum": 24.0,
+            "title": "Font Size",
+            "type": "integer"
+          },
+          "x": {
+            "maximum": 684.0,
+            "minimum": 36.0,
+            "title": "X",
+            "type": "integer"
+          },
+          "y": {
+            "maximum": 1216.0,
+            "minimum": 64.0,
+            "title": "Y",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "font_size"
+        ],
+        "title": "CaptionStyle",
+        "type": "object"
+      },
       "Center": {
         "properties": {
           "batches": {
@@ -436,6 +466,86 @@
           "batches"
         ],
         "title": "Center",
+        "type": "object"
+      },
+      "CharacterSlot": {
+        "additionalProperties": false,
+        "properties": {
+          "endSec": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 60.0,
+            "title": "Endsec",
+            "type": "number"
+          },
+          "fallbackClipVersionId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallbackclipversionid"
+          },
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "const": "swap_character",
+            "title": "Mode",
+            "type": "string"
+          },
+          "provider": {
+            "default": "wan_animate_local",
+            "enum": [
+              "wan_animate_local",
+              "jimeng"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "risk": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Risk",
+            "type": "string"
+          },
+          "startSec": {
+            "exclusiveMaximum": 60.0,
+            "minimum": 0.0,
+            "title": "Startsec",
+            "type": "number"
+          },
+          "swapSourceVersionId": {
+            "format": "uuid",
+            "title": "Swapsourceversionid",
+            "type": "string"
+          },
+          "visualLockVersionId": {
+            "format": "uuid",
+            "title": "Visuallockversionid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "startSec",
+          "endSec",
+          "risk",
+          "swapSourceVersionId",
+          "visualLockVersionId",
+          "mode"
+        ],
+        "title": "CharacterSlot",
         "type": "object"
       },
       "Charges": {
@@ -1089,7 +1199,7 @@
         ],
         "type": "string"
       },
-      "Draft": {
+      "Draft-Input": {
         "additionalProperties": false,
         "properties": {
           "previous_version": {
@@ -1118,6 +1228,144 @@
           "segments"
         ],
         "title": "Draft",
+        "type": "object"
+      },
+      "Draft-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "actor_id": {
+            "format": "uuid",
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "comment_id": {
+            "format": "uuid",
+            "title": "Comment Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "output_version_id": {
+            "format": "uuid",
+            "title": "Output Version Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/EditPlan"
+          },
+          "render_id": {
+            "format": "uuid",
+            "title": "Render Id",
+            "type": "string"
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__harness__render_edits__Receipt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "actor_id",
+          "render_id",
+          "comment_id",
+          "output_version_id",
+          "status",
+          "payload",
+          "sample",
+          "created_at"
+        ],
+        "title": "Draft",
+        "type": "object"
+      },
+      "EditPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_version_id": {
+            "format": "uuid",
+            "title": "Asset Version Id",
+            "type": "string"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/EditShot"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Shots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shots",
+          "asset_version_id"
+        ],
+        "title": "EditPlan",
+        "type": "object"
+      },
+      "EditShot": {
+        "additionalProperties": false,
+        "properties": {
+          "caption_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaptionStyle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_ms": {
+            "maximum": 60000.0,
+            "minimum": 500.0,
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "subtitle": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Subtitle",
+            "type": "string"
+          }
+        },
+        "required": [
+          "duration_ms",
+          "subtitle"
+        ],
+        "title": "EditShot",
         "type": "object"
       },
       "EntryView": {
@@ -1682,7 +1930,7 @@
           },
           "receipts": {
             "items": {
-              "$ref": "#/components/schemas/Receipt"
+              "$ref": "#/components/schemas/app__publish_schema__Receipt"
             },
             "title": "Receipts",
             "type": "array"
@@ -2821,6 +3069,90 @@
         "title": "MixView",
         "type": "object"
       },
+      "ObjectSlot": {
+        "additionalProperties": false,
+        "properties": {
+          "endSec": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 60.0,
+            "title": "Endsec",
+            "type": "number"
+          },
+          "fallbackClipVersionId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallbackclipversionid"
+          },
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "const": "swap_object",
+            "title": "Mode",
+            "type": "string"
+          },
+          "provider": {
+            "default": "swanyo_kling",
+            "enum": [
+              "swanyo_kling",
+              "swanyo_seedance",
+              "bailian_wan",
+              "bailian_kling",
+              "wan_vace_local",
+              "jimeng"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "risk": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Risk",
+            "type": "string"
+          },
+          "startSec": {
+            "exclusiveMaximum": 60.0,
+            "minimum": 0.0,
+            "title": "Startsec",
+            "type": "number"
+          },
+          "swapSourceVersionId": {
+            "format": "uuid",
+            "title": "Swapsourceversionid",
+            "type": "string"
+          },
+          "visualLockVersionId": {
+            "format": "uuid",
+            "title": "Visuallockversionid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "startSec",
+          "endSec",
+          "risk",
+          "swapSourceVersionId",
+          "visualLockVersionId",
+          "mode"
+        ],
+        "title": "ObjectSlot",
+        "type": "object"
+      },
       "Outcome": {
         "enum": [
           "success",
@@ -3475,6 +3807,63 @@
         "title": "ProjectView",
         "type": "object"
       },
+      "Proposal": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_version_id": {
+            "format": "uuid",
+            "title": "Asset Version Id",
+            "type": "string"
+          },
+          "comment_id": {
+            "format": "uuid",
+            "title": "Comment Id",
+            "type": "string"
+          },
+          "output_version_id": {
+            "format": "uuid",
+            "title": "Output Version Id",
+            "type": "string"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
+          "request_key": {
+            "format": "uuid",
+            "title": "Request Key",
+            "type": "string"
+          },
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/EditShot"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Shots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shots",
+          "asset_version_id",
+          "output_version_id",
+          "request_key",
+          "comment_id"
+        ],
+        "title": "Proposal",
+        "type": "object"
+      },
       "ProxyStatus": {
         "properties": {
           "asset_version_id": {
@@ -3499,39 +3888,60 @@
         "title": "ProxyStatus",
         "type": "object"
       },
-      "Receipt": {
+      "RealSlot": {
+        "additionalProperties": false,
         "properties": {
-          "created_at": {
-            "$ref": "#/components/schemas/Instant"
+          "clipVersionId": {
+            "format": "uuid",
+            "title": "Clipversionid",
+            "type": "string"
+          },
+          "endSec": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 60.0,
+            "title": "Endsec",
+            "type": "number"
           },
           "id": {
-            "format": "uuid",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Id",
             "type": "string"
           },
-          "outcome": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Outcome"
-              },
-              {
-                "$ref": "#/components/schemas/Resolution"
-              }
+          "mode": {
+            "enum": [
+              "real_clip",
+              "fallback_real_clip"
             ],
-            "title": "Outcome"
-          },
-          "reason": {
-            "title": "Reason",
+            "title": "Mode",
             "type": "string"
+          },
+          "risk": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Risk",
+            "type": "string"
+          },
+          "startSec": {
+            "exclusiveMaximum": 60.0,
+            "minimum": 0.0,
+            "title": "Startsec",
+            "type": "number"
           }
         },
         "required": [
           "id",
-          "outcome",
-          "created_at",
-          "reason"
+          "startSec",
+          "endSec",
+          "risk",
+          "mode",
+          "clipVersionId"
         ],
-        "title": "Receipt",
+        "title": "RealSlot",
         "type": "object"
       },
       "Reference": {
@@ -4358,6 +4768,20 @@
             "title": "Asset Version Id",
             "type": "string"
           },
+          "caption_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaptionStyle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "integer"
+          },
           "end_ms": {
             "title": "End Ms",
             "type": "integer"
@@ -4365,6 +4789,29 @@
           "number": {
             "title": "Number",
             "type": "integer"
+          },
+          "picture_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture Id"
+          },
+          "picture_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture Sha256"
           },
           "start_ms": {
             "title": "Start Ms",
@@ -4380,6 +4827,7 @@
           }
         },
         "required": [
+          "duration_ms",
           "number",
           "start_ms",
           "end_ms",
@@ -6225,6 +6673,169 @@
         "title": "StoryView",
         "type": "object"
       },
+      "StudioStory": {
+        "properties": {
+          "actor_id": {
+            "format": "uuid",
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "analysis_id": {
+            "format": "uuid",
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "asset_version_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Asset Version Ids",
+            "type": "array"
+          },
+          "brief": {
+            "$ref": "#/components/schemas/Brief"
+          },
+          "charge_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Charge Id"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "reference_version_id": {
+            "format": "uuid",
+            "title": "Reference Version Id",
+            "type": "string"
+          },
+          "request_key": {
+            "format": "uuid",
+            "title": "Request Key",
+            "type": "string"
+          },
+          "reserve_cents": {
+            "title": "Reserve Cents",
+            "type": "integer"
+          },
+          "skill_version": {
+            "title": "Skill Version",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "waiting_review",
+              "confirmed",
+              "failed",
+              "needs_reconciliation"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "usage": {
+            "additionalProperties": true,
+            "title": "Usage",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "request_key",
+          "actor_id",
+          "skill_version",
+          "status",
+          "provider",
+          "model",
+          "reserve_cents",
+          "charge_id",
+          "usage",
+          "confirmed_by",
+          "error",
+          "created_at",
+          "confirmed_at",
+          "project_id",
+          "analysis_id",
+          "brief",
+          "asset_version_ids",
+          "reference_version_id"
+        ],
+        "title": "StudioStory",
+        "type": "object"
+      },
       "Summary": {
         "properties": {
           "available_cents": {
@@ -6330,6 +6941,25 @@
           "id"
         ],
         "title": "Ticket",
+        "type": "object"
+      },
+      "Timeline": {
+        "additionalProperties": false,
+        "properties": {
+          "render_id": {
+            "format": "uuid",
+            "title": "Render Id",
+            "type": "string"
+          },
+          "story": {
+            "$ref": "#/components/schemas/StudioStory"
+          }
+        },
+        "required": [
+          "render_id",
+          "story"
+        ],
+        "title": "Timeline",
         "type": "object"
       },
       "TitleDecision": {
@@ -6621,6 +7251,135 @@
           "distinct"
         ],
         "title": "TitleStats",
+        "type": "object"
+      },
+      "TrackBSubmission": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "standard",
+              "force",
+              "fallback"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "idempotencyKey": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Idempotencykey",
+            "type": "string"
+          },
+          "projectId": {
+            "format": "uuid",
+            "title": "Projectid",
+            "type": "string"
+          },
+          "referenceUrl": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "title": "Referenceurl",
+            "type": "string"
+          },
+          "referenceVersionId": {
+            "format": "uuid",
+            "title": "Referenceversionid",
+            "type": "string"
+          },
+          "scriptVersionId": {
+            "format": "uuid",
+            "title": "Scriptversionid",
+            "type": "string"
+          },
+          "skipPilot": {
+            "title": "Skippilot",
+            "type": "boolean"
+          },
+          "slots": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "fallback_real_clip": "#/components/schemas/RealSlot",
+                  "real_clip": "#/components/schemas/RealSlot",
+                  "swap_character": "#/components/schemas/CharacterSlot",
+                  "swap_object": "#/components/schemas/ObjectSlot"
+                },
+                "propertyName": "mode"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RealSlot"
+                },
+                {
+                  "$ref": "#/components/schemas/ObjectSlot"
+                },
+                {
+                  "$ref": "#/components/schemas/CharacterSlot"
+                }
+              ]
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Slots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "projectId",
+          "scriptVersionId",
+          "idempotencyKey",
+          "referenceUrl",
+          "referenceVersionId",
+          "slots",
+          "skipPilot",
+          "decision"
+        ],
+        "title": "TrackBSubmission",
+        "type": "object"
+      },
+      "TrackBValidation": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "pilotSlotId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pilotslotid"
+          },
+          "referenceChanged": {
+            "title": "Referencechanged",
+            "type": "boolean"
+          },
+          "status": {
+            "const": "validated_only",
+            "default": "validated_only",
+            "title": "Status",
+            "type": "string"
+          },
+          "swapCount": {
+            "title": "Swapcount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "swapCount",
+          "pilotSlotId",
+          "referenceChanged",
+          "message"
+        ],
+        "title": "TrackBValidation",
         "type": "object"
       },
       "Trend": {
@@ -7168,6 +7927,103 @@
         "title": "RunView",
         "type": "object"
       },
+      "app__harness__render_edits__Confirm": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "output_version_id": {
+            "format": "uuid",
+            "title": "Output Version Id",
+            "type": "string"
+          },
+          "request_key": {
+            "format": "uuid",
+            "title": "Request Key",
+            "type": "string"
+          },
+          "sample_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Sha256"
+          },
+          "soundtrack": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Soundtrack"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "output_version_id",
+          "request_key",
+          "confirmed"
+        ],
+        "title": "Confirm",
+        "type": "object"
+      },
+      "app__harness__render_edits__Receipt": {
+        "additionalProperties": false,
+        "properties": {
+          "engine": {
+            "title": "Engine",
+            "type": "string"
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "source_sha256": {
+            "title": "Source Sha256",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sha256",
+          "size",
+          "summary",
+          "source_sha256",
+          "engine",
+          "focus"
+        ],
+        "title": "Receipt",
+        "type": "object"
+      },
       "app__orchestrator__RunView": {
         "properties": {
           "created_at": {
@@ -7249,6 +8105,41 @@
           "checks"
         ],
         "title": "Confirm",
+        "type": "object"
+      },
+      "app__publish_schema__Receipt": {
+        "properties": {
+          "created_at": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Outcome"
+              },
+              {
+                "$ref": "#/components/schemas/Resolution"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "outcome",
+          "created_at",
+          "reason"
+        ],
+        "title": "Receipt",
         "type": "object"
       }
     },
@@ -10231,6 +11122,464 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/viral-clone/track-b/scripts": {
+      "get": {
+        "description": "Only the active project's confirmed scripts. Never synthesize placeholder slots.",
+        "operationId": "scripts_api_v1_projects__project_id__viral_clone_track_b_scripts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reference_version_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reference Version Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StudioStory"
+                  },
+                  "title": "Response Scripts Api V1 Projects  Project Id  Viral Clone Track B Scripts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Scripts",
+        "tags": [
+          "track-b"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/viral-clone/track-b/timeline": {
+      "get": {
+        "description": "Resolve a completed delivery within the current project, including earlier revisions.",
+        "operationId": "timeline_api_v1_projects__project_id__viral_clone_track_b_timeline_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "render_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Render Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Timeline"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Timeline",
+        "tags": [
+          "track-b"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/viral-clone/track-b/validate": {
+      "post": {
+        "description": "No reservations, media writes, or external calls. Render still uses the locked script.",
+        "operationId": "validate_track_b_api_v1_projects__project_id__viral_clone_track_b_validate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackBSubmission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackBValidation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Validate Track B",
+        "tags": [
+          "track-b"
+        ]
+      }
+    },
+    "/api/v1/renders/{rid}/edits": {
+      "get": {
+        "operationId": "drafts_api_v1_renders__rid__edits_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Draft-Output"
+                  },
+                  "title": "Response Drafts Api V1 Renders  Rid  Edits Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Drafts",
+        "tags": [
+          "render-edits"
+        ]
+      },
+      "post": {
+        "operationId": "save_api_v1_renders__rid__edits_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Proposal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save",
+        "tags": [
+          "render-edits"
+        ]
+      }
+    },
+    "/api/v1/renders/{rid}/edits/{eid}/confirm": {
+      "post": {
+        "operationId": "confirm_api_v1_renders__rid__edits__eid__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "eid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Eid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__harness__render_edits__Confirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenderView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm",
+        "tags": [
+          "render-edits"
+        ]
+      }
+    },
+    "/api/v1/renders/{rid}/edits/{eid}/video": {
+      "get": {
+        "operationId": "preview_api_v1_renders__rid__edits__eid__video_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "eid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Eid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "video/mp4": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview",
+        "tags": [
+          "render-edits"
+        ]
+      }
+    },
     "/api/v1/renders/{rid}/project": {
       "get": {
         "operationId": "bundle_api_v1_renders__rid__project_get",
@@ -10959,7 +12308,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Draft"
+                "$ref": "#/components/schemas/Draft-Input"
               }
             }
           },

@@ -3,7 +3,7 @@
 import { App, Button, Checkbox, Col, Form, Input, InputNumber, Modal, Row, Select } from "antd";
 import Link from "next/link";
 import { channels, projectUrl, type Channel } from "../workbench/api";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { canEdit, validUrl } from "../video-tools/host-adapter";
@@ -16,6 +16,8 @@ import { DecodePanel } from "./DecodePanel";
 const pageSize = 50;
 
 interface Props {
+  area: "a" | "b" | "research";
+  onRefresh: () => void;
   channel: Channel;
   setChannel: (channel: Channel) => void;
   session: LiveSession;
@@ -31,7 +33,8 @@ interface Sheet {
   versions: Evidence[];
 }
 
-export function ResearchPanel({ session, url, reference, onSelect, channel, setChannel }: Props) {
+export function ResearchPanel({ area, onRefresh, session, url, reference, onSelect, channel, setChannel }: Props) {
+  const router = useRouter();
   const { project, busy, execute } = useVideoTools();
   const { message } = App.useApp();
   const [recent, setRecent] = useState<Source>();
@@ -82,7 +85,7 @@ export function ResearchPanel({ session, url, reference, onSelect, channel, setC
   }, [versionId, url, project.id, session, setChannel, message]);
 
   useEffect(() => {
-    if (!handoffId || !versionId) return;
+    if (area !== "b" || !handoffId || !versionId) return;
     let active = true;
     session.handoff(handoffId).then(run => {
       if (active && run?.route === "B" && run.item_id === handoffId && run.asset_version_id === versionId) {
@@ -90,7 +93,7 @@ export function ResearchPanel({ session, url, reference, onSelect, channel, setC
       }
     }).catch(() => { if (active) message.warning("上次承接不可用，请重新核对参考与预检。"); });
     return () => { active = false; };
-  }, [session, versionId, handoffId, message]);
+  }, [session, versionId, handoffId, message, area]);
 
   function linkHandoff(itemId?: string) {
     const next = new URL(window.location.href);
@@ -171,21 +174,21 @@ export function ResearchPanel({ session, url, reference, onSelect, channel, setC
     {recent && <div className="wb-source-row"><span className="wb-tag">{channels[recent.source_type]}</span>
       <span title={recent.source_url}>{recent.source_url}</span>
       <Link href={projectUrl("/orchestrator",project.id) + "&source=" + recent.id}>去编排 →</Link></div>}
-    <form id="vt-analysis-open" onSubmit={event => {
+    {area === "b" && <form id="vt-analysis-open" onSubmit={event => {
       event.preventDefault();
       if (!busy && reference && validUrl(url)) void openAnalysis();
     }}>
       <Button type="primary" block disabled={busy || !reference || !validUrl(url)} htmlType="submit">
         AI 智能拆解
       </Button>
-    </form>
+    </form>}
     <Button block disabled={busy || !validUrl(url) || (!reference && !editor)}
       onClick={() => register()}>
       {reference ? "打开逐镜拆解" : "保存参考链接"}
     </Button>
-    <Button block disabled={busy || !reference || !validUrl(url)} onClick={() => register(true)}>
+    {area === "a" && <Button block disabled={busy || !reference || !validUrl(url)} onClick={() => register(true)}>
       归因拆解与分流
-    </Button>
+    </Button>}
     {waiting.length > 0 && <Select showSearch={{ optionFilterProp: "label" }}
       aria-label="待补充 MP4 的来源" placeholder={"待补充 MP4（" + waiting.length + "）"}
       disabled={busy} value={null} onChange={(value: string | null) => {
@@ -202,14 +205,13 @@ export function ResearchPanel({ session, url, reference, onSelect, channel, setC
     {decode && reference && decode.sheet.asset.versionId === reference.versionId &&
       <DecodePanel key={decode.source.id} session={session} itemId={decode.source.id} asset={reference}
         video={decode.sheet.video} evidence={decode.sheet.versions[0]} initial={decode.run}
-        close={() => setDecode(undefined)} openB={run => {
-          linkHandoff(decode.source.id);
-          setAnalysis({ versionId: reference.versionId, itemId: decode.source.id, decode: run });
+        close={() => { setDecode(undefined); onRefresh(); }} openB={() => {
+          router.push(projectUrl("/tools/viral-clone",project.id) + "&refAssetId=" + reference.id + "&handoff=" + decode.source.id);
           setDecode(undefined);
         }} />}
     {analysis && reference && analysis.versionId === reference.versionId &&
       <VideoAnalysis key={analysis.itemId} session={session} itemId={analysis.itemId} decode={analysis.decode}
-        asset={reference} close={() => { linkHandoff(); setAnalysis(undefined); }} />}
+        asset={reference} close={() => { linkHandoff(); setAnalysis(undefined); onRefresh(); }} />}
     {sheet && <EvidenceEditor sheet={sheet} session={session} close={() => setSheet(undefined)} />}
   </>;
 }
@@ -305,7 +307,7 @@ function EvidenceEditor({ sheet, session, close }: {
         <div className="vt-stack">
           <video ref={player} src={clipUrl} controls aria-label="参考原片"
             onLoadedData={() => setPlayback("ready")} onError={() => setPlayback("failed")}
-            style={{ width: "100%", maxHeight: "46vh", borderRadius: 10, background: "#090b10" }} />
+            style={{ width: "100%", maxHeight: "46vh", borderRadius: 10, background: "var(--vw-video)" }} />
           {playback === "failed" && <div role="alert">
             浏览器无法播放该原片。请<a href={clipUrl} download={sheet.asset.name}>下载参考 MP4</a>
             后用本机播放器核对时间与内容。仅供项目内分析。
@@ -334,7 +336,7 @@ function EvidenceEditor({ sheet, session, close }: {
             {(fields, { add, remove }) => <>
               <div className="vt-stack" style={{ maxHeight: "57vh", overflowY: "auto", paddingRight: 4 }}>
                 {fields.map(({ name, key: fieldKey }) => <fieldset key={fieldKey}
-                  style={{ border: "1px solid #343D52", borderRadius: 10, padding: 14, minWidth: 0 }}>
+                  style={{ border: "1px solid var(--vw-border-strong)", borderRadius: 10, padding: 14, minWidth: 0 }}>
                   <legend>镜头 {name + 1}</legend>
                   <div className="vt-inline">
                     {(["start_ms", "end_ms"] as const).map(field => <Form.Item key={field}
