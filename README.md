@@ -2,7 +2,9 @@
 
 面向内部团队的短视频创意与生产工作台。两条生产线的分工、资源共享、审核与联调见[视频工作台架构与协作规范 v0.2](docs/workbench-integration.md)。产品范围与分阶段验收见 [MVP v0.3](docs/MVP.md)，初始化验收见[启动报告](docs/bootstrap-report.md)。
 
-进入[项目首页](http://127.0.0.1:3000)后，使用顶栏切换项目，打开编排台、生产工作区、标题库或发布中心。首次创建账号见 [M1 联调](docs/m1-integration.md)。[PR-8 操作与验收](docs/harness/phase2-pr8.md)说明门禁、成本口径与部署变量。
+进入[项目首页](http://127.0.0.1:3000)后，使用侧栏切换项目，打开编排台、生产工作区、标题库或发布中心。首次创建账号见 [M1 联调](docs/m1-integration.md)。[PR-8 操作与验收](docs/harness/phase2-pr8.md)说明门禁、成本口径与部署变量。
+
+[桌面排期与双段回执](docs/publish-schedule-draftpilot.md)介绍发布中心、离线 ZIP 和可选的 DraftPilot 设备配置。见 [V1.1-B 验收记录](docs/publish-schedule-draftpilot-acceptance.md)。
 
 ## 环境与版本
 

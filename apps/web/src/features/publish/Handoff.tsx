@@ -1,15 +1,14 @@
-import { Alert, Button, Input, Radio } from "antd";
+import { Alert, Input, Radio } from "antd";
 import { useState } from "react";
-import type { Attempt, Batch, Outcome, Plan, Resolution } from "./api";
+import type { Attempt, Outcome, Plan, Resolution } from "./api";
 import { Dialog, timeLabel, type DialogProps } from "./PlanDialog";
 
 export const stages = {
-  confirmed_sent: "人工确认已发", retry_allowed: "确认未发 · 可重新导出",
-  exported: "已导出 · 待模拟", simulated: "模拟成功", failed: "模拟失败", needs_review: "回执待核",
+  confirmed_sent: "已公开发布", retry_allowed: "核实未发",
+  push_queued:"推送排队中", pushing:"推送中", draft_saved:"已存草稿",
+  exported: "已导出", simulated: "模拟成功", failed: "交接失败", needs_review: "需核实",
 };
 const outcomes = { success: "模拟成功", failed: "模拟失败", timeout: "模拟超时" };
-
-const receiptLabels = { ...stages, ...outcomes };
 
 export function ExportDialog({ plans, ...props }: DialogProps & { plans: Plan[] }) {
   const { api, submit } = props;
@@ -69,7 +68,9 @@ function ResolutionDialog({ item, plan, ...props }: DialogProps & { item: Attemp
         { value: "retry_allowed", label: "确认未发，允许重试" }]} />
     <Input.TextArea aria-label="核实依据" placeholder="填写核实依据，不要填入凭据或密钥"
       maxLength={500} disabled={props.busy} value={reason} onChange={e => setReason(e.target.value)} />
-    <p>仅记录人工结论。不会联系平台或自动重试，重新导出仍需满足全部确认条件。</p>
+    {item.delivery_channel==="draftpilot" ?
+      <p>请先核对手机上的公开作品和草稿箱，确认脚本已停止。结案后同设备的后续排队任务将继续执行。本条不会自动重试。</p> :
+      <p>仅记录人工结论。不会联系平台或自动重试，重新导出仍需满足全部确认条件。</p>}
   </Dialog>;
 }
 
@@ -97,62 +98,4 @@ function SimulateDialog({ item, plan, ...props }: DialogProps & { item: Attempt;
       options={Object.entries(outcomes).map(([value, label]) => ({ value, label }))} />
     <p>仅记录本次模拟。成功不代表实际存稿或发布。失败后可手动重新导出，超时或版本不符时转人工核对。</p>
   </Dialog>;
-}
-
-interface Props {
-  batch: Batch;
-  plans: Map<string, Plan>;
-  editor: boolean;
-  busy: boolean;
-  receive: (item: Attempt, plan: Plan) => void;
-  download: () => void;
-}
-
-export function BatchCard({ batch, plans, editor, busy, receive, download }: Props) {
-  const current = (plan?: Plan) => plan?.status === "confirmed" && !plan.blockers.length;
-  const historical = batch.items.some(row => !current(plans.get(row.plan_id)));
-  return <section className="vt-box dark">
-    <div className="vt-row">
-      <b>批次 {batch.id.slice(0, 8)} · {batch.items.length} 条</b>
-      <div className="vt-inline">
-        <span className="vt-muted">{timeLabel(batch.created_at)}</span>
-        {editor && <Button size="small" disabled={busy} onClick={download}>再次下载 ZIP</Button>}
-      </div>
-    </div>
-    {historical && <p className="pub-warning">此批包含历史计划。再次下载保留原成片、文案和顺序，请勿按旧排期重复发布。</p>}
-    {batch.items.map(item => {
-      const plan = plans.get(item.plan_id);
-      const review = item.status === "needs_review";
-      return <article key={item.attempt_id} className="vt-box">
-        <div className="vt-row">
-          <div className="vt-inline">
-            <b>第 {item.row} 行 · {item.account}</b>
-            <span className={"vt-pill " + (review ? "warning" : "primary")}>{stages[item.status]}</span>
-            {!current(plan) && <span className="vt-pill">历史计划</span>}
-          </div>
-          {editor && plan && review && <Button size="small" disabled={busy}
-            onClick={() => receive(item, plan)}>人工结案</Button>}
-          {editor && plan && item.status === "exported" && <Button size="small" disabled={busy}
-            onClick={() => receive(item, plan)}>模拟回执</Button>}
-        </div>
-        {plan && <>
-          <span className="vt-muted">{plan.label} · 计划 v{plan.version} · {timeLabel(plan.scheduled_at)}</span>
-          <p>{plan.title}</p>
-          <span className="pub-tags">{plan.hashtags.join(" ")}</span>
-        </>}
-        {review && <p className="pub-warning">结果尚未核实。请人工核对原计划、尝试编号与回执，暂停重试。</p>}
-        <details>
-          <summary>尝试 {item.attempt_id.slice(0, 8)} · 回执记录 {item.receipts.length} 条</summary>
-          <p>批次 {batch.id}</p>
-          <p>尝试 {item.attempt_id}</p>
-          <p>计划版本 {item.plan_id}</p>
-          <p>视频 SHA-256 {item.video_sha256}</p>
-          <p>文案 SHA-256 {item.caption_sha256}</p>
-          {item.receipts.map(receipt => <p key={receipt.id}>
-            {timeLabel(receipt.created_at)} · {receiptLabels[receipt.outcome]} · {receipt.reason || "已记录"} · {receipt.id}
-          </p>)}
-        </details>
-      </article>;
-    })}
-  </section>;
 }

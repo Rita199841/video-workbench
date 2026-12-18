@@ -89,7 +89,7 @@ export function Dashboard() {
     {error ? <Alert title={error} type="error"/> : a && b && pub ? <div className="wb-tracks">
       <Status title="本地素材混剪" mark="A" href={projectUrl("/tools/local-mix",project.id)} values={[["待分流",a.preflights.awaiting_route],["缺素材",a.preflights.needs_material],["待审核",a.mixes.waiting_review],["已选片",a.selected]]}/>
       <Status title="爆款视频复刻" mark="B" href={projectUrl("/tools/viral-clone",project.id)} values={[["已分析",b.analysis.confirmed],["已锁稿",b.storyboards.confirmed],["待审核",b.renders.waiting_review],["已选片",b.selected]]}/>
-      <Status title="发布中心" mark="↗" values={[["全部计划",total(pub.plans)],["草稿",pub.plans.draft],["已确认",pub.plans.confirmed],["需核实",pub.attempts.needs_review]]}/>
+      <Status title="发布中心" mark="↗" href={projectUrl("/publish",project.id)} values={[["全部计划",total(pub.plans)],["已存草稿",pub.attempts.draft_saved],["已发布",pub.attempts.confirmed_sent],["需核实",pub.attempts.needs_review]]}/>
     </div> : <Skeleton active/>}
     <div className="wb-overview">
       <div className="wb-stack">

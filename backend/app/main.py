@@ -22,6 +22,7 @@ from app.harness.track_a_review import router as track_a_review_router
 from app.harness.track_b import router as track_b_router
 from app.harness.video_analysis import router as analysis_router
 from app.integrations.media_signing import protect_access_log
+from app.publish_schedule import router as schedule_router
 from app.research import router as research_router
 
 protect_access_log()
@@ -45,6 +46,7 @@ app.include_router(registry_router, prefix="/api/v1")
 app.include_router(daily_automation.router, prefix="/api/v1")
 app.include_router(orchestrator.router, prefix="/api/v1")
 app.include_router(publishing.router, prefix="/api/v1")
+app.include_router(schedule_router, prefix="/api/v1")
 app.include_router(rewrite_router, prefix="/api/v1")
 app.include_router(research_router, prefix="/api/v1")
 app.include_router(track_b_router, prefix="/api/v1")

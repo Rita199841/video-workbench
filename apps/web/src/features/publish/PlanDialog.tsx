@@ -32,26 +32,18 @@ export function Dialog({ title, ok, ready, children, save, busy, error, cancel, 
   </Modal>;
 }
 
-function offset(date: Date) {
-  const minutes = -date.getTimezoneOffset();
-  const digits = (n: number) => String(n).padStart(2, "0");
-  return (minutes < 0 ? "-" : "+") + digits(Math.floor(Math.abs(minutes) / 60)) + ":" + digits(Math.abs(minutes) % 60);
+function localInput(date:Date) {
+  return new Date(date.getTime()+8*3600_000).toISOString().slice(0,16);
 }
 
-export function timeLabel(value: string) {
-  const date = new Date(value);
-  return localInput(date).replace("T", " ") + " UTC" + offset(date);
+export function timeLabel(value:string) {
+  return localInput(new Date(value)).replace("T"," ")+" 北京时间";
 }
 
-// Preserve the offset at the chosen date, including daylight saving changes.
-function localInput(date: Date) {
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-}
-
-function schedule(value: string) {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime()) || localInput(date) !== value || date.getTime() <= Date.now()) return "";
-  return value + ":00" + offset(date);
+function schedule(value:string) {
+  const result=value+":00+08:00";
+  const date=new Date(result);
+  return Number.isFinite(date.getTime()) && localInput(date)===value && date.getTime()>Date.now() ? result : "";
 }
 
 function secureLink(link: string) {
@@ -121,7 +113,7 @@ export function PlanEditor({ sources, initial, previous, product, ...props }: Ed
         {account && !validAccount && <span className="vt-danger">请用 1–64 位英文、数字、点、横线或下划线。</span>}
       </div>
       <div className="pub-field">
-        <label htmlFor="pub-time">排期 · {Intl.DateTimeFormat().resolvedOptions().timeZone}</label>
+        <label htmlFor="pub-time">排期 · 北京时间 UTC+08</label>
         <Input id="pub-time" type="datetime-local" value={time} disabled={busy} onChange={e => setTime(e.target.value)} />
         {time && (planned ? <span className="vt-muted">{timeLabel(planned)}</span> :
           <span className="vt-danger">请填写有效的未来时间。</span>)}
@@ -174,7 +166,7 @@ export function ConfirmPlan({ plan, product, readOnly, ...props }: DialogProps &
   function save() {
     submit({ confirm: plan.id, digest: plan.digest }, async key => {
       await api.confirm(key, plan);
-      return "G3 已确认。可勾选本计划导出本地交接包。";
+      return "G3 已确认。可推送至手机草稿箱或导出 ZIP。";
     });
   }
   return <Dialog {...props} readOnly={readOnly} title={(readOnly ? "成片预览 · 计划 v" : "G3 发布前确认 · 计划 v") + plan.version} ok="确认通过 G3" width={740} ready={ready} save={save}>
@@ -198,6 +190,6 @@ export function ConfirmPlan({ plan, product, readOnly, ...props }: DialogProps &
       {checks.map((label, i) => <Checkbox key={label} checked={!!marked[i]} disabled={busy || (!i && !playable)}
         onChange={e => setMarked(checks.map((_, j) => j === i ? e.target.checked : !!marked[j]))}>{label}</Checkbox>)}
     </div>
-    <p className="vt-muted">仅确认此版计划，可供本地导出。修改音画须返回 G2，修改计划需重新确认。</p></>}
+    <p className="vt-muted">仅确认此版计划。手机草稿仍须人工发布。修改音画须返回 G2，修改计划需重新确认。</p></>}
   </Dialog>;
 }

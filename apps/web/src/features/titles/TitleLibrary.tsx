@@ -1,7 +1,8 @@
 import { Alert, App, Button, Modal, Select, Spin, Tabs } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { canEdit } from "../video-tools/host-adapter";
-import { PublishCenter } from "../publish/PublishCenter";
+import Link from "next/link";
+import { projectUrl } from "../workbench/api";
 import type { LiveSession } from "../video-tools/live-host";
 import type { Project } from "../video-tools/types";
 import { familyOptions, type Candidate, type GenerationReport, type Kind, type Library } from "./api";
@@ -136,7 +137,8 @@ export function TitleWorkspace({ session, project, outputId, close, execute }: P
             options={data.outputs.map(row => ({ value: row.output_version_id, label: outputLabel(row) }))}
             onChange={view} />
           {current && <span className="vt-muted">本版 {active.length} 个候选 · {current.historical ? (selected ? "历史选定" : "历史交付") : (selected ? "已选定标题" : "待选定")}</span>}
-          {selected && writable && <PublishCenter project={project} session={session} disabled={busy} candidateId={selected.id} />}
+          {selected && writable && <Link className="wb-link" href={projectUrl("/publish",project.id)+"&candidateId="+encodeURIComponent(selected.id)}
+            aria-disabled={busy} onClick={event=>{if (busy) event.preventDefault(); else close();}}>用此标题建计划</Link>}
         </div> : <p className="vt-muted">先在 A 线混剪或 B 线复刻完成审核并选定成片。现在可整理项目参考、句式与标签。</p>}
         {current?.historical && <Alert type="info" showIcon title="历史交付可回看、导出候选 CSV。已建计划在发布中心保留原成片和文案。" />}
         {output && !current && <Alert type="warning" title="原成片已不在当前选片中，请重新选择。旧候选保留为只读记录。" />}

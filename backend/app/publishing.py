@@ -8,8 +8,8 @@ from tempfile import TemporaryFile
 from typing import BinaryIO
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, HTTPException, Request, Response
-from sqlalchemy import select
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app import publish_media, titles
@@ -22,6 +22,7 @@ from app.integrations import titles as rules
 from app.media_response import PRIVATE, media_response
 from app.models import (
     AuditEvent,
+    DraftPilotJob,
     Member,
     Project,
     PublishAttempt,
@@ -48,6 +49,9 @@ def _command(
     db: Session, member: Member, data: schema.Command, action: str, target: UUID | None = None
 ):
     # Same lock as selection, edits and generation. One request key across all commands.
+    require_editor(member)
+    if db.get_bind().dialect.name == "sqlite":
+        db.execute(update(Project).where(Project.id == member.project_id).values(name=Project.name))
     project = titles._edit(db, member)
     fingerprint = _digest(
         {"action": action, "target": str(target), "body": data.model_dump(mode="json")}
@@ -282,7 +286,17 @@ def _batches(db: Session, pid: UUID, only: UUID | None = None) -> list[schema.Ba
                 reason=event.reason,
             )
         )
+    jobs = {
+        j.attempt_id: j
+        for j in db.scalars(
+            select(DraftPilotJob).where(
+                DraftPilotJob.project_id == pid,
+                DraftPilotJob.attempt_id.in_([a.id for a, _ in rows]),
+            )
+        )
+    }
     for attempt, plan in rows:
+        job = jobs.get(attempt.id)
         s = plan.snapshot
         items[attempt.batch_id].append(
             schema.Item(
@@ -294,6 +308,16 @@ def _batches(db: Session, pid: UUID, only: UUID | None = None) -> list[schema.Ba
                 caption_sha256=s["caption_sha256"],
                 status=attempt.status,
                 receipts=reports[attempt.id],
+                delivery_channel=attempt.delivery_channel,
+                device_key=attempt.device_key,
+                published_url=attempt.published_url,
+                platform_video_id=attempt.platform_video_id,
+                published_at=attempt.published_at,
+                job_id=job.job_id if job else None,
+                job_status=job.status if job else None,
+                actual_duration=job.actual_duration if job else None,
+                expected_duration=job.expected_duration if job else None,
+                has_screenshot=bool(job and job.screenshot_storage_key),
             )
         )
     return [schema.Batch(id=b.id, created_at=b.created_at, items=items[b.id]) for b in batches]
@@ -330,6 +354,14 @@ def save(db: DB, member: Access, data: schema.Save) -> schema.Plan:
     if previous:
         if previous.superseded_at or previous.output_version_id != row.output_version_id:
             raise HTTPException(409, "原版本已更换或成片不一致。请刷新并核对。")
+        if db.scalar(
+            select(PublishAttempt.id).where(
+                PublishAttempt.plan_id == previous.id,
+                PublishAttempt.delivery_channel == "draftpilot",
+                PublishAttempt.status.in_(["push_queued", "pushing", "needs_review"]),
+            )
+        ):
+            raise HTTPException(409, "请先完成在途草稿交接或核实手机结果。")
         previous.superseded_at = now()
         db.flush()
     if db.scalar(
@@ -411,6 +443,8 @@ def _archive(
     *,
     replay: bool,
 ) -> None:
+    if any(item.delivery_channel != "offline_zip" for item in batch.items):
+        raise HTTPException(409, "手机批次不能作为离线 ZIP 下载。")
     if not batch.items:
         raise HTTPException(409, "批次缺少有效任务。")
     records = []
@@ -516,6 +550,13 @@ def simulate(attempt_id: UUID, db: DB, member: Access, data: schema.Simulate) ->
     )
     if not attempt:
         raise HTTPException(404, "找不到本项目的交接尝试。")
+    if attempt.delivery_channel != "offline_zip" or db.scalar(
+        select(PublishAttempt.id).where(
+            PublishAttempt.plan_id == attempt.plan_id,
+            PublishAttempt.delivery_channel == "draftpilot",
+        )
+    ):
+        raise HTTPException(409, "手机交接不接受模拟回执。")
     plan = _plan(db, project.id, attempt.plan_id)
     if not prior:
         if attempt.status == "confirmed_sent":
@@ -553,7 +594,9 @@ def simulate(attempt_id: UUID, db: DB, member: Access, data: schema.Simulate) ->
 
 
 @router.post("/attempts/{attempt_id}/resolve")
-def resolve(attempt_id: UUID, db: DB, member: Access, data: schema.Resolve) -> schema.Item:
+def resolve(
+    attempt_id: UUID, db: DB, member: Access, data: schema.Resolve, background: BackgroundTasks
+) -> schema.Item:
     """Record a human finding only. Retry still needs a fresh, valid export."""
     project, prior, record = _command(db, member, data, "resolve", attempt_id)
     attempt = db.scalar(
@@ -567,6 +610,12 @@ def resolve(attempt_id: UUID, db: DB, member: Access, data: schema.Resolve) -> s
         if attempt.status != "needs_review":
             raise HTTPException(409, "仅可核实待核的交接尝试。")
         attempt.status = data.outcome
+        if data.outcome == "confirmed_sent":
+            attempt.published_at = now()
+        if attempt.delivery_channel == "draftpilot":
+            from app.harness.draftpilot import enqueue
+
+            background.add_task(enqueue, attempt.device_key)
         receipt = PublishReceipt(
             id=uuid4(),
             attempt_id=attempt.id,

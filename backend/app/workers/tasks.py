@@ -1,5 +1,6 @@
 from uuid import UUID
 
+from celery.signals import worker_ready
 from sqlalchemy.orm import Session
 
 from app.assets import storage
@@ -200,3 +201,32 @@ def prepare_daily(batch_id: str):
 
     with Session(engine()) as db:
         execute(db, storage(), UUID(batch_id))
+
+
+@celery_app.task(
+    name="video_workbench.draftpilot.push",
+    ignore_result=True,
+    max_retries=0,
+    acks_late=False,
+    time_limit=1080,
+)
+def send_draft(key: str):
+    from app.harness.draftpilot import execute
+
+    with Session(engine()) as db:
+        execute(db, storage(), key)
+
+
+def _cleanup_drafts():
+    from app.harness.draftpilot import recover
+
+    with Session(engine()) as db, db.begin():
+        recover(db)
+
+
+def _draft_timer(sender, **kwargs):
+    if any(q.name == "draftpilot_push" for q in sender.task_consumer.queues):
+        sender.timer.call_repeatedly(60, _cleanup_drafts)
+
+
+worker_ready.connect(_draft_timer, weak=False)

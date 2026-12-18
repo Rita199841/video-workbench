@@ -593,7 +593,7 @@ class PublishBatch(Identity, Base):
 
 
 class PublishAttempt(Identity, Base):
-    """An ordered row in a local export, never a platform publication."""
+    """Immutable plan binding plus the latest handoff and manual publication state."""
 
     __tablename__ = "publish_attempts"
     __table_args__ = (
@@ -601,14 +601,55 @@ class PublishAttempt(Identity, Base):
         UniqueConstraint("batch_id", "plan_id", name="uq_publish_batch_plan"),
         CheckConstraint(
             "status IN ('exported','simulated','failed','needs_review',"
-            "'confirmed_sent','retry_allowed')",
+            "'confirmed_sent','retry_allowed','push_queued','pushing','draft_saved')",
             name="ck_publish_attempt",
+        ),
+        CheckConstraint(
+            "delivery_channel IN ('offline_zip','draftpilot')", name="ck_publish_channel"
         ),
     )
     batch_id: Mapped[UUID] = mapped_column(ForeignKey("publish_batches.id"))
     plan_id: Mapped[UUID] = mapped_column(ForeignKey("publish_plans.id"), index=True)
     row: Mapped[int]
     status: Mapped[str] = mapped_column(default="exported")
+    delivery_channel: Mapped[str] = mapped_column(
+        default="offline_zip", server_default="offline_zip"
+    )
+    device_key: Mapped[str | None]
+    published_url: Mapped[str | None]
+    platform_video_id: Mapped[str | None]
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DraftPilotJob(Identity, Base):
+    __tablename__ = "draftpilot_jobs"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('queued','running','success','failed','needs_review')",
+            name="ck_draftpilot_job",
+        ),
+        Index(
+            "uq_draftpilot_running",
+            "device_key",
+            unique=True,
+            postgresql_where=text("status = 'running'"),
+            sqlite_where=text("status = 'running'"),
+        ),
+        Index("ix_draftpilot_queue", "device_key", "status", "created_at"),
+    )
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"))
+    attempt_id: Mapped[UUID] = mapped_column(ForeignKey("publish_attempts.id"), unique=True)
+    device_key: Mapped[str]
+    job_id: Mapped[str] = mapped_column(unique=True)
+    status: Mapped[str] = mapped_column(default="queued")
+    expected_duration: Mapped[float | None]
+    actual_duration: Mapped[float | None]
+    screenshot_storage_key: Mapped[str | None]
+    error: Mapped[str] = mapped_column(default="", server_default="")
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class PublishReceipt(Identity, Base):
