@@ -170,7 +170,12 @@ def _check_revision(
     if plan.score.sha256 != old.score.sha256:
         raise ValueError("单镜返修需沿用原版商用音乐。")
     previous = base.inputs["shots"]
-    (number,) = [i for i, shot in enumerate(shots, 1) if shot != previous[i - 1]]
+    different = [i for i, shot in enumerate(shots, 1) if shot != previous[i - 1]]
+    if not different:
+        if plan.words != old.words or plan.narration.sha256 != old.narration.sha256:
+            raise ValueError("画面或排版返修须保留配音与逐词时间码。")
+        return
+    (number,) = different
     if [w for w in plan.words if w.shot_number != number] != [
         w for w in old.words if w.shot_number != number
     ]:

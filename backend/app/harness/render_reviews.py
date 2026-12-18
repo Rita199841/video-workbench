@@ -13,6 +13,7 @@ from app.auth import DB, Account, log_event, membership, require_editor
 from app.harness import render_audio, renders
 from app.harness.analysis_schema import Approval, Input, Timestamp
 from app.harness.story_schema import Short
+from app.integrations.caption_style import CaptionStyle
 from app.media_response import PRIVATE
 from app.models import Member, RenderReview, RenderRun
 
@@ -72,6 +73,10 @@ class ReviewEvent(ReviewInput):
 
 
 class ReviewShot(BaseModel):
+    duration_ms: int
+    caption_style: CaptionStyle | None = None
+    picture_id: UUID | None = None
+    picture_sha256: str | None = None
     number: int
     start_ms: int
     end_ms: int
@@ -110,6 +115,10 @@ def _shots(row: RenderRun) -> list[ReviewShot]:
         result.append(
             ReviewShot(
                 number=i,
+                duration_ms=shot["duration_ms"],
+                caption_style=row.inputs.get("styles", {}).get(str(i - 1)),
+                picture_id=row.inputs.get("pictures", {}).get(str(i - 1), {}).get("id"),
+                picture_sha256=row.inputs.get("pictures", {}).get(str(i - 1), {}).get("sha256"),
                 start_ms=start,
                 end_ms=end,
                 asset_version_id=shot["asset_version_id"],

@@ -1,6 +1,6 @@
-import type { StoryShot as BaseShot } from "../video-tools/live-host";
-type CaptionStyle = {x:number; y:number; font_size:number};
-type StoryShot = BaseShot & { caption_style?: CaptionStyle };
+import type { StoryShot as BaseShot, TimelinePlan } from "../video-tools/live-host";
+export type CaptionStyle = {x:number; y:number; font_size:number};
+export type StoryShot = BaseShot & { caption_style?: CaptionStyle };
 
 export const defaultStyle: CaptionStyle = { x: 360, y: 996, font_size: 46 };
 export const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
@@ -47,7 +47,10 @@ export function restore(shots: StoryShot[], data: unknown): StoryShot[] {
       && s.caption_style.x >= 36 && s.caption_style.x <= 684 && s.caption_style.y >= 64
       && s.caption_style.y <= 1216 && s.caption_style.font_size >= 24 && s.caption_style.font_size <= 88)))
     || boundaries(data).at(-1) !== boundaries(shots).at(-1)) return shots;
-  return shots.map((s, i) => ({ ...s, ...fields(data[i]) }));
+  return shots.map((s, i) => {
+    const {caption_style:style,...editable}=fields(data[i]);
+    return {...s,...editable,caption_style:style ? {x:style.x,y:style.y,font_size:style.font_size} : undefined};
+  });
 }
 
 export function same(a: StoryShot, b: StoryShot) {
@@ -56,4 +59,19 @@ export function same(a: StoryShot, b: StoryShot) {
 
 export function usedAssets(shots: StoryShot[]) {
   return [...new Set(shots.flatMap(s => s.asset_version_id ? [s.asset_version_id] : []))];
+}
+
+export function editPayload(shots: StoryShot[], asset: string, instruction: string): TimelinePlan {
+  return {shots: shots.map(({duration_ms,subtitle,caption_style}) =>
+    ({duration_ms,subtitle,caption_style})), asset_version_id:asset, picture:instruction.trim()||null};
+}
+
+export function canAdopt(
+  draft: {status:string; id:string; payload:TimelinePlan; sample:{sha256:string}|null}|undefined,
+  viewed:string, accepted:string,
+) {
+  if (!draft || draft.status!=="ready") return false;
+  if (!draft.payload.picture) return !draft.sample;
+  return !!draft.sample && /^[a-f0-9]{64}$/.test(draft.sample.sha256) &&
+    draft.id===viewed && draft.id===accepted;
 }

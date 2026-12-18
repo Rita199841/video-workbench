@@ -11,6 +11,7 @@ from app.cost_report import router as report_router
 from app.harness.media_proxy import router as media_proxy_router
 from app.harness.registry import router as registry_router
 from app.harness.render_audio import router as render_audio_router
+from app.harness.render_edits import router as render_edits_router
 from app.harness.render_reviews import router as render_review_router
 from app.harness.renders import router as render_router
 from app.harness.storyboard import router as storyboard_router
@@ -55,6 +56,7 @@ app.include_router(storyboard_router, prefix="/api/v1")
 app.include_router(render_router, prefix="/api/v1")
 app.include_router(render_audio_router, prefix="/api/v1")
 app.include_router(render_review_router, prefix="/api/v1")
+app.include_router(render_edits_router, prefix="/api/v1")
 
 
 class HealthResponse(BaseModel):

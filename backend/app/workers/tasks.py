@@ -9,6 +9,7 @@ from app.harness import (
     orchestration_media,
     paid,
     planner,
+    render_edits,
     renders,
     storyboard,
     title_rewrite,
@@ -85,6 +86,22 @@ def recover_renders() -> None:
         pending = renders.recover(db)
     for rid in pending:
         renders.enqueue(rid)
+    with Session(engine()) as db:
+        samples = render_edits.recover(db)
+    for eid in samples:
+        render_edits.enqueue(eid)
+
+
+@celery_app.task(
+    name="video_workbench.picture.execute",
+    ignore_result=True,
+    max_retries=0,
+    soft_time_limit=480,
+    time_limit=520,
+)
+def edit_picture(edit_id: str) -> None:
+    with Session(engine()) as db:
+        render_edits.execute(db, storage(), UUID(edit_id))
 
 
 @celery_app.task(

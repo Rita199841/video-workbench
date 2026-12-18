@@ -7,13 +7,14 @@ import { boundaries, roll } from "./timeline";
 
 type Props = {
   shots: StoryShot[];
+  externalHistory?: boolean;
   disabled: boolean;
   edit: (shots: StoryShot[]) => void;
   locate: (index: number) => void;
 };
 
 // Never mutate the reviewed version. Commit cut changes only to the parent's pending draft.
-export function CutEditor({shots, disabled, edit, locate}: Props) {
+export function CutEditor({shots, disabled, edit, locate, externalHistory}: Props) {
   const [earlier, undo] = useState<StoryShot[][]>([]);
   const [later, redo] = useState<StoryShot[][]>([]);
   const [drag, move] = useState<StoryShot[]>();
@@ -23,7 +24,7 @@ export function CutEditor({shots, disabled, edit, locate}: Props) {
   function commit(next?: StoryShot[]) {
     move(undefined);
     if (!next || next === shots || disabled) return;
-    undo(prev=>[...prev.slice(-29), shots]);
+    if (!externalHistory) undo(prev=>[...prev.slice(-29), shots]);
     redo([]);
     edit(next);
   }
@@ -41,8 +42,8 @@ export function CutEditor({shots, disabled, edit, locate}: Props) {
   return <section className="tb-cuts">
     <div className="vt-inline">
       <strong>分镜时间线</strong>
-      <Button size="small" disabled={!earlier.length || disabled} onClick={()=>restore(earlier,true)}>撤销</Button>
-      <Button size="small" disabled={!later.length || disabled} onClick={()=>restore(later,false)}>重做</Button>
+      {!externalHistory && <><Button size="small" disabled={!earlier.length || disabled} onClick={()=>restore(earlier,true)}>撤销</Button>
+      <Button size="small" disabled={!later.length || disabled} onClick={()=>restore(later,false)}>重做</Button></>}
       <small>拖动分界或按 ← / → 微调一帧，Shift 加方向键调整半秒</small>
     </div>
     <div className="tb-roll-scroll"><div className="tb-roll" style={{minWidth:Math.max(340, total/12)}}>

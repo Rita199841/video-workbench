@@ -336,12 +336,33 @@ export interface ReviewEvent {
   created_at: string;
 }
 
+export type CaptionStyle = {x:number; y:number; font_size:number};
+export interface TimelinePlan {
+  shots: {duration_ms:number; subtitle:string; caption_style?:CaptionStyle|null}[];
+  asset_version_id:string;
+  picture:string|null;
+}
+export interface RenderEdit {
+  id:string;
+  render_id:string;
+  output_version_id:string;
+  comment_id:string;
+  status:"queued"|"running"|"ready"|"failed";
+  payload:TimelinePlan;
+  created_at:string;
+  sample:{sha256:string; size:number; summary:string}|null;
+}
+
 export interface RenderReview {
   render: RenderRun;
   shots: {
     number: number;
     start_ms: number;
     end_ms: number;
+    duration_ms:number;
+    caption_style:CaptionStyle|null;
+    picture_id:string|null;
+    picture_sha256:string|null;
     subtitle: string;
     voiceover: string;
     asset_version_id: string;
@@ -614,6 +635,17 @@ export async function login(origin: string, username: string, password: string) 
         input.action === "comment" ? "/renders/" + id + "/review" : "/reviews?rid=" + encodeURIComponent(id),
         json("POST", input),
       ),
+    renderEdits: (id:string, offset:number, signal:AbortSignal) =>
+      call<RenderEdit[]>("/renders/"+id+"/edits?offset="+offset,{signal}),
+    saveEdit: (id:string, data:TimelinePlan & {request_key:string; output_version_id:string; comment_id:string}) =>
+      call<RenderEdit>("/renders/"+id+"/edits",json("POST",data)),
+    async picture(id:string, eid:string, digest:string, signal:AbortSignal) {
+      const video=await call<Blob>("/renders/"+id+"/edits/"+eid+"/video",{signal},"mp4");
+      if(await blobSHA256(video)!==digest) throw new Error("样片校验失败，请重新生成。");
+      return video;
+    },
+    confirmEdit: (id:string,eid:string, data:{output_version_id:string; request_key:string; confirmed:true; sample_sha256?:string; soundtrack?:Soundtrack}) =>
+      call<RenderRun>("/renders/"+id+"/edits/"+eid+"/confirm",json("POST",data)),
     reviseRender: (id: string, input: RevisionInput) =>
       call<RenderRun>("/renders/" + id + "/revisions", {
         ...json("POST", input), signal: AbortSignal.timeout(60000),

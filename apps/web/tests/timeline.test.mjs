@@ -49,3 +49,23 @@ test("restore editable fields only and reject invalid timing or style", () => {
   assert.equal(restore(shots,data.map(s=>({...s,caption_style:{...defaultStyle,x:720}}))),shots);
   assert.equal(restore(shots,{}),shots);
 });
+
+
+import {editPayload,canAdopt} from "../src/features/viral-clone/timeline.ts";
+test("timeline proposals whitelist fields and do not import bindings from browser storage",()=>{
+  const stored=shots.map(s=>({...fields(s),asset_version_id:"foreign",caption_style:{...defaultStyle,url:"private"}}));
+  const plan=editPayload(restore(shots,stored),"selected","  ");
+  assert.equal(plan.picture,null);
+  assert.equal(plan.asset_version_id,"selected");
+  assert.deepEqual(plan.shots[0],{subtitle:shots[0].subtitle,duration_ms:3000,caption_style:defaultStyle});
+  assert(!JSON.stringify(plan).includes("foreign"));
+});
+test("a local sample needs a matching preview and explicit adoption",()=>{
+  const draft={id:"a",status:"ready",payload:editPayload(shots,"one","提亮"),sample:{sha256:"f".repeat(64)}};
+  assert(canAdopt(draft,"a","a"));
+  assert(!canAdopt(draft,"a","b"));
+  assert(!canAdopt(draft,"","a"));
+  assert(!canAdopt({...draft,status:"failed"},"a","a"));
+  assert(!canAdopt({...draft,sample:null},"a","a"));
+  assert(canAdopt({...draft,payload:editPayload(shots,"one",""),sample:null},"",""));
+});
