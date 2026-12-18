@@ -62,6 +62,9 @@ class PackConfig(TypedDict, total=False):
 
 
 def checked_pack(pack: PackConfig) -> PackConfig:
+    from app.daily_config import rules
+
+    rules(pack)
     payload = json.dumps(pack, ensure_ascii=False, allow_nan=False)
     if len(payload.encode()) > 32768 or "\\u0000" in payload:
         raise ValueError("项目配置不能含空字符或超过 32 KiB。")

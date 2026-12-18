@@ -16,6 +16,7 @@ import { DecodePanel } from "./DecodePanel";
 const pageSize = 50;
 
 interface Props {
+  automatic: Set<string>;
   area: "a" | "b" | "research";
   onRefresh: () => void;
   channel: Channel;
@@ -33,7 +34,7 @@ interface Sheet {
   versions: Evidence[];
 }
 
-export function ResearchPanel({ area, onRefresh, session, url, reference, onSelect, channel, setChannel }: Props) {
+export function ResearchPanel({ automatic, area, onRefresh, session, url, reference, onSelect, channel, setChannel }: Props) {
   const router = useRouter();
   const { project, busy, execute } = useVideoTools();
   const { message } = App.useApp();
@@ -171,7 +172,7 @@ export function ResearchPanel({ area, onRefresh, session, url, reference, onSele
       <small>按规范化链接去重，重复登记沿用原入口。替换视频保留历史版本。</small>
     </div>}
     {recent && !reference && <small role="status">{duplicate ? "已匹配已有记录，沿用原入口。" : "来源已登记，可补充 MP4 或进入编排。"}</small>}
-    {recent && <div className="wb-source-row"><span className="wb-tag">{channels[recent.source_type]}</span>
+    {recent && <div className="wb-source-row"><span className="wb-tag">{automatic.has(recent.id) ? "今日自动抓取" : channels[recent.source_type]}</span>
       <span title={recent.source_url}>{recent.source_url}</span>
       <Link href={projectUrl("/orchestrator",project.id) + "&source=" + recent.id}>去编排 →</Link></div>}
     {area === "b" && <form id="vt-analysis-open" onSubmit={event => {
@@ -195,10 +196,10 @@ export function ResearchPanel({ area, onRefresh, session, url, reference, onSele
         const row = waiting.find(item => item.id === value);
         if (row) { setChannel(row.source_type); onSelect(row.source_url); }
       }}
-      options={waiting.map(item => ({ value: item.id, label: channels[item.source_type] + " · " + item.source_url }))} />}
+      options={waiting.map(item => ({ value: item.id, label: (automatic.has(item.id) ? "今日自动抓取" : channels[item.source_type]) + " · " + item.source_url }))} />}
     {waiting.slice(0,3).map(row => <button className="wb-source-row" type="button" key={row.id}
       onClick={() => { setChannel(row.source_type); onSelect(row.source_url); }}>
-      <span className="wb-tag">{channels[row.source_type]}</span>
+      <span className="wb-tag">{automatic.has(row.id) ? "今日自动抓取" : channels[row.source_type]}</span>
       <span title={row.source_url}>{row.source_url}</span>
     </button>)}
     {hasMore && <Button type="link" disabled={busy} onClick={moreWaiting}>加载更多待补充来源</Button>}

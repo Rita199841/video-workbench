@@ -958,6 +958,466 @@
         "title": "Credentials",
         "type": "object"
       },
+      "DailyApproval": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DailyChoice"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "request_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9_.:-]+$",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "items"
+        ],
+        "title": "DailyApproval",
+        "type": "object"
+      },
+      "DailyAutomationConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "daily_budget_cap_cents": {
+            "default": 500,
+            "maximum": 1000000000000.0,
+            "minimum": 0.0,
+            "title": "Daily Budget Cap Cents",
+            "type": "integer"
+          },
+          "daily_image_quota": {
+            "default": 0,
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Daily Image Quota",
+            "type": "integer"
+          },
+          "daily_video_quota": {
+            "default": 1,
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Daily Video Quota",
+            "type": "integer"
+          },
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "fallback_mode": {
+            "default": "existing_pool",
+            "enum": [
+              "existing_pool",
+              "skip_research",
+              "fail"
+            ],
+            "title": "Fallback Mode",
+            "type": "string"
+          },
+          "run_time_local": {
+            "default": "07:00",
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Run Time Local",
+            "type": "string"
+          },
+          "sorftime_pages": {
+            "default": 1,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Sorftime Pages",
+            "type": "integer"
+          },
+          "sorftime_queries": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Sorftime Queries",
+            "type": "array"
+          },
+          "sorftime_site": {
+            "default": "US",
+            "enum": [
+              "US",
+              "MY",
+              "PH",
+              "VN",
+              "TH",
+              "ID",
+              "GB",
+              "JP"
+            ],
+            "title": "Sorftime Site",
+            "type": "string"
+          }
+        },
+        "title": "DailyAutomationConfig",
+        "type": "object"
+      },
+      "DailyBatchView": {
+        "properties": {
+          "acquisition_status": {
+            "title": "Acquisition Status",
+            "type": "string"
+          },
+          "batch_date": {
+            "format": "date",
+            "title": "Batch Date",
+            "type": "string"
+          },
+          "batch_key": {
+            "default": "",
+            "title": "Batch Key",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "fetched_count": {
+            "title": "Fetched Count",
+            "type": "integer"
+          },
+          "go_pilot": {
+            "default": 0,
+            "title": "Go Pilot",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "new_research_count": {
+            "title": "New Research Count",
+            "type": "integer"
+          },
+          "proxies_failed": {
+            "default": 0,
+            "title": "Proxies Failed",
+            "type": "integer"
+          },
+          "proxies_queued": {
+            "title": "Proxies Queued",
+            "type": "integer"
+          },
+          "proxies_ready": {
+            "default": 0,
+            "title": "Proxies Ready",
+            "type": "integer"
+          },
+          "runs_created": {
+            "title": "Runs Created",
+            "type": "integer"
+          },
+          "slot_index": {
+            "title": "Slot Index",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "trigger_mode": {
+            "title": "Trigger Mode",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "batch_date",
+          "slot_index",
+          "trigger_mode",
+          "status",
+          "acquisition_status",
+          "fetched_count",
+          "new_research_count",
+          "proxies_queued",
+          "runs_created",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "DailyBatchView",
+        "type": "object"
+      },
+      "DailyBrief": {
+        "properties": {
+          "available_cents": {
+            "title": "Available Cents",
+            "type": "integer"
+          },
+          "config": {
+            "$ref": "#/components/schemas/DailyAutomationConfig"
+          },
+          "date_local": {
+            "format": "date",
+            "title": "Date Local",
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/DailyBatchView"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyBatchView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "new_item_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "New Item Ids",
+            "type": "array"
+          },
+          "pending": {
+            "items": {
+              "$ref": "#/components/schemas/DailyPending"
+            },
+            "title": "Pending",
+            "type": "array"
+          },
+          "remaining_daily_cents": {
+            "title": "Remaining Daily Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date_local",
+          "config",
+          "latest",
+          "history",
+          "pending",
+          "new_item_ids",
+          "remaining_daily_cents",
+          "available_cents"
+        ],
+        "title": "DailyBrief",
+        "type": "object"
+      },
+      "DailyChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "authorization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Authorization"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision": {
+            "default": "approve",
+            "enum": [
+              "approve",
+              "skip"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "gate": {
+            "default": "G1",
+            "enum": [
+              "G1",
+              "BUDGET"
+            ],
+            "title": "Gate",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "step_id": {
+            "format": "uuid",
+            "title": "Step Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "step_id"
+        ],
+        "title": "DailyChoice",
+        "type": "object"
+      },
+      "DailyOutcome": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "run_id",
+          "success"
+        ],
+        "title": "DailyOutcome",
+        "type": "object"
+      },
+      "DailyPending": {
+        "properties": {
+          "daily": {
+            "title": "Daily",
+            "type": "boolean"
+          },
+          "estimated_reserve_cents": {
+            "title": "Estimated Reserve Cents",
+            "type": "integer"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "gate": {
+            "title": "Gate",
+            "type": "string"
+          },
+          "goal": {
+            "title": "Goal",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
+          "step_id": {
+            "format": "uuid",
+            "title": "Step Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "step_id",
+          "step",
+          "gate",
+          "goal",
+          "reason",
+          "source_url",
+          "recommendation",
+          "evidence",
+          "estimated_reserve_cents",
+          "daily"
+        ],
+        "title": "DailyPending",
+        "type": "object"
+      },
+      "DailyTrigger": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_extra_slot": {
+            "default": false,
+            "title": "Allow Extra Slot",
+            "type": "boolean"
+          },
+          "request_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9_.:-]+$",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "title": "DailyTrigger",
+        "type": "object"
+      },
       "Dashboard": {
         "properties": {
           "budget": {
@@ -9138,6 +9598,232 @@
         "summary": "Read Summary",
         "tags": [
           "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/daily-automation/batch-approve": {
+      "post": {
+        "operationId": "batch_approve_api_v1_projects__project_id__daily_automation_batch_approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DailyApproval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DailyOutcome"
+                  },
+                  "title": "Response Batch Approve Api V1 Projects  Project Id  Daily Automation Batch Approve Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Batch Approve",
+        "tags": [
+          "daily automation"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/daily-automation/brief": {
+      "get": {
+        "operationId": "brief_api_v1_projects__project_id__daily_automation_brief_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyBrief"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Brief",
+        "tags": [
+          "daily automation"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/daily-automation/config": {
+      "put": {
+        "operationId": "configure_api_v1_projects__project_id__daily_automation_config_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DailyAutomationConfig"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyAutomationConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Configure",
+        "tags": [
+          "daily automation"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/daily-automation/run": {
+      "post": {
+        "operationId": "trigger_api_v1_projects__project_id__daily_automation_run_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DailyTrigger"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyBatchView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Trigger",
+        "tags": [
+          "daily automation"
         ]
       }
     },

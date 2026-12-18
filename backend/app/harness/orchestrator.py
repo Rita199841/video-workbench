@@ -14,7 +14,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from app import projects
 from app.auth import log_event, require_editor
-from app.harness import media_proxy, orchestration_media, paid
+from app.harness import daily_budget, media_proxy, orchestration_media, paid
 from app.harness.context_builder import build_project_context
 from app.harness.model_router import (
     OrchestratorPlanner,
@@ -32,7 +32,7 @@ from app.harness.orchestration_inputs import (
     evidence_card,
     inspect_inputs,
 )
-from app.harness.orchestration_services import PAID, Services, validate_assets
+from app.harness.orchestration_services import PAID, PlanningContext, Services, validate_assets
 from app.harness.planner import ExternalPlanner
 from app.harness.registry import registered_skills
 from app.models import AuditEvent, OrchestratorRun, OrchestratorStep, Project, now
@@ -41,7 +41,7 @@ TERMINAL = {"completed", "cancelled", "failed"}
 DONE = {"completed", "skipped"}
 
 
-def _claim(svc: Services, command: Command, action: str, run_id: UUID | None):
+def _claim(svc: PlanningContext, command: Command, action: str, run_id: UUID | None):
     """Claim before side effects. A conflicting insert waits for the winner's commit."""
     db, member = svc.db, svc.member
     require_editor(member)
@@ -74,7 +74,7 @@ def _claim(svc: Services, command: Command, action: str, run_id: UUID | None):
     return UUID(entry.details["run_id"]), True
 
 
-def _plan(svc: Services, request: Create, rid: UUID):
+def _plan(svc: PlanningContext, request: Create, rid: UUID):
     db, member = svc.db, svc.member
     context = build_project_context(db, member.project_id)
     catalog = registered_skills()
@@ -152,6 +152,8 @@ def _plan(svc: Services, request: Create, rid: UUID):
 
 
 def apply(svc: Services, op: str, command: Command, run_id: UUID | None = None) -> UUID:
+    if command.request_id.startswith("daily:"):
+        raise HTTPException(422, "该请求前缀由每日备料保留。")
     rid, replay = _claim(svc, command, op, run_id)
     db, member = svc.db, svc.member
     if replay:
@@ -183,7 +185,7 @@ def apply(svc: Services, op: str, command: Command, run_id: UUID | None = None) 
 
 
 class Runtime:
-    def __init__(self, svc: Services, run: OrchestratorRun, request_id: str):
+    def __init__(self, svc: Services | PlanningContext, run: OrchestratorRun, request_id: str):
         self.svc, self.db, self.member = svc, svc.db, svc.member
         self.run, self.ctx, self.request_id = run, run.context_json, request_id
         self.steps = {
@@ -281,7 +283,7 @@ class Runtime:
         title = self.key == "title_rewrite"
         saved = self.ctx["title_model"] if title else self.ctx["models"][self.spec.slot]
         project = self.db.get_one(Project, self.run.project_id)
-        if project.pack_config != self.run.pack_snapshot:
+        if production_pack(project.pack_config) != production_pack(self.run.pack_snapshot):
             raise HTTPException(409, "项目配置已变化。请重新规划并授权。")
         route = resolve_routes(self.run.pack_snapshot, for_title=title)[self.spec.slot]
         if route != Route.model_validate(saved):
@@ -443,6 +445,8 @@ class Runtime:
         if source["MISSING"]["blocking"] or source["CONTRADICTORY"]:
             raise HTTPException(409, "请先核对来源。")
         validate_assets(self.db, self.run.project_id, self.data)
+        if "daily_batch_id" in self.ctx:
+            daily_budget.guard(self.db, self.member, self.run, route.reserve_cents, step=self.step)
         self.queue(self.svc.start_paid(self.run, self.step, self.data, route))
         self.event("step_executed", status="queued", output_ref=self.step.output_ref)
 
@@ -582,3 +586,31 @@ class Runtime:
             if command.authorization
             else None,
         )
+
+
+def production_pack(pack):
+    # Scheduling preferences are not creative input or model authorization.
+    value = dict(pack)
+    ext = dict(value.pop("extensions", {}))
+    ext.pop("daily_automation", None)
+    if ext:
+        value["extensions"] = ext
+    return value
+
+
+def daily_trend(svc: PlanningContext, request: Create, batch_id: UUID):
+    """A worker has no login session, publishing service, or paid dispatch capabilities."""
+    rid, replay = _claim(svc, request, "create", None)
+    if replay:
+        return svc.db.get_one(OrchestratorRun, rid)
+    run = _plan(svc, request, rid)
+    run.context_json["daily_batch_id"] = str(batch_id)
+    runtime = Runtime(svc, run, request.request_id)
+    if runtime.key != "trend_validation":
+        raise HTTPException(409, "每日备料只能执行免费趋势评估。")
+    runtime.advance()
+    if run.status != "waiting_gate" or run.current_gate not in {"G1", "INPUT"}:
+        raise HTTPException(409, "每日备料必须停在人工门禁。")
+    flag_modified(run, "context_json")
+    svc.db.flush()
+    return run

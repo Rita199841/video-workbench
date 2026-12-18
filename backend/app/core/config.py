@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     creative_usd_cny_rate: str = ""
     orchestrator_models: dict[str, PlannerModel] = Field(default_factory=dict)
     orchestrator_api_key: SecretStr = Field(default=SecretStr(""), repr=False, exclude=True)
+    sorftime_mcp_url: SecretStr = Field(default=SecretStr(""), repr=False, exclude=True)
+    sorftime_mcp_authorization: SecretStr = Field(default=SecretStr(""), repr=False, exclude=True)
     storage_root: Path = Path(".run/storage")
 
     max_upload_mb: int = Field(default=2048, gt=0, le=1048576)

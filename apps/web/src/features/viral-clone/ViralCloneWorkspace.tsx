@@ -2,7 +2,7 @@
 
 import { Alert, Button, Input, Select } from "antd";
 import { useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { canEdit, validUrl } from "../video-tools/host-adapter";
 import { Icon } from "../video-tools/Scene";
@@ -51,6 +51,16 @@ function SourceForm({ area, refId }: {area: Area; refId: string | null}) {
     if (asset) bind(asset);
   }
 
+  const [automatic, setAutomatic] = useState(new Set<string>());
+  useEffect(() => {
+    if (area !== "research") return;
+    let active = true;
+    session.workbench(project.id).morning()
+      .then(data => { if (active) setAutomatic(new Set(data.new_item_ids)); })
+      .catch(() => { if (active) setAutomatic(new Set()); });
+    return () => { active = false; };
+  }, [area, session, project.id, refresh]);
+
   const source = <section className="tb-block">
             <div className="vt-row"><h3>结构参考</h3><span className="vt-muted">仅供拆解</span></div>
             <div>
@@ -83,12 +93,12 @@ function SourceForm({ area, refId }: {area: Area; refId: string | null}) {
                   disabled={!validUrl(url) || busy || !canEdit(project.role)}>手动上传 MP4</Button>
               </div>
             </div>
-            {session && <ResearchPanel key={reference?.versionId ?? "new"} area={area} onRefresh={onRefresh} channel={channel} setChannel={setChannel} session={session} url={url} reference={ready}
+            {session && <ResearchPanel automatic={automatic} key={reference?.versionId ?? "new"} area={area} onRefresh={onRefresh} channel={channel} setChannel={setChannel} session={session} url={url} reference={ready}
               onSelect={value => { setUrl(value); setReferenceVersion(undefined); }} />}
             {!ready && <Alert type="warning" title={refId && !initial ? "参考素材无效或不属于本项目" : "等待绑定参考 MP4"}
               description="只登记来源不会启动制作。外部视频分析另有限额。" />}
           </section>;
-  const shared = { source, reference: ready, refresh, onRefresh };
+  const shared = { automatic, source, reference: ready, refresh, onRefresh };
   return area === "b" ? <TrackBWorkspace {...shared} /> :
     <SourceList {...shared} area={area} references={references} select={bind}/>;
 }

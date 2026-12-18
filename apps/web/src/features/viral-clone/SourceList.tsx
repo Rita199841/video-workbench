@@ -10,8 +10,8 @@ import type { DecodeRun, Source } from "../video-tools/live-host";
 import { channels, projectUrl } from "../workbench/api";
 import { MixPanel } from "./MixPanel";
 
-export function SourceList({ area, source, reference, references, select, refresh, onRefresh }: {
-  area: "a" | "research"; source: ReactNode; reference?: Asset; references: Asset[];
+export function SourceList({ automatic, area, source, reference, references, select, refresh, onRefresh }: {
+  automatic: Set<string>; area: "a" | "research"; source: ReactNode; reference?: Asset; references: Asset[];
   select: (a: Asset) => void; refresh: number; onRefresh: () => void;
 }) {
   const { project, session, busy, execute } = useVideoTools();
@@ -61,7 +61,7 @@ export function SourceList({ area, source, reference, references, select, refres
       {error && <Alert type="error" title={error}/>}
       {!reference ? <Empty description="先从左侧选择参考或登记来源并补充 MP4" /> : <>
         <div className="vt-row"><h3>{reference.name}</h3>
-          {item && item.asset_version_id === version && <span className="wb-tag">{channels[item.source_type]}</span>}
+          {item && item.asset_version_id === version && <span className="wb-tag">{automatic.has(item.id) ? "今日自动抓取" : channels[item.source_type]}</span>}
         </div>
         {area === "research" ? <>
           <p>在左侧逐镜记录画面、台词和归因证据，再选择制作方式。仅供参考的视频不会用作成片素材。</p>

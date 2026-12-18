@@ -5,7 +5,7 @@ x-backend: &backend
   build:
     context: ..
     dockerfile: backend/Dockerfile
-  environment:
+  environment: &backend-env
     WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:3000}
     POSTGRES_HOST: postgres
     POSTGRES_PORT: 5432
@@ -70,6 +70,10 @@ services:
       retries: 15
 
   worker-ai: &worker
+    environment:
+      <<: *backend-env
+      SORFTIME_MCP_URL: ${SORFTIME_MCP_URL:-}
+      SORFTIME_MCP_AUTHORIZATION: ${SORFTIME_MCP_AUTHORIZATION:-}
     restart: unless-stopped
     <<: *backend
     command: ["celery", "-A", "app.workers.celery_app:celery_app", "worker", "-Q", "video-workbench", "--concurrency=2", "--loglevel=INFO"]
@@ -88,6 +92,7 @@ services:
 
   worker-mix:
     <<: *worker
+    environment: *backend-env
     command: ["celery", "-A", "app.workers.celery_app:celery_app", "worker", "-Q", "track_a_mix", "--concurrency=1", "--loglevel=INFO"]
 
   beat:

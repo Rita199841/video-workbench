@@ -21,6 +21,8 @@ celery_app.conf.update(
         Queue(q, routing_key=q) for q in ("video-workbench", "track_a_mix", "hypit_render")
     ),
     task_routes={
+        "video_workbench.daily.scan": {"queue": "video-workbench"},
+        "video_workbench.daily.prepare": {"queue": "video-workbench"},
         "video_workbench.picture.execute": {"queue": "track_a_mix"},
         "video_workbench.orchestrator.scenes": {"queue": "track_a_mix"},
         "video_workbench.orchestrator.plan": {"queue": "video-workbench"},
@@ -31,6 +33,7 @@ celery_app.conf.update(
     worker_prefetch_multiplier=1,
     task_default_queue="video-workbench",
     beat_schedule={
+        "daily-preparation": {"task": "video_workbench.daily.scan", "schedule": 60.0},
         "recover-track-a-mixes": {
             "task": "video_workbench.track_a_mix.recover",
             "schedule": 60.0,
