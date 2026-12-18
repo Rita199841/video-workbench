@@ -90,14 +90,24 @@ def request_proxy(
     store: assets.Store,
     response: Response,
 ) -> ProxyStatus:
-    from app.workers.tasks import generate_proxy
+    status, ticket = prepare(db, member, store, asset_version_id)
+    if status.status == "ready":
+        response.status_code = 200
+    if ticket:
+        db.commit()
+        dispatch(db, project_id, asset_version_id, ticket)
+    return status
 
+
+def prepare(
+    db: Session, member: Member, store: StorageAdapter, vid: UUID
+) -> tuple[ProxyStatus, str | None]:
+    """Register in the caller transaction. Dispatch only after it commits."""
     require_editor(member)
-    vid = asset_version_id
+    project_id = member.project_id
     version = _lock_version(db, project_id, vid)
     if _valid(store, version):
-        response.status_code = 200
-        return ProxyStatus(asset_version_id=vid, status="ready")
+        return ProxyStatus(asset_version_id=vid, status="ready"), None
     last = _latest(db, project_id, vid)
     if last and last.action in (QUEUED, STARTED):
         created = (
@@ -106,16 +116,20 @@ def request_proxy(
         if now() - created < LEASE:
             return ProxyStatus(
                 asset_version_id=vid, status="queued" if last.action == QUEUED else "processing"
-            )
+            ), None
     ticket = str(uuid4())
     log_event(db, member, QUEUED, vid, request_key=ticket)
-    db.commit()  # Make the ticket visible before the broker can deliver it.
+    return ProxyStatus(asset_version_id=vid, status="queued"), ticket
+
+
+def dispatch(db: Session, project_id: UUID, vid: UUID, ticket: str) -> None:
+    from app.workers.tasks import generate_proxy
+
     try:
         generate_proxy.apply_async(args=[str(project_id), str(vid), ticket], retry=False)
     except Exception:
         _fail(db, project_id, vid, ticket, "broker")
         raise HTTPException(503, "代理转码队列不可用。请重试。") from None
-    return ProxyStatus(asset_version_id=vid, status="queued")
 
 
 def execute(db: Session, store: StorageAdapter, pid: UUID, vid: UUID, ticket: str) -> None:

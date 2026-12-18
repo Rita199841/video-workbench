@@ -110,6 +110,33 @@
         "title": "AudioSource",
         "type": "object"
       },
+      "Authorization": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_external": {
+            "title": "Allow External",
+            "type": "boolean"
+          },
+          "reserve_cents": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000000.0,
+            "title": "Reserve Cents",
+            "type": "integer"
+          },
+          "step_id": {
+            "format": "uuid",
+            "title": "Step Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step_id",
+          "reserve_cents",
+          "allow_external"
+        ],
+        "title": "Authorization",
+        "type": "object"
+      },
       "Batch": {
         "properties": {
           "created_at": {
@@ -573,6 +600,95 @@
         "title": "Checklist",
         "type": "object"
       },
+      "Command": {
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9_.:-]+$",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "title": "Command",
+        "type": "object"
+      },
+      "Create": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Version Id"
+          },
+          "auto_advance": {
+            "default": false,
+            "title": "Auto Advance",
+            "type": "boolean"
+          },
+          "goal": {
+            "maxLength": 1500,
+            "minLength": 1,
+            "pattern": "^[^\\x00]+$",
+            "title": "Goal",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/RunInputs"
+          },
+          "request_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9_.:-]+$",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "research_item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Research Item Id"
+          },
+          "rewrite_title": {
+            "default": false,
+            "title": "Rewrite Title",
+            "type": "boolean"
+          },
+          "track": {
+            "default": "auto",
+            "enum": [
+              "a",
+              "b",
+              "auto"
+            ],
+            "title": "Track",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "goal"
+        ],
+        "title": "Create",
+        "type": "object"
+      },
       "Credentials": {
         "properties": {
           "password": {
@@ -632,6 +748,46 @@
           "runs"
         ],
         "title": "Dashboard",
+        "type": "object"
+      },
+      "Decode": {
+        "additionalProperties": false,
+        "properties": {
+          "inventory": {
+            "items": {
+              "$ref": "#/components/schemas/Stock"
+            },
+            "maxItems": 100,
+            "title": "Inventory",
+            "type": "array"
+          },
+          "previous_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Run Id"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Segments",
+            "type": "array"
+          }
+        },
+        "required": [
+          "segments",
+          "inventory"
+        ],
+        "title": "Decode",
         "type": "object"
       },
       "DecodeRequest": {
@@ -1024,6 +1180,101 @@
           "直述描述"
         ],
         "type": "string"
+      },
+      "GateResolution": {
+        "additionalProperties": false,
+        "properties": {
+          "authorization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Authorization"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "reject",
+              "revise"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "gate": {
+            "enum": [
+              "G1",
+              "G2",
+              "G3",
+              "INPUT",
+              "BUDGET"
+            ],
+            "title": "Gate",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/RunInputs"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1500,
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "replacement_job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replacement Job Id"
+          },
+          "request_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9_.:-]+$",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "skip": {
+            "default": false,
+            "title": "Skip",
+            "type": "boolean"
+          },
+          "step_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Id"
+          }
+        },
+        "required": [
+          "request_id",
+          "gate",
+          "decision"
+        ],
+        "title": "GateResolution",
+        "type": "object"
       },
       "GeneratedBatch": {
         "properties": {
@@ -1618,6 +1869,68 @@
           "role"
         ],
         "title": "MemberChange",
+        "type": "object"
+      },
+      "Mix": {
+        "additionalProperties": false,
+        "properties": {
+          "audio_rights": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Rights"
+          },
+          "audio_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Version Id"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "previous_mix_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Mix Id"
+          },
+          "shots": {
+            "items": {
+              "$ref": "#/components/schemas/Pick"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Shots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shots",
+          "confirmed"
+        ],
+        "title": "Mix",
         "type": "object"
       },
       "MixChecks": {
@@ -3181,6 +3494,36 @@
         "title": "Reference",
         "type": "object"
       },
+      "Render": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "script_version_id": {
+            "format": "uuid",
+            "title": "Script Version Id",
+            "type": "string"
+          },
+          "soundtrack": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Soundtrack"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "script_version_id",
+          "confirmed"
+        ],
+        "title": "Render",
+        "type": "object"
+      },
       "RenderPage": {
         "properties": {
           "enabled": {
@@ -4028,6 +4371,31 @@
         "title": "Revision",
         "type": "object"
       },
+      "Rewrite": {
+        "additionalProperties": false,
+        "properties": {
+          "candidate_id": {
+            "format": "uuid",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "direction",
+          "digest"
+        ],
+        "title": "Rewrite",
+        "type": "object"
+      },
       "RewriteDecision": {
         "additionalProperties": false,
         "properties": {
@@ -4350,6 +4718,109 @@
           "steps"
         ],
         "title": "RunDetail",
+        "type": "object"
+      },
+      "RunInputs": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Version Id"
+          },
+          "mix": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mix"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preflight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "publish_plan_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publish Plan Id"
+          },
+          "render": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Render"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "research_item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Research Item Id"
+          },
+          "storyboard": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Story"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title_rewrite": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rewrite"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trend": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trend"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "RunInputs",
         "type": "object"
       },
       "Save": {
@@ -5157,6 +5628,35 @@
         "title": "Stock",
         "type": "object"
       },
+      "Story": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_version_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Asset Version Ids",
+            "type": "array"
+          },
+          "brief": {
+            "$ref": "#/components/schemas/Brief"
+          },
+          "brief_confirmed": {
+            "title": "Brief Confirmed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "brief",
+          "asset_version_ids",
+          "brief_confirmed"
+        ],
+        "title": "Story",
+        "type": "object"
+      },
       "StoryPage": {
         "properties": {
           "budget": {
@@ -5897,6 +6397,156 @@
           "distinct"
         ],
         "title": "TitleStats",
+        "type": "object"
+      },
+      "Trend": {
+        "additionalProperties": false,
+        "properties": {
+          "attention": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attention"
+          },
+          "commerce_signal": {
+            "default": "unknown",
+            "enum": [
+              "verified",
+              "weak",
+              "none",
+              "unknown"
+            ],
+            "title": "Commerce Signal",
+            "type": "string"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "maxLength": 1500,
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "independent_creators": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Independent Creators"
+          },
+          "lead_days": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Days"
+          },
+          "market": {
+            "anyOf": [
+              {
+                "maxLength": 1500,
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market"
+          },
+          "novelty_only": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Novelty Only"
+          },
+          "product_match": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Match"
+          },
+          "remaining_days": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Days"
+          },
+          "stale": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          }
+        },
+        "title": "Trend",
         "type": "object"
       },
       "ValidationError": {
@@ -7468,6 +8118,62 @@
         "tags": [
           "orchestrator"
         ]
+      },
+      "post": {
+        "operationId": "create_api_v1_projects__project_id__orchestrator_runs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Create"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create",
+        "tags": [
+          "orchestrator"
+        ]
       }
     },
     "/api/v1/projects/{project_id}/orchestrator/runs/{run_id}": {
@@ -7523,6 +8229,210 @@
           }
         ],
         "summary": "Detail",
+        "tags": [
+          "orchestrator"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/orchestrator/runs/{run_id}/advance": {
+      "post": {
+        "operationId": "advance_api_v1_projects__project_id__orchestrator_runs__run_id__advance_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Advance",
+        "tags": [
+          "orchestrator"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/orchestrator/runs/{run_id}/cancel": {
+      "post": {
+        "operationId": "cancel_api_v1_projects__project_id__orchestrator_runs__run_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel",
+        "tags": [
+          "orchestrator"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/orchestrator/runs/{run_id}/gates/resolve": {
+      "post": {
+        "operationId": "resolve_api_v1_projects__project_id__orchestrator_runs__run_id__gates_resolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GateResolution"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Resolve",
         "tags": [
           "orchestrator"
         ]

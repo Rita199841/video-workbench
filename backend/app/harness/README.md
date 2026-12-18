@@ -50,9 +50,9 @@ snapshot = context.model_dump(mode="json")
 
 未出现的状态按零计。统计不含存储键、账号、令牌、素材正文和费用明细。项目自定义字段仍是业务数据，外发前必须按任务挑选最小必要的字段。
 
-### 阶段 2 接入约定
+### 阶段 2 编排入口
 
-1. 主 Agent 先验证项目权限，按名称定位清单，记录所选版本，按项目读取当时的上下文。若需持久化，使用既有 `orchestrator_runs.pack_snapshot` 和 `context_json`。本阶段不写这些字段。
+1. 主 Agent 先验证项目权限，按名称定位清单，记录所选版本，按项目读取当时的上下文。创建时冻结到 `orchestrator_runs.pack_snapshot` 和 `context_json`。既有无请求键的旧记录保持只读。
 2. 按任务补充已核验的素材、脚本、成片版本和证据引用。数量不能证明某段素材足够或已获授权。项目词表从 `pack_config.extensions.roles` 和 `category_codes` 读取。清单版本不改写既有执行器的历史版本标识。
 3. `model_slot` 仅说明能力偏好，`requires_gate` 标识产物交接关联的人工关口。不得据此调用模型、授权付款、选片或发布。现有任务继续经固定入口复核预算、权限、审核、幂等和版本。
 4. 只把经校验的结果引用交给下一步。接入新 Skill 前单独审核执行器和外发范围，避免从清单、提示词或用户数据导入代码。
@@ -60,9 +60,15 @@ snapshot = context.model_dump(mode="json")
 ## 阶段 2 的插件接入
 
 - 四个插件均放在 `app.integrations`。素材标注从项目的 `pack_config.extensions.shot_categories` 读取动态分类，`governance.min_tag_confidence` 可设最低置信度。通用字段复用 `app.projects.PackConfig`。加载单包与扫描全目录共用清单和 JSON Pointer 校验。
-- 预览代理由编辑或管理员按 [媒体目录说明](../../../docs/media-folder.md) 触发。只有这项新增动作会派发转码。工作台的上传、A/B 线、标题和发布入口仍由原服务执行。
-- 插件回执交给 `plugin_billing.to_paid_usage(report)`，再由已获授权的付费任务走 `paid.py`。适配器不创建费用、不换汇、不申请预算。新增任务类型必须先登记到 `PAID_RUN_REGISTRY`，本阶段继续使用已有三类。缺失回执或正数美元金额缺少有效汇率时待核，不以预留金额代替插件实际费用。
-- [验收与对接说明](../../../docs/harness/phase2-pr6.md) 列出插件入口、验证方法和当前边界。编排原则和预评估文档仅作后续设计参考。
+- 预览代理由编辑或管理员按 [媒体目录说明](../../../docs/media-folder.md) 触发。编排器复用相同的票据、权限与派发服务。工作台的上传、A/B 线、标题和发布入口仍由原服务执行。
+- 插件回执交给 `plugin_billing.to_paid_usage(report)`，再由已获授权的付费任务走 `paid.py`。适配器不创建费用、不换汇、不申请预算。新增任务类型必须先登记到 `PAID_RUN_REGISTRY`，在原三类基础上增加独立的 `planner` 计费类型。缺失回执或正数美元金额缺少有效汇率时待核，不以预留金额代替插件实际费用。
+- [验收与对接说明](../../../docs/harness/phase2-pr6.md) 列出插件入口、验证方法和当前边界。
+
+## PR-7 主 Agent
+
+[状态机](orchestrator.py) 通过[受限的业务调用](orchestration_services.py)推进 A、B 线。[路由器](model_router.py)只接受服务端配置的别名。默认本地规则规划，外部建议须单次授权并经 [planner](planner.py) 和 [paid](paid.py) 结算。代理与切镜走 `track_a_mix`，付费规划走默认 AI 队列。等待人工期间没有常驻任务。
+
+[API 示例、状态与复验](../../../docs/harness/phase2-pr7.md) · [编排原则](../../../docs/harness/orchestrator-principles.md) · [B 线预评估](../../../docs/harness/trend-validation-gate.md)
 
 ## 既有固定入口
 
