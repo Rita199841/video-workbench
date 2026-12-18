@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from app import assets, auth, orchestrator, projects, publishing, titles
 from app.asset_access import router as asset_access_router
 from app.core.config import get_settings
+from app.harness.media_proxy import router as media_proxy_router
 from app.harness.registry import router as registry_router
 from app.harness.render_audio import router as render_audio_router
 from app.harness.render_reviews import router as render_review_router
@@ -35,6 +36,7 @@ if origin := get_settings().web_origin:
 for api in (auth.router, projects.router, projects.cost_reviews, assets.router, titles.router):
     app.include_router(api, prefix="/api/v1")
 
+app.include_router(media_proxy_router, prefix="/api/v1")
 app.include_router(registry_router, prefix="/api/v1")
 app.include_router(orchestrator.router, prefix="/api/v1")
 app.include_router(publishing.router, prefix="/api/v1")

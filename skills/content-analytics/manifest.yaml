@@ -1,0 +1,12 @@
+name: content-analytics
+version: 1.0.0
+description: Interpret profiled content, commerce, and AI unit-cost metrics with explicit numerator/denominator definitions and actionable next-batch hypotheses.
+track: shared
+model_slot: orchestrator
+requires_gate: none
+input_schema: schema.json#/input_schema
+output_schema: schema.json#/output_schema
+prompt_file: SKILL.md
+references:
+  - references/metric-dictionary.md
+  - references/ab-test-guardrails.md

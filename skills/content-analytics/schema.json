@@ -1,0 +1,77 @@
+{
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["platform", "market", "reporting_window", "profile_report"],
+    "properties": {
+      "platform": { "type": "string" },
+      "market": { "type": "string" },
+      "currency": { "type": ["string", "null"] },
+      "reporting_window": { "type": "string" },
+      "profile_report": { "type": "object" }
+    }
+  },
+  "output_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "executive_summary",
+      "data_quality_notes",
+      "winning_patterns",
+      "failure_patterns",
+      "unit_cost_observations",
+      "next_batch_actions"
+    ],
+    "properties": {
+      "executive_summary": { "type": "string" },
+      "data_quality_notes": { "type": "array", "items": { "type": "string" } },
+      "winning_patterns": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["statement", "evidence_level", "supporting_metrics"],
+          "properties": {
+            "statement": { "type": "string" },
+            "evidence_level": {
+              "type": "string",
+              "enum": ["FACT", "ESTIMATE", "ASSUMPTION", "UNKNOWN"]
+            },
+            "supporting_metrics": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      },
+      "failure_patterns": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["statement", "evidence_level", "supporting_metrics"],
+          "properties": {
+            "statement": { "type": "string" },
+            "evidence_level": {
+              "type": "string",
+              "enum": ["FACT", "ESTIMATE", "ASSUMPTION", "UNKNOWN"]
+            },
+            "supporting_metrics": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      },
+      "unit_cost_observations": { "type": "array", "items": { "type": "string" } },
+      "next_batch_actions": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["variable_to_change", "target_metric", "hypothesis", "window"],
+          "properties": {
+            "variable_to_change": { "type": "string" },
+            "target_metric": { "type": "string" },
+            "hypothesis": { "type": "string" },
+            "window": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

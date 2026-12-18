@@ -1,0 +1,11 @@
+name: ugc-image-text
+version: 1.0.0
+description: Plan candid UGC lifestyle image sequences, captions, hashtags, and disclosure flags for any business domain and target platform.
+track: shared
+model_slot: creative_copy
+requires_gate: G3
+input_schema: schema.json#/input_schema
+output_schema: schema.json#/output_schema
+prompt_file: SKILL.md
+references:
+  - references/ugc-style-and-disclosure.md

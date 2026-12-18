@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 from app.core.config import get_settings
 from app.core.database import make_engine
-from app.harness.registry import registered_skills
+from app.harness.registry import verify_builtin_skills
 from app.workers.celery_app import celery_app
 from app.workers.tasks import echo
 
@@ -79,17 +79,7 @@ def main() -> None:
     parser.add_argument("--web-url", default="http://127.0.0.1:3000")
     args = parser.parse_args()
     check_http(args.api_url, args.web_url)
-    required = {
-        "video-analysis",
-        "script-storyboard",
-        "hypit-viral-clone",
-        "title-rewrite",
-        "track-a-decode",
-    }
-    missing = required.difference(registered_skills())
-    if missing:
-        raise RuntimeError(f"Missing packaged skills: {sorted(missing)}")
-    print("Built-in Skill packages and schema pointers OK")
+    print("Built-in Skill packages and schema pointers OK", verify_builtin_skills())
     check_database()
     check_queue()
 

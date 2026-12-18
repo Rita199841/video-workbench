@@ -18,6 +18,6 @@ COPY backend/migrations ./migrations
 COPY skills/ /srv/skills/
 
 USER workbench
-RUN python -c "from app.harness.registry import load_registry; print(sorted(load_registry()))"
+RUN python -c "from app.harness.registry import verify_builtin_skills; print(verify_builtin_skills())"
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,4 +1,4 @@
-"""Table and inventory rules adapted from huloo-tkstudio v0.4 (8c1b902).
+"""Table and inventory rules adapted from the upstream v0.4 toolkit (8c1b902).
 
 Only viral_decode runs the CLI. All inputs here are explicit, already validated
 snapshots. A positive preflight is a duration check, never permission to render.

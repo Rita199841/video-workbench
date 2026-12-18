@@ -1,0 +1,11 @@
+name: audio-production
+version: 1.0.0
+description: Plan timed voiceover pacing, zero-copyright music bed mood, ducking mix settings, and commercial audio rights clearance for any domain or language.
+track: shared
+model_slot: creative_copy
+requires_gate: none
+input_schema: schema.json#/input_schema
+output_schema: schema.json#/output_schema
+prompt_file: SKILL.md
+references:
+  - references/commercial-audio-clearance.md

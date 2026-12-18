@@ -6,7 +6,7 @@
 
 ### Skill Registry
 
-从仓库根目录的 `skills/*/manifest.yaml` 加载，在容器内对应 `/srv/skills`。字段说明和五项声明见 [Skill 目录](../../../skills/README.md)。
+从仓库根目录的 `skills/*/manifest.yaml` 加载，在容器内对应 `/srv/skills`。字段说明和九项声明见 [Skill 目录](../../../skills/README.md)。
 
 - `load_registry(root)` 执行独立扫描，返回按名称排序的只读映射。使用安全 YAML 加载、重复键检测和 Pydantic 严格字段校验。清单错误、重名、越界、引用文件缺失或 JSON Pointer 无法定位时整次加载失败。错误指明包名，禁止忽略坏包后继续。
 - `registered_skills()` 在每个进程第一次读取时加载并缓存。新增或更新声明后重启相应进程，容器部署需重新构建镜像。加载另一目录做兼容检查时显式传入 `load_registry(root)`，不会修改默认目录或缓存。
@@ -22,7 +22,7 @@ docker build -f backend/Dockerfile -t video-workbench-backend:local .
 docker compose -f infra/compose.yaml config --quiet
 ```
 
-后端镜像从仓库根目录构建。`backend/Dockerfile.dockerignore` 限定打包范围。构建时切换至运行用户读取清单，容器冒烟再确认内置五项齐全。
+后端镜像从仓库根目录构建。`backend/Dockerfile.dockerignore` 限定打包范围。构建时切换至运行用户读取清单，容器冒烟再确认内置九项齐全。
 
 ### Context Builder
 
@@ -56,6 +56,13 @@ snapshot = context.model_dump(mode="json")
 2. 按任务补充已核验的素材、脚本、成片版本和证据引用。数量不能证明某段素材足够或已获授权。项目词表从 `pack_config.extensions.roles` 和 `category_codes` 读取。清单版本不改写既有执行器的历史版本标识。
 3. `model_slot` 仅说明能力偏好，`requires_gate` 标识产物交接关联的人工关口。不得据此调用模型、授权付款、选片或发布。现有任务继续经固定入口复核预算、权限、审核、幂等和版本。
 4. 只把经校验的结果引用交给下一步。接入新 Skill 前单独审核执行器和外发范围，避免从清单、提示词或用户数据导入代码。
+
+## 阶段 2 的插件接入
+
+- 四个插件均放在 `app.integrations`。素材标注从项目的 `pack_config.extensions.shot_categories` 读取动态分类，`governance.min_tag_confidence` 可设最低置信度。通用字段复用 `app.projects.PackConfig`。加载单包与扫描全目录共用清单和 JSON Pointer 校验。
+- 预览代理由编辑或管理员按 [媒体目录说明](../../../docs/media-folder.md) 触发。只有这项新增动作会派发转码。工作台的上传、A/B 线、标题和发布入口仍由原服务执行。
+- 插件回执交给 `plugin_billing.to_paid_usage(report)`，再由已获授权的付费任务走 `paid.py`。适配器不创建费用、不换汇、不申请预算。新增任务类型必须先登记到 `PAID_RUN_REGISTRY`，本阶段继续使用已有三类。缺失回执或正数美元金额缺少有效汇率时待核，不以预留金额代替插件实际费用。
+- [验收与对接说明](../../../docs/harness/phase2-pr6.md) 列出插件入口、验证方法和当前边界。编排原则和预评估文档仅作后续设计参考。
 
 ## 既有固定入口
 

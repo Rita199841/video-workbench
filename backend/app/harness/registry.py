@@ -117,21 +117,36 @@ def _invalid_number(token: str):
     raise ValueError(f"Invalid JSON number: {token}")
 
 
+def read_skill_schema(directory: Path, reference: str) -> dict | bool:
+    relative, _, fragment = reference.partition("#")
+    path = _local_file(directory.resolve(strict=True), relative)
+    document = json.loads(
+        path.read_text(encoding="utf-8"),
+        object_pairs_hook=_unique_object,
+        parse_constant=_invalid_number,
+    )
+    schema = _resolve_pointer(document, fragment)
+    if not isinstance(schema, (dict, bool)):
+        raise ValueError(f"Expected a JSON Schema object or boolean: {reference}")
+    return schema
+
+
 def _validate_files(directory: Path, skill: SkillManifest) -> None:
     for path in (skill.prompt_file, *skill.references):
         _local_file(directory, path)
-    documents = {}
     for reference in (skill.input_schema, skill.output_schema):
-        relative, _, fragment = reference.partition("#")
-        path = _local_file(directory, relative)
-        if path not in documents:
-            documents[path] = json.loads(
-                path.read_text(encoding="utf-8"),
-                object_pairs_hook=_unique_object,
-                parse_constant=_invalid_number,
-            )
-        if not isinstance(_resolve_pointer(documents[path], fragment), (dict, bool)):
-            raise ValueError(f"Expected a JSON Schema object or boolean: {reference}")
+        read_skill_schema(directory, reference)
+
+
+def load_skill_manifest(manifest: Path) -> SkillManifest:
+    """Use identical package and schema checks for discovery and direct plugin calls."""
+    if manifest.parent.is_symlink():
+        raise RegistryError("Symlink in skills directory")
+    local = manifest.parent.resolve(strict=True)
+    source = _local_file(local, manifest.name).read_text(encoding="utf-8")
+    skill = SkillManifest.model_validate(yaml.load(source, Loader=_ManifestLoader))
+    _validate_files(local, skill)
+    return skill
 
 
 def load_registry(root: Path = SKILLS_ROOT) -> Mapping[str, SkillManifest]:
@@ -150,12 +165,9 @@ def load_registry(root: Path = SKILLS_ROOT) -> Mapping[str, SkillManifest]:
         if not manifest.exists() and not manifest.is_symlink():
             continue
         try:
-            local = directory.resolve(strict=True)
-            source = _local_file(local, "manifest.yaml").read_text(encoding="utf-8")
-            skill = SkillManifest.model_validate(yaml.load(source, Loader=_ManifestLoader))
+            skill = load_skill_manifest(manifest)
             if skill.name in entries:
                 raise RegistryError(f"Duplicate Skill name: {skill.name}")
-            _validate_files(local, skill)
             entries[skill.name] = skill
         except (OSError, RuntimeError, ValueError, yaml.YAMLError) as exc:
             raise RegistryError(f"{directory.name}/manifest.yaml: {exc}") from exc
@@ -167,6 +179,29 @@ def load_registry(root: Path = SKILLS_ROOT) -> Mapping[str, SkillManifest]:
 @lru_cache(maxsize=1)
 def registered_skills() -> Mapping[str, SkillManifest]:
     return load_registry()
+
+
+BUILTIN_SKILLS = frozenset(
+    {
+        "video-analysis",
+        "script-storyboard",
+        "hypit-viral-clone",
+        "title-rewrite",
+        "track-a-decode",
+        "asset-tagging",
+        "audio-production",
+        "ugc-image-text",
+        "content-analytics",
+    }
+)
+
+
+def verify_builtin_skills() -> list[str]:
+    catalog = registered_skills()
+    missing = BUILTIN_SKILLS.difference(catalog)
+    if missing:
+        raise RuntimeError(f"Missing packaged skills: {sorted(missing)}")
+    return sorted(catalog)
 
 
 @router.get("/skills")

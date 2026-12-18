@@ -1,0 +1,11 @@
+name: asset-tagging
+version: 1.0.0
+description: Classify locally segmented video shots into dynamic project-defined categories with visual summaries, audio cues, usability flags, and review markers.
+track: shared
+model_slot: vision_analyst
+requires_gate: none
+input_schema: schema.json#/input_schema
+output_schema: schema.json#/output_schema
+prompt_file: SKILL.md
+references:
+  - references/tagging-guidelines.md

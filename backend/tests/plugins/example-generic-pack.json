@@ -1,0 +1,45 @@
+{
+  "locale": "en-US",
+  "brief": "Generic showcase pack example demonstrating dynamic shot categories without fixed industry assumptions.",
+  "tone": "natural, clear, authentic",
+  "banned_words": [],
+  "governance": {
+    "vision_provider": "openai_astra",
+    "vision_model": "gpt-6.3-astra",
+    "min_tag_confidence": 0.65
+  },
+  "extensions": {
+    "shot_categories": [
+      {
+        "code": "HOOK",
+        "name": "Visual Hook / Problem Reveal",
+        "description": "Attention-grabbing opening moment, strong visual contrast, or relatable problem setup.",
+        "visual_cues": ["fast action", "dramatic before-state", "eye-catching reveal"]
+      },
+      {
+        "code": "DETAIL",
+        "name": "Close-Up Detail",
+        "description": "Tight close-up highlighting material, texture, craftsmanship, or key feature.",
+        "visual_cues": ["macro shot", "hand touching texture", "slow pan on detail"]
+      },
+      {
+        "code": "DEMO",
+        "name": "In-Use Demonstration",
+        "description": "Active step-by-step usage showing how the subject works in real life.",
+        "visual_cues": ["hands operating", "before and after transition", "functional test"]
+      },
+      {
+        "code": "SCENE",
+        "name": "Lifestyle / Context Wide Shot",
+        "description": "Wider environment establishing where and how the subject fits naturally.",
+        "visual_cues": ["wide angle", "real room or outdoor setting", "natural lighting"]
+      },
+      {
+        "code": "CTA",
+        "name": "Closing Result / End Frame",
+        "description": "Clean final result shot suitable for voiceover wrap-up or call to action.",
+        "visual_cues": ["stable framing", "clean composition", "clear hero view"]
+      }
+    ]
+  }
+}
