@@ -1,3 +1,4 @@
+import type { StudioStory, TrackBSubmission, Validation } from "../track-b/slots";
 import { sourceInput, workbenchApi } from "../workbench/api";
 import { titleApi } from "../titles/api";
 import { publishApi } from "../publish/api";
@@ -557,6 +558,14 @@ export async function login(origin: string, username: string, password: string) 
       })),
     confirmVideoAnalysis: (id: string, report: AnalysisReport) =>
       call<AnalysisRun>("/video-analysis/" + id + "/confirm", json("POST", { report, confirmed: true })),
+    studioStories: (pid: string, version: string, offset: number, signal: AbortSignal) =>
+      call<StudioStory[]>("/projects/" + pid + "/viral-clone/track-b/scripts?" +
+        new URLSearchParams({ reference_version_id: version, offset: String(offset), limit: "20" }), { signal }),
+    studioTimeline: (pid: string, id: string | null, signal: AbortSignal) =>
+      call<{render_id: string; story: StudioStory}>("/projects/" + pid + "/viral-clone/track-b/timeline" +
+        (id === null ? "" : "?render_id=" + encodeURIComponent(id)), { signal }),
+    validateSlots: (data: TrackBSubmission) =>
+      call<Validation>("/projects/" + data.projectId + "/viral-clone/track-b/validate", json("POST",data)),
     storyboards: (analysis: string, offset: number, limit: number) =>
       call<StoryPage>("/video-analysis/" + analysis + "/storyboards?offset=" + offset + "&limit=" + limit),
     startStoryboard: (analysis: string, key: string, quote: StoryPage, brief: StoryBrief, ids: string[]) =>

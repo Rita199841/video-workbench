@@ -2,7 +2,9 @@ import type { Source } from "../video-tools/live-host";
 import type { Project, Role } from "../video-tools/types";
 
 export const navigation = [
-  ["/", "项目总览"], ["/orchestrator", "主 Agent 编排台"], ["/tools/viral-clone", "A/B 线生产"],
+  ["/", "项目总览"], ["/orchestrator", "主 Agent 编排台"],
+  ["/tools/research", "爆款参考池"], ["/tools/local-mix", "A · 本地素材混剪"],
+  ["/tools/viral-clone", "B · 爆款视频复刻"],
 ] as const;
 
 export function activeProject(projects: Project[], id: string | null, hasReference: boolean) {

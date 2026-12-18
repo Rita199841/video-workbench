@@ -7,6 +7,7 @@ import type {
   AnalysisReport, LiveSession, StoryRun, StoryShot, StoryVersion,
 } from "../video-tools/live-host";
 import type { Asset } from "../video-tools/types";
+import { CutEditor } from "./CutEditor";
 import { HypitRender } from "./HypitRender";
 
 const copyFields = {
@@ -150,6 +151,8 @@ export function StoryEditor({
         <b>v{version.version} 待处理 · {version.issues.length} 项</b>
         {version.issues.map((issue, i) => <p key={i}>{issue}</p>)}
       </div>}
+      {writable && shots.length>1 && <CutEditor key={version.id+":"+shots.length}
+        shots={shots} disabled={disabled} edit={edit} locate={locate}/>}
       <nav aria-label="原创分镜列表" ref={strip}>
         {shots.map((s, i) => {
           const start = cursor;

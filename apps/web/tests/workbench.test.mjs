@@ -10,7 +10,7 @@ test("home uses a live project and contains no demo or unavailable links", () =>
   const home = ["app/page.tsx","features/workbench/Dashboard.tsx"].map(f =>
     readFileSync(new URL("../src/" + f, import.meta.url), "utf8")).join("");
   assert.doesNotMatch(home, /灯具|台灯|灯光|lamp|element-swap|createMockHost|商品演示项目/i);
-  assert.deepEqual(navigation.map(([href]) => href), ["/", "/orchestrator", "/tools/viral-clone"]);
+  assert.deepEqual(navigation.map(([href]) => href), ["/", "/orchestrator", "/tools/research", "/tools/local-mix", "/tools/viral-clone"]);
   const list = [{id:"a",pack_config:{locale:"en"}},{id:"b",pack_config:{locale:"zh"}}];
   assert.equal(activeProject(list,null,false).id,"a");
   assert.equal(activeProject(list,"b",false).pack_config.locale,"zh");

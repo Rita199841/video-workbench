@@ -221,6 +221,20 @@ export function ReviewPanel({ session, story, run, video, title, canRevise, upda
           <Button size="small" disabled={busy || loading || saving} id="vt-review-refresh"
             onClick={() => { setError(""); setLoading(true); setRefresh(n => n + 1); }}>刷新记录</Button>
         </div>
+        {review && <div className="tb-cuts">
+          <strong>成片时间线 · v{run.delivery_version}</strong>
+          <div className="tb-roll-scroll">
+            <div className="tb-roll" style={{minWidth:Math.max(300,review.shots.length*78)}}>
+              {review.shots.map(s=><button type="button" key={s.number}
+                style={{flex:s.end_ms-s.start_ms}} aria-pressed={anchor?.number===s.number}
+                aria-label={"镜头 "+s.number+" "+s.subtitle}
+                disabled={blocked || badMedia} onClick={()=>seek(s.start_ms)}>
+                {s.number} · {time(s.start_ms)}
+              </button>)}
+            </div>
+          </div>
+          <span className="vt-muted">{anchor?.subtitle}</span>
+        </div>}
         {loading && <Spin size="small" />}
         {!confirm && failure}
         {review && <>
