@@ -18,9 +18,11 @@ celery_app.conf.update(
     result_expires=300,
     task_create_missing_queues=False,
     task_queues=tuple(
-        Queue(q, routing_key=q) for q in ("video-workbench", "track_a_mix", "hypit_render")
+        Queue(q, routing_key=q)
+        for q in ("video-workbench", "track_a_mix", "hypit_render", "draftpilot_push")
     ),
     task_routes={
+        "video_workbench.draftpilot.push": {"queue": "draftpilot_push"},
         "video_workbench.daily.scan": {"queue": "video-workbench"},
         "video_workbench.daily.prepare": {"queue": "video-workbench"},
         "video_workbench.picture.execute": {"queue": "track_a_mix"},

@@ -1,0 +1,27 @@
+# Optional LAN-only draft delivery. API uses a read-only registry for /devices.
+services:
+  api:
+    environment:
+      DRAFTPILOT_PROBE_SLOTS_JSON: ${DRAFTPILOT_DEVICES_JSON:-[]}
+  worker-draftpilot:
+    image: video-workbench-backend:local
+    restart: unless-stopped
+    command: ["celery", "-A", "app.workers.celery_app:celery_app", "worker", "-Q", "draftpilot_push", "--concurrency=1", "--hostname=draftpilot@%h", "--loglevel=INFO"]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-video_workbench}
+      POSTGRES_USER: ${POSTGRES_USER:-workbench}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-workbench-local}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      STORAGE_ROOT: /srv/storage
+      MAX_MIX_OUTPUT_MB: "${MAX_MIX_OUTPUT_MB:-2048}"
+      DRAFTPILOT_DEVICES_JSON: ${DRAFTPILOT_DEVICES_JSON:-[]}
+    volumes:
+      - ${MEDIA_DIRECTORY:-media}:/srv/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy

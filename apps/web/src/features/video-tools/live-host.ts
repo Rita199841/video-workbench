@@ -411,7 +411,7 @@ function json(method: string, value: unknown): RequestInit {
   return { method, body: JSON.stringify(value), headers: { "Content-Type": "application/json" } };
 }
 
-type FileResponse = boolean | "mp4" | "zip";
+type FileResponse = boolean | "mp4" | "zip" | "screenshot";
 
 async function request<T>(origin: string, path: string, init?: RequestInit, file: FileResponse = false): Promise<T> {
   const response = await fetch(origin + "/api/v1" + path, {
@@ -423,6 +423,11 @@ async function request<T>(origin: string, path: string, init?: RequestInit, file
       throw new Error(detail.slice(0, 3).map(issue => (issue.loc ?? []).slice(1).join(".") + " " + issue.msg).join(" · "));
     }
     throw new Error(typeof detail === "string" ? detail : "请求未完成，请检查输入或重新登录。");
+  }
+  if (file === "screenshot") {
+    const mime = response.headers.get("Content-Type")?.split(";")[0];
+    if (mime !== "image/png" && mime !== "image/jpeg") throw Error("报错截图格式无效。");
+    return await response.blob() as T;
   }
   if (file) {
     const expected = file === true ? "text/csv" : file === "mp4" ? "video/mp4" : "application/zip";

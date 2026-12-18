@@ -69,7 +69,7 @@ export function WorkspaceShell({ project, projects, session, pathname, busy, onl
   const compact = !mobile && isCompact(pathname, preferences[key]);
   const pending = useWaiting(session, project);
   const group = routeGroups.find(g => g.items.some(([url]) => url === pathname));
-  const page = group?.items.find(([url]) => url === pathname)?.[1];
+  const page = pathname === "/publish" ? "发布中心" : group?.items.find(([url]) => url === pathname)?.[1];
   const role = project && roles[project.role];
 
   useEffect(() => {
@@ -132,6 +132,11 @@ export function WorkspaceShell({ project, projects, session, pathname, busy, onl
             <span className="ws-item ws-placeholder" aria-disabled="true" aria-label={item.label + " " + item.status}>
               <ShellIcon name={item.id}/><span>{item.label}</span><small>{item.status}</small>
             </span>)}</div> :
+          item.id === "publish" ? <div key={item.id}>{tip(item.label,
+            <Link className="ws-item" href={projectUrl("/publish",project.id)} onClick={()=>show(false)}
+              aria-current={pathname==="/publish"?"page":undefined} aria-label={item.label}>
+              <ShellIcon name="publish"/><span>{item.label}</span>
+            </Link>)}</div> :
           <div key={item.id}>{tip(item.label,
             <button className="ws-item" type="button" disabled={busy} aria-label={item.label}
               onClick={() => panel(item.id)}><ShellIcon name={item.id}/><span>{item.label}</span></button>)}</div>
@@ -171,7 +176,7 @@ export function WorkspaceShell({ project, projects, session, pathname, busy, onl
           aria-label={mobile ? "打开菜单" : compact ? "展开侧栏" : "折叠侧栏"} onClick={toggle}>
           <ShellIcon name={mobile ? "menu" : compact ? "expand" : "collapse"}/>
         </button>
-        <div className="ws-crumb"><span>{group?.name}</span><b>{page}</b></div>
+        <div className="ws-crumb"><span>{pathname === "/publish" ? "发布与度量" : group?.name}</span><b>{page}</b></div>
         <div className="ws-status">
           {project && <span className="ws-budget"><ShellIcon name="ledger"/><span>可用预算</span>
             <b>{money(project.availableCents)}</b></span>}

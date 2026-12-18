@@ -37,7 +37,7 @@ export const resources = [
   ] },
 ] as const;
 
-export type Panel = "create" | "configure" | "assets" | "ledger" | "titles" | "publish";
+export type Panel = "create" | "configure" | "assets" | "ledger" | "titles";
 export function canConfigure(role?: Role) {
   return role === "admin" || role === "editor";
 }

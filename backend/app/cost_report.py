@@ -36,7 +36,11 @@ class CostReportView(UnitEconomicsSummary):
 
 @router.get("/overview", tags=["projects"])
 def overview(db: DB, member: Access) -> ProjectContext:
-    return build_project_context(db, member.project_id)
+    ctx = build_project_context(db, member.project_id)
+    snapshot = ctx.model_dump(mode="json")
+    for key in ("draft_saved", "confirmed_sent"):
+        snapshot["publishing"]["attempts"].setdefault(key, 0)
+    return ProjectContext.model_validate(snapshot)
 
 
 @router.get("/cost-report", tags=["costs"])

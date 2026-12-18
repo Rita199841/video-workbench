@@ -1646,6 +1646,40 @@
         "title": "DecodeView",
         "type": "object"
       },
+      "DeviceSlot": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "online": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Online"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "project"
+        ],
+        "title": "DeviceSlot",
+        "type": "object"
+      },
       "Digest": {
         "pattern": "^[0-9a-f]{64}$",
         "type": "string"
@@ -1753,6 +1787,38 @@
           "created_at"
         ],
         "title": "Draft",
+        "type": "object"
+      },
+      "DraftPush": {
+        "additionalProperties": false,
+        "properties": {
+          "device_key": {
+            "pattern": "^[a-zA-Z0-9_-]{1,40}$",
+            "title": "Device Key",
+            "type": "string"
+          },
+          "plan_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Plan Ids",
+            "type": "array"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "plan_ids",
+          "device_key"
+        ],
+        "title": "DraftPush",
         "type": "object"
       },
       "EditPlan": {
@@ -2375,6 +2441,17 @@
             "title": "Account",
             "type": "string"
           },
+          "actual_duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Duration"
+          },
           "attempt_id": {
             "format": "uuid",
             "title": "Attempt Id",
@@ -2383,10 +2460,100 @@
           "caption_sha256": {
             "$ref": "#/components/schemas/Digest"
           },
+          "delivery_channel": {
+            "default": "offline_zip",
+            "enum": [
+              "offline_zip",
+              "draftpilot"
+            ],
+            "title": "Delivery Channel",
+            "type": "string"
+          },
+          "device_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Key"
+          },
+          "expected_duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Duration"
+          },
+          "has_screenshot": {
+            "default": false,
+            "title": "Has Screenshot",
+            "type": "boolean"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "job_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Status"
+          },
           "plan_id": {
             "format": "uuid",
             "title": "Plan Id",
             "type": "string"
+          },
+          "platform_video_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Video Id"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "published_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Url"
           },
           "receipts": {
             "items": {
@@ -4348,6 +4515,60 @@
         "title": "ProxyStatus",
         "type": "object"
       },
+      "PublishedConfirmation": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "platform_video_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Video Id"
+          },
+          "published_url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Url"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "title": "PublishedConfirmation",
+        "type": "object"
+      },
       "RealSlot": {
         "additionalProperties": false,
         "properties": {
@@ -6025,6 +6246,122 @@
         "title": "Save",
         "type": "object"
       },
+      "ScheduleBoard": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "dates": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Dates",
+            "type": "array"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "unscheduled": {
+            "items": {
+              "$ref": "#/components/schemas/Source-Output"
+            },
+            "title": "Unscheduled",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dates",
+          "accounts",
+          "days",
+          "entries",
+          "unscheduled"
+        ],
+        "title": "ScheduleBoard",
+        "type": "object"
+      },
+      "ScheduleDay": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "date_local": {
+            "format": "date",
+            "title": "Date Local",
+            "type": "string"
+          },
+          "gap": {
+            "title": "Gap",
+            "type": "integer"
+          },
+          "quota": {
+            "title": "Quota",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date_local",
+          "count",
+          "quota",
+          "gap"
+        ],
+        "title": "ScheduleDay",
+        "type": "object"
+      },
+      "ScheduleEntry": {
+        "properties": {
+          "attempt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Item"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conflicts": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Conflicts",
+            "type": "array"
+          },
+          "date_local": {
+            "format": "date",
+            "title": "Date Local",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          }
+        },
+        "required": [
+          "plan",
+          "date_local",
+          "attempt",
+          "conflicts"
+        ],
+        "title": "ScheduleEntry",
+        "type": "object"
+      },
       "Segment": {
         "additionalProperties": false,
         "properties": {
@@ -6631,7 +6968,10 @@
           "failed",
           "needs_review",
           "confirmed_sent",
-          "retry_allowed"
+          "retry_allowed",
+          "push_queued",
+          "pushing",
+          "draft_saved"
         ],
         "type": "string"
       },
@@ -10418,6 +10758,74 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/publishing/attempts/{attempt_id}/confirm-published": {
+      "post": {
+        "operationId": "confirm_published_api_v1_projects__project_id__publishing_attempts__attempt_id__confirm_published_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishedConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm Published",
+        "tags": [
+          "publishing"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/publishing/attempts/{attempt_id}/receipts": {
       "post": {
         "operationId": "simulate_api_v1_projects__project_id__publishing_attempts__attempt_id__receipts_post",
@@ -10550,6 +10958,177 @@
           }
         ],
         "summary": "Resolve",
+        "tags": [
+          "publishing"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/publishing/attempts/{attempt_id}/screenshot": {
+      "get": {
+        "operationId": "screenshot_api_v1_projects__project_id__publishing_attempts__attempt_id__screenshot_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Screenshot",
+        "tags": [
+          "publishing"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/publishing/devices": {
+      "get": {
+        "operationId": "slots_api_v1_projects__project_id__publishing_devices_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "probe",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Probe",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceSlot"
+                  },
+                  "title": "Response Slots Api V1 Projects  Project Id  Publishing Devices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Slots",
+        "tags": [
+          "publishing"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/publishing/draftpilot/push": {
+      "post": {
+        "operationId": "push_api_v1_projects__project_id__publishing_draftpilot_push_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftPush"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Batch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Push",
         "tags": [
           "publishing"
         ]
@@ -10836,6 +11415,83 @@
           }
         ],
         "summary": "Preview",
+        "tags": [
+          "publishing"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/publishing/schedule": {
+      "get": {
+        "operationId": "schedule_api_v1_projects__project_id__publishing_schedule_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "maximum": 14,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Schedule",
         "tags": [
           "publishing"
         ]

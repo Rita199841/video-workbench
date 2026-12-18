@@ -38,7 +38,17 @@ export interface Attempt {
   row: number;
   video_sha256: string;
   caption_sha256: string;
-  status: "exported" | "simulated" | "failed" | "needs_review" | Resolution;
+  status: "exported" | "simulated" | "failed" | "needs_review" | Resolution | "push_queued" | "pushing" | "draft_saved";
+  delivery_channel: "offline_zip" | "draftpilot";
+  device_key: string | null;
+  published_url: string | null;
+  platform_video_id: string | null;
+  published_at: string | null;
+  job_id: string | null;
+  job_status: string | null;
+  expected_duration: number | null;
+  actual_duration: number | null;
+  has_screenshot: boolean;
   receipts: { id: string; outcome: Outcome | Resolution; created_at: string; reason: string }[];
 }
 
@@ -54,7 +64,17 @@ export interface Overview {
   batches: Batch[];
 }
 
-type Call = <T>(path: string, init?: RequestInit, file?: "zip" | "mp4") => Promise<T>;
+export interface Device { key: string; label: string; project: string; online: boolean | null }
+export interface Board {
+  dates: string[];
+  accounts: string[];
+  days: { date_local: string; count: number; quota: number; gap: number }[];
+  entries: { plan: Plan; date_local: string; attempt: Attempt | null; conflicts: string[] }[];
+  unscheduled: Source[];
+}
+export interface Proof { published_url?: string; platform_video_id?: string; note?: string }
+
+type Call = <T>(path: string, init?: RequestInit, file?: "zip" | "mp4" | "screenshot") => Promise<T>;
 
 export function publishApi(projectId: string, call: Call) {
   const base = "/projects/" + projectId + "/publishing";
@@ -63,6 +83,15 @@ export function publishApi(projectId: string, call: Call) {
   });
   return {
     load: (signal: AbortSignal) => call<Overview>(base, { signal }),
+    board: (start: string, days: number, signal: AbortSignal) =>
+      call<Board>(base+"/schedule?"+new URLSearchParams({start, days:String(days)}), {signal}),
+    devices: (probe: boolean, signal?: AbortSignal) => call<Device[]>(base+"/devices?probe="+probe, {signal}),
+    push: (key: string, device_key: string, plan_ids: string[]) =>
+      post<Batch>("/draftpilot/push",key,{device_key,plan_ids}),
+    published: (key: string, id: string, proof: Proof) =>
+      post<Attempt>("/attempts/"+id+"/confirm-published",key,proof),
+    screenshot: (id: string, signal: AbortSignal) =>
+      call<Blob>(base+"/attempts/"+id+"/screenshot",{signal},"screenshot"),
     write: (key: string, data: Draft) => post<Plan>("/plans", key, data),
     confirm: (key: string, plan: Plan) => post<Plan>("/plans/" + plan.id + "/confirm", key, {
       digest: plan.digest, checks: { video: true, account: true, copy: true, tags: true, product: true, schedule: true },

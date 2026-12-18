@@ -1,4 +1,4 @@
-"""Schemas for the offline handoff. No field accepts a platform publication status."""
+"""Publish plan, handoff, and operator receipt schemas."""
 
 from datetime import UTC, datetime
 from typing import Annotated, Literal
@@ -20,7 +20,15 @@ from app.title_schema import Input, Short
 type Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 type Outcome = Literal["success", "failed", "timeout"]
 type State = Literal[
-    "exported", "simulated", "failed", "needs_review", "confirmed_sent", "retry_allowed"
+    "exported",
+    "simulated",
+    "failed",
+    "needs_review",
+    "confirmed_sent",
+    "retry_allowed",
+    "push_queued",
+    "pushing",
+    "draft_saved",
 ]
 
 
@@ -167,6 +175,16 @@ class Item(BaseModel):
     caption_sha256: Digest
     status: State
     receipts: list[Receipt]
+    delivery_channel: Literal["offline_zip", "draftpilot"] = "offline_zip"
+    device_key: str | None = None
+    published_url: str | None = None
+    platform_video_id: str | None = None
+    published_at: Instant | None = None
+    job_id: str | None = None
+    job_status: str | None = None
+    expected_duration: float | None = None
+    actual_duration: float | None = None
+    has_screenshot: bool = False
 
 
 class Batch(BaseModel):

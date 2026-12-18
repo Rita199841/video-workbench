@@ -8,7 +8,6 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { TitleWorkspace } from "../titles/TitleLibrary";
-import { PublishWorkspace } from "../publish/PublishCenter";
 import type { LiveSession } from "./live-host";
 import { ProjectAccess, SignIn } from "./ProjectAccess";
 import { QuickCreateProjectModal } from "./QuickCreateProjectModal";
@@ -185,7 +184,6 @@ function ProjectPanels({ project, session, busy, panel, close, execute }: Pick<C
   "project" | "session" | "busy" | "execute"> & { panel?: Panel; close: () => void }) {
   const common = { project, session, close };
   if (panel === "titles") return <TitleWorkspace {...common} disabled={busy} execute={execute}/>;
-  if (panel === "publish") return <PublishWorkspace {...common}/>;
   if (panel === "assets" || panel === "ledger")
     return <ProjectAccess {...common} section={panel} busy={busy} execute={execute}/>;
   if (panel === "configure" && canConfigure(project.role))

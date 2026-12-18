@@ -108,7 +108,12 @@ def test_large_snapshot_and_archive_use_only_bounded_reads(tmp_path):
 
 def test_celery_routes_every_execute_and_recovery_to_a_consumer():
     app = tasks.celery_app
-    assert set(app.amqp.queues) == {"video-workbench", "track_a_mix", "hypit_render"}
+    assert set(app.amqp.queues) == {
+        "video-workbench",
+        "track_a_mix",
+        "hypit_render",
+        "draftpilot_push",
+    }
     assert not app.conf.task_create_missing_queues
     jobs = {
         "track_a_mix": "track_a_mix",
