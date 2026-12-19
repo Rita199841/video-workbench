@@ -449,6 +449,17 @@ export async function login(origin: string, username: string, password: string) 
   const { access_token } = await request<{ access_token: string }>(
     origin, "/auth/login", json("POST", { username, password }),
   );
+  return fromToken(origin, username, access_token);
+}
+
+export async function enterDemo(origin: string, role: "admin" | "viewer", signal: AbortSignal) {
+  if (origin !== "http://127.0.0.1:8010" || location.origin !== "http://127.0.0.1:3010") throw Error("仅限本机演示。");
+  const result = await request<{ access_token: string }>(origin, "/demo/enter",
+    { ...json("POST", { role }), signal });
+  return fromToken(origin, "demo_" + role, result.access_token);
+}
+
+function fromToken(origin: string, username: string, access_token: string) {
   // The token lives only in the root layout. Never pass it through the URL or storage.
   const call = <T>(path: string, init?: RequestInit, file: FileResponse = false) => request<T>(origin, path, {
     ...init, headers: { ...init?.headers, Authorization: "Bearer " + access_token },

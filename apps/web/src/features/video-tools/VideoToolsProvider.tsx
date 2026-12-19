@@ -9,7 +9,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { TitleWorkspace } from "../titles/TitleLibrary";
-import type { LiveSession } from "./live-host";
+import { demoRole, switchDemoRole, type DemoRole } from "./local-demo";
+import { enterDemo, type LiveSession } from "./live-host";
 import { ProjectAccess, SignIn } from "./ProjectAccess";
 import { QuickCreateProjectModal } from "./QuickCreateProjectModal";
 import { ResultPreviewDrawer } from "./ResultPreviewDrawer";
@@ -36,10 +37,30 @@ export function useVideoTools() {
   return context;
 }
 
-type Props = { online: boolean; apiOrigin: string; children: ReactNode };
+type Props = { localDemo?: boolean; online: boolean; apiOrigin: string; children: ReactNode };
 
 export function VideoToolsProvider(props: Props) {
   const [session, setSession] = useState<LiveSession>();
+  const [role, setRole] = useState<DemoRole>();
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (!props.localDemo || session) return;
+    const view = role ?? demoRole();
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 15000);
+    let active = true;
+    setFailed(false);
+    enterDemo(props.apiOrigin, view, controller.signal).then(value => {
+      if (active) setSession(value);
+    }).catch(() => { if (active) setFailed(true); }).finally(() => window.clearTimeout(timer));
+    return () => { active = false; window.clearTimeout(timer); controller.abort(); };
+  }, [props.localDemo, props.apiOrigin, session, role, retry]);
+
+  function clearSession() {
+    if (props.localDemo) setRole(switchDemoRole(session?.username));
+    setSession(undefined);
+  }
   const pathname = usePathname();
   const [mode, setMode] = useState<Mode>("dark");
   useEffect(() => {
@@ -72,8 +93,13 @@ export function VideoToolsProvider(props: Props) {
         <Suspense fallback={<main className="vt-empty-wrap"><Skeleton active /></main>}>
           <HomeCoverClient home={pathname === "/"}>
             {!session
-              ? <SignIn origin={props.apiOrigin} online={props.online} onLogin={setSession} />
-              : <ToolsShell {...props} mode={mode} changeMode={changeMode} session={session} clearSession={() => setSession(undefined)} />}
+              ? props.localDemo
+                ? <main className="vt-empty-wrap" role="status">
+                    {failed ? <Alert type="error" title="本机演示服务暂不可用，请检查服务状态。"
+                      action={<Button onClick={() => setRetry(v => v + 1)}>重试</Button>} /> : <Skeleton active />}
+                  </main>
+                : <SignIn origin={props.apiOrigin} online={props.online} onLogin={setSession} />
+              : <ToolsShell {...props} mode={mode} changeMode={changeMode} session={session} clearSession={clearSession} />}
           </HomeCoverClient>
         </Suspense>
       </App>
@@ -81,7 +107,7 @@ export function VideoToolsProvider(props: Props) {
   );
 }
 
-function ToolsShell({ online, children, session, clearSession, mode, changeMode }: Props & {
+function ToolsShell({ localDemo, online, children, session, clearSession, mode, changeMode }: Props & {
   mode: Mode; changeMode: (value: Mode) => void;
   session: LiveSession; clearSession: () => void;
 }) {
@@ -152,10 +178,10 @@ function ToolsShell({ online, children, session, clearSession, mode, changeMode 
   }
 
   return (
-    <WorkspaceShell project={project} projects={data?.projects} pathname={pathname} session={session}
+    <WorkspaceShell localDemo={localDemo} project={project} projects={data?.projects} pathname={pathname} session={session}
       busy={busy} online={online} mode={mode} changeMode={changeMode} choose={choose} open={open} logout={logout}>
       {logoutError && <Alert type="error" role="alert" title={logoutError} showIcon
-        action={<Button size="small" disabled={busy} onClick={logout}>重试退出</Button>} />}
+        action={<Button size="small" disabled={busy} onClick={logout}>{localDemo ? "重试切换" : "重试退出"}</Button>} />}
       {panel === "create" && <QuickCreateProjectModal live busy={busy} close={close} create={async input => {
         const created = await execute(() => host.createProject(input));
         if (created) choose(created.id);

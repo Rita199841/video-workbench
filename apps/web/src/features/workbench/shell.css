@@ -72,6 +72,7 @@
 .ws-modes button { flex: 1; gap: 6px; height: 27px; font-size: 12px; color: var(--vw-text-secondary); }
 .ws-modes button[aria-pressed=true] { background: var(--vw-bg-hover); color: var(--vw-brand-highlight); font-weight: 650; }
 .ws-account { margin-top: 6px; border-top: 1px solid var(--vw-border-subtle); padding: 11px 0; }
+.ws-sidebar .ws-icon.ws-demo-switch { width: auto; display: flex; gap: 5px; padding: 0 9px; font-size: 12px; color: var(--vw-brand-primary); }
 .ws-user { display: grid; justify-items: start; gap: 2px; min-width: 0; flex: 1; }
 .ws-user strong { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ws-user span { margin-left: 0; color: var(--vw-text-secondary); }
