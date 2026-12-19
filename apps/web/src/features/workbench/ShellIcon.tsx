@@ -16,6 +16,7 @@ const icons = {
   collapse: "M3 4h18v16H3z M9 4v16 M16 9l-3 3 3 3",
   expand: "M3 4h18v16H3z M9 4v16 M14 9l3 3-3 3",
   close: "M6 6l12 12 M18 6L6 18", plus: "M5 12h14 M12 5v14",
+  switchView: "M3 8h17l-4-4M21 16H4l4 4",
   logout: "M10 4H4v16h6 M9 12h12 M17 8l4 4-4 4",
   moon: "M21 14a9 9 0 0 1-11-11 9.2 9.2 0 1 0 11 11z",
   sun: "M12 7a5 5 0 1 0 .1 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",

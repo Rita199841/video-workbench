@@ -16,6 +16,7 @@ import "./shell.css";
 const roles = { editor: "项目编辑", admin: "管理员", member: "项目成员" };
 
 type Props = {
+  localDemo?: boolean;
   project?: Project;
   projects?: Project[];
   session: LiveSession;
@@ -61,7 +62,7 @@ function useWaiting(session: LiveSession, project?: Project) {
   return record && record.pid === project?.id ? record.count : 0;
 }
 
-export function WorkspaceShell({ project, projects, session, pathname, busy, online, choose,
+export function WorkspaceShell({ localDemo, project, projects, session, pathname, busy, online, choose,
   open, logout, mode, changeMode, children }: Props) {
   const [mobile, setMobile] = useState(false);
   const [drawer, show] = useState(false);
@@ -72,6 +73,8 @@ export function WorkspaceShell({ project, projects, session, pathname, busy, onl
   const group = routeGroups.find(g => g.items.some(([url]) => url === pathname));
   const page = pathname === "/publish" ? "发布中心" : group?.items.find(([url]) => url === pathname)?.[1];
   const role = project && roles[project.role];
+  const viewer = session.username === "demo_viewer";
+  const changeView = viewer ? "切换到管理员" : "切换到只读";
 
   useEffect(() => {
     const viewport = window.matchMedia("(width < 768px)");
@@ -159,13 +162,19 @@ export function WorkspaceShell({ project, projects, session, pathname, busy, onl
         <button type="button" className="ws-item" aria-label="项目配置" disabled={busy} onClick={() => panel("configure")}>
           <ShellIcon name="configure"/><span>项目配置</span>
         </button>)}
-      <div className="ws-account">
+      {localDemo ? <div className="ws-account">
+        <div className="ws-user"><strong>{viewer ? "只读视角" : "管理员视角"}</strong><span>本机演示</span></div>
+        {tip(changeView, <button type="button" className={compact ? "ws-icon" : "ws-icon ws-demo-switch"}
+          aria-label={changeView} disabled={busy} onClick={() => { show(false); logout(); }}>
+          <ShellIcon name="switchView"/>{!compact && (viewer ? "管理员" : "只读")}
+        </button>)}
+      </div> : <div className="ws-account">
         {tip(session.username + (role ? " · " + role : ""), <div className="ws-avatar" aria-hidden>{session.username.slice(0,1).toUpperCase()}</div>)}
         <div className="ws-user"><strong title={session.username}>{session.username}</strong>
           {role && <span>{role}</span>}</div>
         <Tooltip title="退出登录"><button type="button" aria-label="退出登录" className="ws-icon"
           disabled={busy} onClick={() => { show(false); logout(); }}><ShellIcon name="logout"/></button></Tooltip>
-      </div>
+      </div>}
     </div>
   </aside>;
 

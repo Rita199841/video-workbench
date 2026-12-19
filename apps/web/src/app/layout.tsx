@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { localEntryEnabled } from "../features/video-tools/local-demo";
 import { VideoToolsProvider } from "../features/video-tools/VideoToolsProvider";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import type { Metadata } from "next";
@@ -37,6 +38,7 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   await connection();
   const online = await checkHealth();
+  const apiOrigin = process.env.VIDEO_TOOLS_API_ORIGIN ?? "";
   return (
     <html lang="zh-CN" data-theme="dark" suppressHydrationWarning>
       <head>
@@ -47,7 +49,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </head>
       <body data-api-status={online ? "ok" : "unavailable"}>
         <AntdRegistry>
-          <VideoToolsProvider online={online} apiOrigin={process.env.VIDEO_TOOLS_API_ORIGIN ?? ""}>
+          <VideoToolsProvider
+            localDemo={localEntryEnabled(process.env.SUNSORT_LOCAL_ENTRY, apiOrigin)}
+            online={online} apiOrigin={apiOrigin}
+          >
             {children}
           </VideoToolsProvider>
         </AntdRegistry>
