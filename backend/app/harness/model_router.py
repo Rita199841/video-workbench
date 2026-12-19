@@ -12,6 +12,7 @@ from app.harness import storyboard, video_analysis
 from app.harness.context_builder import ProjectContext
 from app.harness.registry import SkillManifest
 from app.integrations import title_rewrite
+from app.integrations.video_analysis import ModelSettings
 
 Slot = Literal["orchestrator", "vision_analyst", "creative_copy", "fast_utility"]
 Gate = Literal["G1", "G2", "G3", "INPUT", "BUDGET"]
@@ -25,12 +26,36 @@ class Route(BaseModel):
     reserve_cents: int = Field(ge=0, le=10**9, strict=True)
 
 
+class OrchestratorSettings(ModelSettings):
+    swanyo_orchestrator_model: str = ""
+    swanyo_orchestrator_reserve_cents: int | str = 0
+
+    @property
+    def name(self) -> str:
+        model = self.swanyo_orchestrator_model
+        return model if re.fullmatch(r"gpt-[a-z0-9][a-z0-9.-]{0,79}", model) else ""
+
+    @property
+    def reserve_cents(self) -> int:
+        raw = str(self.swanyo_orchestrator_reserve_cents)
+        return int(raw) if re.fullmatch(r"[1-9][0-9]{0,8}|1000000000", raw) else 0
+
+
+def swanyo_settings() -> OrchestratorSettings | None:
+    try:
+        config = OrchestratorSettings()
+        if config.configured and config._key.get_secret_value() not in config.name:
+            return config
+    except (ValueError, OSError):
+        pass
+    return None
+
+
 def _local(name: str) -> Route:
     return Route(provider="local", model=name, reserve_cents=0)
 
 
-def resolve_routes(pack: Mapping, *, for_title: bool = False) -> dict[str, Route]:
-    settings = get_settings()
+def checked_choices(pack: Mapping) -> Mapping:
     governance = pack.get("governance", {})
     choices = governance.get("model_slots", {})
     reserved = {
@@ -66,13 +91,32 @@ def resolve_routes(pack: Mapping, *, for_title: bool = False) -> dict[str, Route
             return any(overrides(value) for value in node)
         return isinstance(node, str) and "://" in node
 
+    def server_setting(node) -> bool:
+        if isinstance(node, Mapping):
+            return any(
+                str(key).casefold().replace("-", "_").startswith("swanyo_") or server_setting(value)
+                for key, value in node.items()
+            )
+        return isinstance(node, list) and any(server_setting(v) for v in node)
+
     if (
-        not isinstance(choices, Mapping)
+        server_setting(pack)
+        or not isinstance(choices, Mapping)
         or set(choices) - set(get_args(Slot))
+        or any(
+            not isinstance(alias, str) or not re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", alias)
+            for alias in choices.values()
+        )
         or overrides(governance)
     ):
         raise HTTPException(422, "项目只能通过 model_slots 选择已配置的模型别名。")
 
+    return choices
+
+
+def resolve_routes(pack: Mapping, *, for_title: bool = False) -> dict[str, Route]:
+    settings = get_settings()
+    choices = checked_choices(pack)
     options = {
         "orchestrator": {"rules": _local("rules")},
         "vision_analyst": {"manual": _local("manual")},
@@ -84,6 +128,10 @@ def resolve_routes(pack: Mapping, *, for_title: bool = False) -> dict[str, Route
         for alias, model in settings.orchestrator_models.items():
             if alias != "rules" and re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", alias):
                 options["orchestrator"][alias] = Route.model_validate(model.model_dump())
+    if brain := swanyo_settings():
+        options["orchestrator"]["swanyo"] = Route(
+            provider=brain.provider, model=brain.name, reserve_cents=brain.reserve_cents
+        )
     # Existing services enforce their own key, hostname, model family and quote again at send.
     for slot, alias, config in [
         ("vision_analyst", "analysis", video_analysis._settings()),

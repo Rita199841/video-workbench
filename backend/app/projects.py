@@ -148,6 +148,9 @@ def projects(db: DB, account: Account) -> list[ProjectView]:
 
 @router.post("", status_code=201)
 def create_project(data: ProjectData, db: DB, account: Account) -> ProjectView:
+    from app.harness.model_router import checked_choices
+
+    checked_choices(data.pack_config)
     project = Project(owner_id=account.user_id, **data.model_dump())
     db.add(project)
     db.flush()
@@ -170,6 +173,9 @@ def update_project(data: ProjectPatch, db: DB, member: Access) -> ProjectView:
     require_editor(member)
     changes = data.model_dump(exclude_unset=True)
     if "pack_config" in changes:
+        from app.harness.model_router import checked_choices
+
+        checked_choices(changes["pack_config"])
         # Partial at the pack's top level. A supplied list or JSON subdocument replaces that field.
         changes["pack_config"] = {**project.pack_config, **changes["pack_config"]}
     try:

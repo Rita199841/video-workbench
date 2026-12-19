@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app import assets, auth, daily_automation, orchestrator, projects, publishing, titles
+from app.agent import router as agent_router
 from app.asset_access import router as asset_access_router
 from app.core.config import get_settings
 from app.cost_report import router as report_router
@@ -40,6 +41,7 @@ if origin := get_settings().web_origin:
 for api in (auth.router, projects.router, projects.cost_reviews, assets.router, titles.router):
     app.include_router(api, prefix="/api/v1")
 
+app.include_router(agent_router, prefix="/api/v1")
 app.include_router(report_router, prefix="/api/v1")
 app.include_router(media_proxy_router, prefix="/api/v1")
 app.include_router(registry_router, prefix="/api/v1")

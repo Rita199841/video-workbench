@@ -9,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Text,
     UniqueConstraint,
     text,
 )
@@ -714,8 +715,11 @@ class PlannerAttempt(PaidAttempt, Base):
     __table_args__ = (
         UniqueConstraint("project_id", "request_key", name="uq_planner_request"),
         CheckConstraint("reserve_cents > 0", name="ck_planner_reserve"),
+        CheckConstraint(
+            "step_id IS NOT NULL OR skill_version = 'agent-chat@1'", name="ck_planner_origin"
+        ),
     )
-    step_id: Mapped[UUID] = mapped_column(ForeignKey("orchestrator_steps.id"), unique=True)
+    step_id: Mapped[UUID | None] = mapped_column(ForeignKey("orchestrator_steps.id"), unique=True)
     payload: Mapped[dict] = mapped_column(JSON)
     result: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
 
@@ -747,5 +751,82 @@ class DailyAutomationBatch(Identity, Base):
     runs_created: Mapped[int] = mapped_column(default=0)
     summary_json: Mapped[dict] = mapped_column(PACK_JSON, default=dict)
     actor_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class OrchestratorSession(Identity, Base):
+    __tablename__ = "orchestrator_sessions"
+    __table_args__ = (
+        CheckConstraint("brain_mode IN ('local','swanyo')", name="ck_session_brain"),
+        CheckConstraint("status IN ('active','archived')", name="ck_session_status"),
+    )
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    title: Mapped[str] = mapped_column(default="新对话", server_default="新对话")
+    brain_mode: Mapped[str] = mapped_column(default="local", server_default="local")
+    active_run_id: Mapped[UUID | None] = mapped_column(ForeignKey("orchestrator_runs.id"))
+    rolling_summary: Mapped[str] = mapped_column(Text, default="", server_default="")
+    status: Mapped[str] = mapped_column(default="active", server_default="active")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class OrchestratorMessage(Identity, Base):
+    __tablename__ = "orchestrator_messages"
+    __table_args__ = (
+        UniqueConstraint("session_id", "seq", name="uq_agent_seq"),
+        CheckConstraint("role IN ('user','assistant','system_event')", name="ck_message_role"),
+        Index(
+            "uq_agent_request",
+            "session_id",
+            "request_key",
+            unique=True,
+            postgresql_where=text("request_key IS NOT NULL"),
+            sqlite_where=text("request_key IS NOT NULL"),
+        ),
+    )
+    session_id: Mapped[UUID] = mapped_column(ForeignKey("orchestrator_sessions.id"), index=True)
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
+    seq: Mapped[int]
+    role: Mapped[str]
+    content: Mapped[str] = mapped_column(Text)
+    brain_used: Mapped[str] = mapped_column(default="local", server_default="local")
+    tool_trace_json: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
+    action_cards_json: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
+    linked_run_id: Mapped[UUID | None]
+    cost_cents: Mapped[int | None]
+    request_key: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class ProjectMemory(Identity, Base):
+    __tablename__ = "project_memories"
+    __table_args__ = (
+        CheckConstraint(
+            "category IN ('preference','avoid','audience','workflow','retro')",
+            name="ck_memory_category",
+        ),
+        CheckConstraint(
+            "source IN ('user_manual','agent_proposed','gate_feedback','imported')",
+            name="ck_memory_source",
+        ),
+        CheckConstraint("status IN ('proposed','active','archived')", name="ck_memory_status"),
+        CheckConstraint(
+            "length(title) BETWEEN 1 AND 120 AND length(content) BETWEEN 1 AND 2000",
+            name="ck_memory_length",
+        ),
+        Index("ix_memory_context", "project_id", "status", "pinned", "updated_at"),
+    )
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    category: Mapped[str]
+    title: Mapped[str]
+    content: Mapped[str] = mapped_column(Text)
+    source: Mapped[str]
+    status: Mapped[str] = mapped_column(default="active", server_default="active")
+    pinned: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    source_session_id: Mapped[UUID | None] = mapped_column(ForeignKey("orchestrator_sessions.id"))
+    source_message_id: Mapped[UUID | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
