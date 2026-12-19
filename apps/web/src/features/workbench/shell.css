@@ -22,6 +22,11 @@
   display: flex; align-items: center; gap: 10px;
 }
 .ws-head { height: 60px; flex: none; padding: 0 17px; justify-content: space-between; }
+.ws-sunsort { display: block; width: 176px; max-width: 100%; }
+.ws-sunsort .sunsort-brand { display: block; width: 100%; height: auto; overflow: hidden; }
+.ws-sunsort .sunsort-brand g { stroke-width: 3; }
+.ws-sunsort:hover { filter: drop-shadow(0 0 8px var(--vw-border-active)); }
+[data-compact=true] .ws-sunsort { width: 32px; }
 .wb-logo { display: flex; gap: 10px; align-items: center; font-weight: 680; font-size: 16px;
   color: var(--vw-text-primary) !important; white-space: nowrap; }
 .wb-logo i { flex: none; width: 29px; height: 29px; border-radius: 9px; display: grid; place-items: center;
@@ -86,7 +91,7 @@
 .ws-online i { width: 7px; height: 7px; border-radius: 50%; background: var(--vw-status-danger); }
 .ws-online[data-online=true] i { background: var(--vw-brand-primary); box-shadow: 0 0 0 3px var(--vw-brand-primary-soft); }
 
-[data-compact=true] .ws-sidebar :is(.wb-logo span, .ws-new span, .ws-item span, .ws-item small, h2, .ws-user) { display: none; }
+[data-compact=true] .ws-sidebar :is(.ws-new span, .ws-item span, .ws-item small, h2, .ws-user) { display: none; }
 [data-compact=true] .ws-head, [data-compact=true] .ws-foot { padding-inline: 0; justify-content: center; }
 [data-compact=true] .ws-sidebar nav { padding-inline: 8px; }
 [data-compact=true] .ws-sidebar .ws-item { justify-content: center; padding-inline: 0; }

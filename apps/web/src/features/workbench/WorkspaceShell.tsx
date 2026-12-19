@@ -9,6 +9,7 @@ import type { Project } from "../video-tools/types";
 import { projectUrl, routeGroups } from "./api";
 import { canConfigure, isCompact, nextTheme, railKey, readPreference, remember,
   resources, waitingCount, type Mode, type Panel } from "./shell";
+import { SunsortBrand } from "../video-tools/SunsortBrand";
 import { ShellIcon } from "./ShellIcon";
 import "./shell.css";
 
@@ -96,8 +97,10 @@ export function WorkspaceShell({ project, projects, session, pathname, busy, onl
     <Tooltip title={compact ? label : null} placement="right" mouseEnterDelay={0.25}>{node}</Tooltip>;
   const sidebar = <aside className="ws-sidebar" id="workspace-sidebar" aria-label="工作台导览">
     <div className="ws-head">
-      <Link className="wb-logo" aria-label="视频工作台" href={project ? projectUrl("/", project.id) : "/"}
-        onClick={() => show(false)}><i aria-hidden/><span>视频工作台</span></Link>
+      <Link className="ws-sunsort" aria-label="SUNSORT 视频工作台" href={project ? projectUrl("/", project.id) : "/"}
+        onClick={() => show(false)}>
+        <SunsortBrand compact={compact} />
+      </Link>
       {mobile && <button type="button" className="ws-icon" aria-label="关闭菜单" onClick={() => show(false)}>
         <ShellIcon name="close"/></button>}
     </div>

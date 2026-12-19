@@ -1,6 +1,7 @@
 "use client";
 
 import { Alert, App, Button, ConfigProvider, Skeleton, theme } from "antd";
+import { HomeCoverClient } from "../../app/HomeCoverClient";
 import { WorkspaceShell } from "../workbench/WorkspaceShell";
 import { designTokens, palette } from "../workbench/palette";
 import { canConfigure, readPreference, remember, themeKey, themeValue, type Mode, type Panel } from "../workbench/shell";
@@ -69,9 +70,11 @@ export function VideoToolsProvider(props: Props) {
     }}>
       <App>
         <Suspense fallback={<main className="vt-empty-wrap"><Skeleton active /></main>}>
-          {!session
-            ? <SignIn origin={props.apiOrigin} online={props.online} onLogin={setSession} />
-            : <ToolsShell {...props} mode={mode} changeMode={changeMode} session={session} clearSession={() => setSession(undefined)} />}
+          <HomeCoverClient home={pathname === "/"}>
+            {!session
+              ? <SignIn origin={props.apiOrigin} online={props.online} onLogin={setSession} />
+              : <ToolsShell {...props} mode={mode} changeMode={changeMode} session={session} clearSession={() => setSession(undefined)} />}
+          </HomeCoverClient>
         </Suspense>
       </App>
     </ConfigProvider>
