@@ -64,12 +64,17 @@ const total = (counts: Record<string, number>) => Object.values(counts).reduce((
 
 export function Dashboard() {
   const { project, session, execute, busy } = useVideoTools();
+  const [memory,setMemory] = useState<string>();
   const [ctx,setCtx] = useState<Overview>();
   const [error,setError] = useState("");
   const api = useMemo(() => session.workbench(project.id), [session,project]);
   useEffect(() => {
     let active = true;
     setError("");
+    setMemory(undefined);
+    session.agent(project.id).status().then(v => {
+      if (active) setMemory(v.proposed_memories ? v.proposed_memories+" 条记忆待采纳" : v.active_memories+" 条生效记忆");
+    }).catch(() => { if (active) setMemory("记忆统计暂不可用"); });
     api.overview().then(data => { if (active) setCtx(data); }).catch(e => { if (active) setError(e.message); });
     return () => { active = false; };
   }, [api]);
@@ -82,6 +87,7 @@ export function Dashboard() {
       <div className="wb-group">
         <Button onClick={() => execute(async () => true)} loading={busy}>刷新</Button>
         <Link className="wb-link" href={projectUrl("/tools/research",project.id)}>打开爆款参考池 ↗</Link>
+        {memory && <small>{memory}</small>}
         <Link className="wb-link primary" href={projectUrl("/orchestrator",project.id)}>主 Agent 编排台 →</Link>
       </div>
     </div>

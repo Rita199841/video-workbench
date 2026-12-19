@@ -1,3 +1,4 @@
+import { agentApi } from "../workbench/agent";
 import type { StudioStory, TrackBSubmission, Validation } from "../track-b/slots";
 import { sourceInput, workbenchApi } from "../workbench/api";
 import { titleApi } from "../titles/api";
@@ -527,6 +528,7 @@ export async function login(origin: string, username: string, password: string) 
 
   return {
     host, summary, username,
+    agent: (id: string) => agentApi(id, call),
     workbench: (id: string) => workbenchApi(id, call),
     updateProject: (id: string, data: Partial<ProjectInput>) =>
       call<ProjectRow>("/projects/" + id, json("PATCH", data)),

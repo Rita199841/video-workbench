@@ -1,5 +1,7 @@
 "use client";
 
+import { AgentChat } from "./AgentChat";
+import { agentTab } from "./agent";
 import { DailyAutomation } from "./DailyAutomation";
 import { Alert, Button, Drawer, Modal, Popconfirm, Skeleton } from "antd";
 import Link from "next/link";
@@ -12,15 +14,7 @@ import { useVideoTools } from "../video-tools/VideoToolsProvider";
 import { actions, channels, projectUrl, type Detail, type Run, type Skill } from "./api";
 import { GatePanel, TrendFields, readTrend, facts, labels } from "./GatePanel";
 
-const statuses: Record<string,string> = {
-  planned:"已规划", queued:"已入队", pending:"待执行", running:"进行中", waiting_gate:"待确认",
-  completed:"已完成", failed:"失败", skipped:"已跳过", cancelled:"已取消",
-};
-const names: Record<string,string> = {
-  trend_validation:"趋势预评估", analysis:"参考视频分析", planner:"规划建议", storyboard:"脚本与分镜",
-  proxy_720:"生成 720p 代理", scene_detect:"原片切镜", preflight:"归因与库存预检",
-  mix:"混剪与审核", render:"渲染与审核", title_rewrite:"创意标题改写", publish:"核对发布计划",
-};
+import { statuses, names } from "./runLabels";
 const recommendations: Record<string,string> = {
   GO_PILOT:"小批量试做", HOOK_INSPIRATION_ONLY:"仅借鉴开头", HOLD_NEED_DATA:"需要更多数据", SKIP:"建议跳过",
 };
@@ -60,18 +54,17 @@ function Evidence({run}:{run:Detail}) {
 export function Console() {
   const { project } = useVideoTools();
   const params = useSearchParams();
-  const daily = params.get("tab") === "daily";
-  const href = (automation: boolean) => {
-    const q = new URLSearchParams(params.toString());
-    q.set("projectId", project.id);
-    if (automation) q.set("tab","daily"); else q.delete("tab");
-    return "/orchestrator?" + q.toString();
-  };
-  const tabs = <nav aria-label="编排视图" className="daily-tabs">
-    <Link href={href(false)} aria-current={!daily ? "page" : undefined}>运行控制台</Link>
-    <Link href={href(true)} aria-current={daily ? "page" : undefined}>每日自动化</Link>
-  </nav>;
-  return <>{tabs}{daily ? <DailyAutomation/> : <RunConsole key={params.get("runId") || ""}/>}</>;
+  const current = agentTab(params);
+  const base = projectUrl("/orchestrator",project.id);
+  const views = [["chat","对话编排台"],["runs","运行控制台"],["daily","每日自动化"]];
+  return <>
+    <nav aria-label="编排视图" className="daily-tabs">
+      {views.map(([tab,label]) => <Link key={tab} aria-current={current===tab ? "page" : undefined}
+        href={current===tab ? "/orchestrator?"+params.toString() : base+(tab==="chat"?"":"&tab="+tab)}>{label}</Link>)}
+    </nav>
+    {current==="daily" ? <DailyAutomation/> : current==="runs" ?
+      <RunConsole key={params.get("runId") || params.get("source") || ""}/> : <AgentChat key={project.id}/>}
+  </>;
 }
 
 function RunConsole() {
