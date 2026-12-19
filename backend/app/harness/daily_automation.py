@@ -20,8 +20,8 @@ from app.integrations.viral_pool import (
     SHANGHAI,
     MCPSorftimeClient,
     SorftimeClient,
-    normalize_and_score,
 )
+from app.integrations.viral_pool.collection import collect, estimate
 from app.models import (
     Asset,
     AssetVersion,
@@ -164,12 +164,16 @@ def _fetch(cfg: DailyAutomationConfig, day, client: SorftimeClient | None):
         return [], "未设置 Sorftime 查询词。"
     try:
         service = client or MCPSorftimeClient()
-        data = []
-        for q in cfg.sorftime_queries:
-            for page in range(1, cfg.sorftime_pages + 1):
-                data.extend(service.search(q, cfg.sorftime_site, page))
-        scored = normalize_and_score(data, day)
-        if data and not scored:
+        count, scored = collect(
+            service,
+            cfg.sorftime_mode,
+            cfg.sorftime_queries,
+            cfg.sorftime_site,
+            cfg.sorftime_pages,
+            day,
+            cfg,
+        )
+        if count and not scored:
             return [], "Sorftime 无可用来源。"
         return scored, None
     except Exception:
@@ -177,7 +181,7 @@ def _fetch(cfg: DailyAutomationConfig, day, client: SorftimeClient | None):
         return [], "Sorftime MCP 未配置、超时或不可用。"
 
 
-def _acquire(db, member, rows):
+def acquire(db, member, rows, origin):
     pid = member.project_id
     existing = {
         r.source_key: r
@@ -187,8 +191,15 @@ def _acquire(db, member, rows):
             .order_by(ResearchItem.created_at, ResearchItem.id)
         )
     }
+    by_video = {
+        r.metrics_json["video_id"]: r
+        for r in existing.values()
+        if r.metrics_json
+        and r.metrics_json.get("source") == "sorftime"
+        and r.metrics_json.get("video_id")
+    }
     added = []
-    ranked = {}
+    acquired = {}
     for r in rows:
         try:
             source = research.Source(source_type="viral_pool", source_url=r["source_url"])
@@ -196,7 +207,7 @@ def _acquire(db, member, rows):
             continue
         url = str(source.source_url)
         key = research.source_key(url)
-        item = existing.get(key)
+        item = existing.get(key) or by_video.get(r["video_id"])
         if not item:
             item = ResearchItem(
                 id=uuid4(),
@@ -209,11 +220,20 @@ def _acquire(db, member, rows):
             db.add(item)
             existing[key] = item
             added.append(str(item.id))
-            log_event(db, member, "research.link", item.id, asset_version_id=None, origin="daily")
-        if item.source_type == "viral_pool":
-            ranked.setdefault(item.id, (item, r))
+            log_event(db, member, "research.link", item.id, asset_version_id=None, origin=origin)
+        if item.id in acquired:
+            continue
+        previous = item.metrics_json or {}
+        if previous.get("source") == "sorftime" and (previous.get("observed_at") or "") > (
+            r.get("observed_at") or ""
+        ):
+            continue
+        # Keep an existing manual link's provenance and any bound MP4 intact.
+        item.metrics_json = {k: v for k, v in r.items() if k not in ("source_url", "evidence_id")}
+        item.evidence_id = r["evidence_id"]
+        acquired[item.id] = (item, r)
     db.flush()
-    return added, list(ranked.values())
+    return added, list(acquired.values())
 
 
 def _warm(db, member, store):
@@ -257,7 +277,8 @@ def _trend(row, cfg):
     metrics = [
         ("日均播放", "views_per_day", ",.2f"),
         ("互动率", "engagement_rate", ".2%"),
-        ("池内排名", "viral_rank", "d"),
+        ("池内排名", "rank", "d"),
+        ("综合分", "score", ".2f"),
     ]
     evidence = " · ".join(
         label + " " + (format(row[key], spec) if row[key] is not None else "未知")
@@ -265,7 +286,7 @@ def _trend(row, cfg):
     )
     return Trend(
         market=cfg.sorftime_site,
-        evidence=evidence,
+        evidence=evidence + " · " + row["reason"] + " · " + row["evidence_id"],
         attention=(row["views"] > 0 if row["views"] is not None else None),
     )
 
@@ -341,10 +362,16 @@ def _finish(db, member, row, cfg, scored, warning, store):
                     .filter_by(project_id=member.project_id, source_type="viral_pool")
                     .order_by(ResearchItem.created_at.desc(), ResearchItem.id)
                 )
+                if (r.metrics_json or {}).get("pool") in ("ranked", "high_views")
             ]
     else:
         row.acquisition_status = "sorftime_mcp"
-        added, candidates = _acquire(db, member, scored)
+        added, acquired = acquire(db, member, scored, "daily")
+        candidates = [
+            (item, r)
+            for item, r in acquired
+            if item.source_type == "viral_pool" and r["pool"] in ("ranked", "high_views")
+        ]
     row.new_research_count = len(added)
     log_event(
         db,
@@ -353,6 +380,7 @@ def _finish(db, member, row, cfg, scored, warning, store):
         row.id,
         source=row.acquisition_status,
         fetched=row.fetched_count,
+        planned_points=estimate(cfg.sorftime_mode, cfg.sorftime_queries, cfg.sorftime_pages)[1],
         added=len(added),
         warnings=warnings,
     )
@@ -394,6 +422,7 @@ def execute(db: Session, store, bid: UUID, client: SorftimeClient | None = None)
     with db.begin():
         lease, stamp = str(uuid4()), now()
         # A single compare-and-set claims the lease even on SQLite.
+        previous = db.scalar(select(Batch.status).where(Batch.id == bid))
         row = db.scalar(
             update(Batch)
             .where(
@@ -427,7 +456,11 @@ def execute(db: Session, store, bid: UUID, client: SorftimeClient | None = None)
             row.summary_json = {"warnings": ["日期已变更或规则已停用。"]}
             log_event(db, actor, "daily.skipped", bid)
             return
-    scored, warning = _fetch(cfg, day, client)
+    scored, warning = (
+        ([], "上次采集回执不明。未自动重试。")
+        if previous == "running"
+        else _fetch(cfg, day, client)
+    )
     try:
         with db.begin():
             project = _lock(db, pid)

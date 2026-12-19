@@ -68,8 +68,9 @@ def seed(engine):
         )
         db.flush()
         db.add(Member(project_id=pid, user_id=uid, role="editor"))
-        db.add(
-            ResearchItem(
+        # Some migration tests intentionally stop before the optional 0025 columns.
+        db.execute(
+            ResearchItem.__table__.insert().values(
                 id=item,
                 project_id=pid,
                 actor_id=uid,
@@ -122,7 +123,8 @@ def test_roundtrip_and_protected_downgrade(isolated):
 
 def test_concurrent_request_ids_and_db_constraints(isolated):
     if POSTGRES:
-        command.upgrade(Config(INI), HEAD)
+        # Live ORM execution must run against the current schema.
+        command.upgrade(Config(INI), "head")
     uid, pid, item = seed(isolated)
     barrier = Barrier(2, timeout=10)
 

@@ -56,6 +56,11 @@ services:
 
   api:
     <<: *backend
+    environment: &sorftime-env
+      <<: *backend-env
+      SORFTIME_MCP_URL_FILE: ${SORFTIME_MCP_URL_FILE:-}
+      SORFTIME_MCP_URL: ${SORFTIME_MCP_URL:-}
+      SORFTIME_MCP_AUTHORIZATION: ${SORFTIME_MCP_AUTHORIZATION:-}
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
@@ -70,10 +75,7 @@ services:
       retries: 15
 
   worker-ai: &worker
-    environment:
-      <<: *backend-env
-      SORFTIME_MCP_URL: ${SORFTIME_MCP_URL:-}
-      SORFTIME_MCP_AUTHORIZATION: ${SORFTIME_MCP_AUTHORIZATION:-}
+    environment: *sorftime-env
     restart: unless-stopped
     <<: *backend
     command: ["celery", "-A", "app.workers.celery_app:celery_app", "worker", "-Q", "video-workbench", "--concurrency=2", "--loglevel=INFO"]

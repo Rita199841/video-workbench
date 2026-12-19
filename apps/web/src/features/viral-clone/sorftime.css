@@ -1,0 +1,30 @@
+.sf-pool,.sf-capture,.sf-estimate,.sf-grid article { display:grid; gap:14px; min-width:0; }
+.sf-pool { padding-bottom:22px; margin-bottom:6px; border-bottom:1px solid var(--vw-border-subtle); }
+.sf-line,.sf-actions,.sf-tabs { display:flex; align-items:center; gap:10px; }
+.sf-line { justify-content:space-between; font-size:12px; color:var(--vw-text-secondary); }
+.sf-line h2 { font-size:21px; color:var(--vw-text-primary); margin:0; }
+.sf-pool p { margin:6px 0 0; }
+.sf-tabs { border-bottom:1px solid var(--vw-border-subtle); gap:24px; }
+.sf-tabs button,.sf-source { font:inherit; background:none; color:var(--vw-text-secondary); border:0; cursor:pointer; padding:0; }
+.sf-tabs button { padding:10px 0; font-size:14px; border-bottom:2px solid transparent; }
+.sf-tabs span { margin-left:4px; font-size:12px; }
+.sf-tabs button[aria-pressed=true] { color:var(--vw-brand-highlight); border-color:currentColor; font-weight:600; }
+.sf-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.sf-grid article { padding:16px 18px; border-radius:14px; background:var(--vw-bg-surface); border:1px solid var(--vw-border-subtle); gap:12px; }
+.sf-grid article:hover { border-color:var(--vw-border-active); }
+.sf-source { text-align:left; color:var(--vw-text-primary); font-weight:600; font-size:15px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.sf-grid small { font-size:12px; }
+.sf-grid dl { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:0; padding-bottom:12px; border-bottom:1px solid var(--vw-border-subtle); }
+.sf-grid dt { font-size:12px; color:var(--vw-text-secondary); }
+.sf-grid dd { margin:4px 0 0; color:var(--vw-text-primary); font-variant-numeric:tabular-nums; font-size:16px; font-weight:600; overflow-wrap:anywhere; }
+.sf-badge { display:inline-block; padding:4px 8px; background:var(--vw-bg-hover); border-radius:6px; font-weight:600; }
+.sf-receipt,.sf-estimate,.sf-grid [data-pool=ranked] .sf-badge { color:var(--vw-brand-highlight); background:var(--vw-brand-primary-soft); }
+.sf-grid [data-pool=high_views] .sf-badge { color:var(--vw-status-warning); background:var(--vw-status-warning-bg); }
+.sf-grid a,.sf-source:hover { color:var(--vw-brand-highlight); white-space:nowrap; }
+.sf-fields { display:grid; grid-template-columns:2fr 1fr 1fr; gap:12px; }
+.sf-capture { gap:18px; padding-top:12px; }
+.sf-capture label:not(.ant-checkbox-wrapper) { display:grid; gap:6px; color:var(--vw-text-secondary); }
+.sf-capture :is(.ant-select,.ant-input-number) { width:100%; }
+.sf-receipt,.sf-estimate { padding:12px 16px; border-radius:10px; font-size:13px; }
+.sf-estimate strong { font-size:20px; }
+.sf-actions { justify-content:flex-end; }

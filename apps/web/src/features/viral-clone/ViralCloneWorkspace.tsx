@@ -27,6 +27,7 @@ function SourceForm({ area, refId }: {area: Area; refId: string | null}) {
   const references = project.assets.filter(asset => asset.projectId === project.id &&
     asset.referenceUrl && asset.scope === "reference_only");
   const initial = refId === null ? references[0] : references.find(asset => asset.id === refId);
+  const [poolVersion, refreshPool] = useState(0);
   const [refresh, reload] = useState(0);
   const onRefresh = () => reload(n => n+1);
   const [channel, setChannel] = useState<Channel>("manual_url");
@@ -93,12 +94,18 @@ function SourceForm({ area, refId }: {area: Area; refId: string | null}) {
                   disabled={!validUrl(url) || busy || !canEdit(project.role)}>手动上传 MP4</Button>
               </div>
             </div>
-            {session && <ResearchPanel automatic={automatic} key={reference?.versionId ?? "new"} area={area} onRefresh={onRefresh} channel={channel} setChannel={setChannel} session={session} url={url} reference={ready}
+            {session && <ResearchPanel poolVersion={poolVersion} automatic={automatic} key={reference?.versionId ?? "new"} area={area} onRefresh={onRefresh} channel={channel} setChannel={setChannel} session={session} url={url} reference={ready}
               onSelect={value => { setUrl(value); setReferenceVersion(undefined); }} />}
             {!ready && <Alert type="warning" title={refId && !initial ? "参考素材无效或不属于本项目" : "等待绑定参考 MP4"}
               description="只登记来源不会启动制作。外部视频分析另有限额。" />}
           </section>;
   const shared = { automatic, source, reference: ready, refresh, onRefresh };
   return area === "b" ? <TrackBWorkspace {...shared} /> :
-    <SourceList {...shared} area={area} references={references} select={bind}/>;
+    <SourceList {...shared} area={area} onFetch={()=>refreshPool(n=>n+1)}
+      chooseSource={row=>{
+        const asset=references.find(a=>a.versionId===row.asset_version_id);
+        setChannel(row.source_type);
+        if(asset) bind(asset);
+        else {setUrl(row.source_url);setReferenceVersion(undefined);}
+      }} references={references} select={bind}/>;
 }

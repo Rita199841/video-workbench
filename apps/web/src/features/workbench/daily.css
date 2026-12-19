@@ -67,3 +67,12 @@
   .daily-queue article { padding:11px; }
   .daily-brief .wb-group { gap:8px; }
 }
+.sf-thresholds { border-block:1px solid var(--vw-border-subtle); padding-block:12px; }
+.sf-thresholds summary { cursor:pointer; font-weight:600; color:var(--vw-text-primary); }
+.sf-thresholds[open] summary { margin-bottom:12px; }
+.daily-rules .daily-fields :is(input:disabled,.ant-select-disabled .ant-select-content,
+  .ant-select-disabled .ant-select-selection-item,.ant-select-disabled .ant-select-item) {
+  color:var(--vw-text-secondary);
+  -webkit-text-fill-color:var(--vw-text-secondary);
+  opacity:1;
+}
