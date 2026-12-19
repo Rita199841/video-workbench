@@ -8,9 +8,11 @@ import { useVideoTools } from "../video-tools/VideoToolsProvider";
 import type { Asset } from "../video-tools/types";
 import type { DecodeRun, Source } from "../video-tools/live-host";
 import { channels, projectUrl } from "../workbench/api";
+import { SorftimePool } from "./SorftimePool";
 import { MixPanel } from "./MixPanel";
 
-export function SourceList({ automatic, area, source, reference, references, select, refresh, onRefresh }: {
+export function SourceList({ onFetch, chooseSource, automatic, area, source, reference, references, select, refresh, onRefresh }: {
+  onFetch: () => void; chooseSource: (row: Source) => void;
   automatic: Set<string>; area: "a" | "research"; source: ReactNode; reference?: Asset; references: Asset[];
   select: (a: Asset) => void; refresh: number; onRefresh: () => void;
 }) {
@@ -49,7 +51,8 @@ export function SourceList({ automatic, area, source, reference, references, sel
   return <div className="tb-library">
     <aside className="tb-source">{source}</aside>
     <section className="tb-block">
-      <div className="vt-row"><h2>{area === "a" ? "A 线 · 本地素材混剪" : "爆款参考池"}</h2>
+      {area==="research" && <SorftimePool key={project.id} refresh={refresh} onFetch={onFetch} choose={chooseSource}/>}
+      <div className="vt-row"><h2>{area === "a" ? "A 线 · 本地素材混剪" : "参考文件与归因拆解"}</h2>
         <span className="vt-muted">已绑定 {references.length} 条参考</span>
       </div>
       <div className="tb-files">

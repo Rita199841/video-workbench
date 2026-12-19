@@ -1,3 +1,4 @@
+import type { Estimate, Plan, Receipt } from "./sorftime";
 import type { Morning, DailyRules, Batch, Result } from "./daily";
 import type { Source } from "../video-tools/live-host";
 import type { Project, Role } from "../video-tools/types";
@@ -151,6 +152,9 @@ export function workbenchApi(projectId: string, call: Call) {
       return call<Report>(base + "/cost-report" + (query.size ? "?" + query : ""));
     },
     skills: () => call<Skill[]>("/harness/skills"),
+    preflight: (plan: Plan) => call<Estimate>(base + "/research/sorftime/preflight", jsonBody("POST", plan)),
+    fetchPool: (plan: Plan, request_id: string) => call<Receipt>(base + "/research/sorftime/fetch",
+      jsonBody("POST", {...plan, request_id, confirm_points: true})),
     sources: (offset = 0) => call<Source[]>(base + "/research-items?limit=100&offset=" + offset),
     list: (offset = 0, signal?: AbortSignal) => call<Run[]>(runs + "?limit=50&offset=" + offset, signal ? {signal} : undefined),
     detail: (id: string) => call<Detail>(runs + "/" + id),

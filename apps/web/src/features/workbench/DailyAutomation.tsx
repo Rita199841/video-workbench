@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { money } from "../video-tools/host-adapter";
 import { useVideoTools } from "../video-tools/VideoToolsProvider";
+import { searchModes } from "./sorftime";
 import { projectUrl } from "./api";
 import {
   acquisition, approvalItems, batchStates, canSelect, fallbacks, morningView, ruleError,
@@ -79,7 +80,8 @@ function Rules({config,editable,busy,save}:{
   const [r,set]=useState(config);
   const disabled=busy||!editable;
   const error=ruleError(r);
-  const numeric=(key:"daily_video_quota"|"daily_image_quota"|"daily_budget_cap_cents"|"sorftime_pages",
+  const numeric=(key:"daily_video_quota"|"daily_image_quota"|"daily_budget_cap_cents"|"sorftime_pages"|
+    "published_within_days"|"min_views"|"ranked_candidates"|"high_view_supplement",
     label:string,max:number,min=0)=><label>{label}
       <InputNumber aria-label={label} value={Number.isFinite(r[key])?r[key]:null} disabled={disabled}
         min={min} max={max} precision={0} onChange={v=>set({...r,[key]:v??NaN})}/>
@@ -95,6 +97,11 @@ function Rules({config,editable,busy,save}:{
       {numeric("daily_budget_cap_cents","每日预算上限（分）",1e12)}
       {numeric("daily_video_quota","每日视频配额",20)}
       {numeric("daily_image_quota","图文配额 · 预留",20)}
+      <label className="daily-wide">检索模式
+        <Select disabled={disabled} aria-label="检索模式" value={r.sorftime_mode}
+          options={Object.entries(searchModes).map(([value,label])=>({value,label}))}
+          onChange={sorftime_mode=>set({...r,sorftime_mode})}/>
+      </label>
       <label className="daily-wide">Sorftime 查询词 · 最多 10 个
         <Select mode="tags" aria-label="Sorftime 查询词" placeholder="输入关键词，按回车添加" disabled={disabled}
           maxCount={10} value={r.sorftime_queries} tokenSeparators={[",","，"]}
@@ -103,13 +110,27 @@ function Rules({config,editable,busy,save}:{
       <label>站点<Select disabled={disabled} aria-label="站点" options={sites.map(value=>({value,label:value}))}
         value={r.sorftime_site} onChange={sorftime_site=>set({...r,sorftime_site})}/></label>
       {numeric("sorftime_pages","每词页数",5,1)}
+      <details className="daily-wide sf-thresholds">
+        <summary>两池筛选阈值</summary>
+        <div className="daily-fields">
+          {numeric("published_within_days","发布窗口（天）",365,1)}
+          {numeric("min_views","最低播放",1e15)}
+          <label className="daily-wide">主榜最低互动率（%）
+            <InputNumber aria-label="主榜最低互动率" min={0} max={100} step={0.1} disabled={disabled}
+              value={Number.isFinite(r.min_engagement_rate)?Number((100*r.min_engagement_rate).toFixed(8)):null}
+              onChange={value=>set({...r,min_engagement_rate:(value??NaN)/100})}/>
+          </label>
+          {numeric("ranked_candidates","主榜名额",50)}
+          {numeric("high_view_supplement","补充名额",50)}
+        </div>
+      </details>
       <label className="daily-wide">采集不可用时
         <Select disabled={disabled} aria-label="降级策略" value={r.fallback_mode}
           options={Object.entries(fallbacks).map(([value,label])=>({value,label}))}
           onChange={fallback_mode=>set({...r,fallback_mode})}/></label>
     </div>
     <div className="daily-safety">🔒 付费必停 BUDGET · 审片必停 G2 · 发布必停 G3</div>
-    <p className="wb-note">仅在内网备料，试跑使用已保存规则。每日预算不能突破项目可用余额。</p>
+    <p className="wb-note">每批预计消耗 {new Set(r.sorftime_queries.map(q=>q.trim())).size*(r.sorftime_pages||0)*2} 积分。试跑按已保存规则执行，积分与项目预算分开计算。</p>
     {error&&<span role="alert" className="daily-warning">{error}</span>}
     {editable&&<Button block type="primary" disabled={busy||!!error} onClick={()=>save(r)}>保存规则</Button>}
   </section>;

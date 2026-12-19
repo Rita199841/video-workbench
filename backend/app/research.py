@@ -60,6 +60,8 @@ class Source(StrictInput):
 
 class ItemView(Source):
     source_key: str
+    metrics_json: dict | None = None
+    evidence_id: str | None = None
     id: UUID
     project_id: UUID
     status: Literal["waiting_input", "ready_for_annotation"]
@@ -72,6 +74,8 @@ def view(row: ResearchItem) -> ItemView:
         source_url=row.source_url,
         source_type=row.source_type,
         source_key=row.source_key,
+        metrics_json=row.metrics_json,
+        evidence_id=row.evidence_id,
         asset_version_id=row.asset_version_id,
         status="ready_for_annotation" if row.asset_version_id else "waiting_input",
     )

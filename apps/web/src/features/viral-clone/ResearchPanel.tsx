@@ -18,6 +18,7 @@ const pageSize = 50;
 interface Props {
   automatic: Set<string>;
   area: "a" | "b" | "research";
+  poolVersion: number;
   onRefresh: () => void;
   channel: Channel;
   setChannel: (channel: Channel) => void;
@@ -34,7 +35,7 @@ interface Sheet {
   versions: Evidence[];
 }
 
-export function ResearchPanel({ automatic, area, onRefresh, session, url, reference, onSelect, channel, setChannel }: Props) {
+export function ResearchPanel({ poolVersion, automatic, area, onRefresh, session, url, reference, onSelect, channel, setChannel }: Props) {
   const router = useRouter();
   const { project, busy, execute } = useVideoTools();
   const { message } = App.useApp();
@@ -55,7 +56,7 @@ export function ResearchPanel({ automatic, area, onRefresh, session, url, refere
       setHasMore(rows.length > pageSize);
     }).catch(() => { if (active) message.warning("待补充列表暂不可用。"); });
     return () => { active = false; };
-  }, [session, project.id, reference?.versionId, refresh, message]);
+  }, [session, project.id, reference?.versionId, refresh, message, poolVersion]);
 
   async function moreWaiting() {
     const page = await execute(
@@ -111,6 +112,7 @@ export function ResearchPanel({ automatic, area, onRefresh, session, url, refere
   function sourceForPanel() {
     if (editor) return session.registerSource(project.id, url, reference?.versionId, channel).then(row => {
       setRecent(row);
+      onRefresh();
       setDuplicate(waiting.some(item => item.id === row.id) || row.source_type !== channel);
       return row;
     });

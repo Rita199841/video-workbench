@@ -16,6 +16,12 @@ export interface DailyRules {
   daily_image_quota:number;
   daily_budget_cap_cents:number;
   sorftime_queries:string[];
+  sorftime_mode:keyof typeof import("./sorftime").searchModes;
+  min_views:number;
+  min_engagement_rate:number;
+  published_within_days:number;
+  ranked_candidates:number;
+  high_view_supplement:number;
   sorftime_pages:number;
   sorftime_site:string;
   fallback_mode:keyof typeof fallbacks;
@@ -46,6 +52,12 @@ export function ruleError(r: DailyRules) {
     return "请检查站点、页数和降级策略";
   if(r.sorftime_queries.length>10||r.sorftime_queries.some(s=>!s.trim()||[...s.trim()].length>100||/:\/\/|^\/\/|[\x00-\x1f]/.test(s.trim())))
     return "最多 10 个关键词，每个 1 至 100 字，不可填写网址";
+  if(r.sorftime_mode==="product" && r.sorftime_queries.some(q=>!/^[0-9]{1,32}$/.test(q.trim())))
+    return "商品 ID 必须是完整数字，禁止科学计数法";
+  if(!whole(r.published_within_days??30,1,365)||!whole(r.min_views??3000,0,1e15)||
+    !whole(r.ranked_candidates??15,0,50)||!whole(r.high_view_supplement??5,0,50)||
+    !((r.min_engagement_rate??0.03)>=0 && (r.min_engagement_rate??0.03)<=1))
+    return "请检查两池筛选阈值";
   return "";
 }
 

@@ -23,6 +23,8 @@ interface AssetRow {
 }
 
 export interface Source {
+  metrics_json?: import("../workbench/sorftime").Observation | null;
+  evidence_id?: string | null;
   id: string;
   project_id: string;
   source_url: string;

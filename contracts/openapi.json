@@ -1264,10 +1264,58 @@
             "title": "Fallback Mode",
             "type": "string"
           },
+          "high_view_supplement": {
+            "default": 5,
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "High View Supplement",
+            "type": "integer"
+          },
+          "min_engagement_rate": {
+            "default": 0.03,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Min Engagement Rate",
+            "type": "number"
+          },
+          "min_views": {
+            "default": 3000,
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Min Views",
+            "type": "integer"
+          },
+          "published_within_days": {
+            "default": 30,
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Published Within Days",
+            "type": "integer"
+          },
+          "ranked_candidates": {
+            "default": 15,
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Ranked Candidates",
+            "type": "integer"
+          },
           "run_time_local": {
             "default": "07:00",
             "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
             "title": "Run Time Local",
+            "type": "string"
+          },
+          "sorftime_mode": {
+            "default": "title",
+            "enum": [
+              "title",
+              "product",
+              "shop",
+              "brand",
+              "creator",
+              "tag"
+            ],
+            "title": "Sorftime Mode",
             "type": "string"
           },
           "sorftime_pages": {
@@ -1301,6 +1349,9 @@
             ],
             "title": "Sorftime Site",
             "type": "string"
+          },
+          "weights": {
+            "$ref": "#/components/schemas/Weights"
           }
         },
         "title": "DailyAutomationConfig",
@@ -2841,10 +2892,33 @@
             ],
             "title": "Asset Version Id"
           },
+          "evidence_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Id"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "metrics_json": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metrics Json"
           },
           "project_id": {
             "format": "uuid",
@@ -7562,6 +7636,326 @@
         "title": "SkillInfo",
         "type": "object"
       },
+      "SorftimeEstimate": {
+        "additionalProperties": false,
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "title",
+                  "product",
+                  "shop",
+                  "brand",
+                  "creator",
+                  "tag"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "video_ids",
+                "type": "string"
+              }
+            ],
+            "title": "Mode"
+          },
+          "pages": {
+            "default": 1,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Pages",
+            "type": "integer"
+          },
+          "planned_calls": {
+            "title": "Planned Calls",
+            "type": "integer"
+          },
+          "planned_points": {
+            "title": "Planned Points",
+            "type": "integer"
+          },
+          "queries": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Queries",
+            "type": "array"
+          },
+          "site": {
+            "default": "US",
+            "pattern": "^(?:[A-Z]{2}|[0-9]{3})$",
+            "title": "Site",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "queries",
+          "configured",
+          "planned_calls",
+          "planned_points"
+        ],
+        "title": "SorftimeEstimate",
+        "type": "object"
+      },
+      "SorftimeFetch": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm_points": {
+            "title": "Confirm Points",
+            "type": "boolean"
+          },
+          "high_view_supplement": {
+            "anyOf": [
+              {
+                "maximum": 50.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High View Supplement"
+          },
+          "min_engagement_rate": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Engagement Rate"
+          },
+          "min_views": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Views"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "title",
+                  "product",
+                  "shop",
+                  "brand",
+                  "creator",
+                  "tag"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "video_ids",
+                "type": "string"
+              }
+            ],
+            "title": "Mode"
+          },
+          "pages": {
+            "default": 1,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Pages",
+            "type": "integer"
+          },
+          "published_within_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Within Days"
+          },
+          "queries": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Queries",
+            "type": "array"
+          },
+          "ranked_candidates": {
+            "anyOf": [
+              {
+                "maximum": 50.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ranked Candidates"
+          },
+          "request_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9_.:-]+$",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "site": {
+            "default": "US",
+            "pattern": "^(?:[A-Z]{2}|[0-9]{3})$",
+            "title": "Site",
+            "type": "string"
+          },
+          "weights": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Weights"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "mode",
+          "queries",
+          "request_id",
+          "confirm_points"
+        ],
+        "title": "SorftimeFetch",
+        "type": "object"
+      },
+      "SorftimePlan": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "title",
+                  "product",
+                  "shop",
+                  "brand",
+                  "creator",
+                  "tag"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "video_ids",
+                "type": "string"
+              }
+            ],
+            "title": "Mode"
+          },
+          "pages": {
+            "default": 1,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Pages",
+            "type": "integer"
+          },
+          "queries": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Queries",
+            "type": "array"
+          },
+          "site": {
+            "default": "US",
+            "pattern": "^(?:[A-Z]{2}|[0-9]{3})$",
+            "title": "Site",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "queries"
+        ],
+        "title": "SorftimePlan",
+        "type": "object"
+      },
+      "SorftimeResult": {
+        "additionalProperties": false,
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "excluded": {
+            "title": "Excluded",
+            "type": "integer"
+          },
+          "high_views": {
+            "title": "High Views",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "planned_points": {
+            "title": "Planned Points",
+            "type": "integer"
+          },
+          "ranked": {
+            "title": "Ranked",
+            "type": "integer"
+          },
+          "returned_count": {
+            "title": "Returned Count",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "planned_points",
+          "returned_count",
+          "total",
+          "ranked",
+          "high_views",
+          "excluded",
+          "added",
+          "items"
+        ],
+        "title": "SorftimeResult",
+        "type": "object"
+      },
       "Soundtrack": {
         "additionalProperties": false,
         "properties": {
@@ -9263,6 +9657,34 @@
           "issues"
         ],
         "title": "VersionView",
+        "type": "object"
+      },
+      "Weights": {
+        "additionalProperties": false,
+        "properties": {
+          "engagement_rate": {
+            "default": 0.5,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Engagement Rate",
+            "type": "number"
+          },
+          "share_rate": {
+            "default": 0.2,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Share Rate",
+            "type": "number"
+          },
+          "views_per_day": {
+            "default": 0.3,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Views Per Day",
+            "type": "number"
+          }
+        },
+        "title": "Weights",
         "type": "object"
       },
       "Word": {
@@ -13253,6 +13675,122 @@
           }
         ],
         "summary": "Register",
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/research/sorftime/fetch": {
+      "post": {
+        "operationId": "fetch_api_v1_projects__project_id__research_sorftime_fetch_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SorftimeFetch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SorftimeResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Fetch",
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/research/sorftime/preflight": {
+      "post": {
+        "operationId": "preflight_api_v1_projects__project_id__research_sorftime_preflight_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SorftimePlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SorftimeEstimate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preflight",
         "tags": [
           "research"
         ]

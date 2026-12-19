@@ -155,6 +155,8 @@ class ResearchItem(Identity, Base):
     )
     source_type: Mapped[str] = mapped_column(default="manual_url", server_default="manual_url")
     source_key: Mapped[str]
+    metrics_json: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    evidence_id: Mapped[str | None]
     project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
     actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     source_url: Mapped[str]

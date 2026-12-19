@@ -35,15 +35,23 @@ def test_scoring_and_mcp(monkeypatch):
             "views": "1.5k",
             "publish_time": "2026-11-01",
             "review_count": 0,
+            "shares": 0,
             "likes": 3,
         },
         {"video_id": 13, "views": 0, "publish_time": "2026-11-01"},
-        {"video_id": 14, "views": 500, "likes": 0, "publish_time": "2026-11-02"},
+        {
+            "video_id": 14,
+            "views": 500,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "publish_time": "2026-11-02",
+        },
         {"video_id": 15, "likes": 0},
-        {"video_id": 12},
+        {"video_id": 12, "observed_at": "2026-11-02"},
         {"video_id": 16, "views": 2},
     ]
-    result = normalize_and_score(raw, date(2026, 11, 4))
+    result = normalize_and_score(raw, date(2026, 11, 4), DailyAutomationConfig(min_views=100))
     assert len(result) == 5
     a, b, c, d, e = result
     assert a["views_per_day"] == 500 and a["engagement_rate"] == 0.002 and a["viral_rank"] == 1
@@ -51,7 +59,7 @@ def test_scoring_and_mcp(monkeypatch):
     assert c["views_per_day"] == 0 and c["engagement_rate"] is None
     assert d["views_per_day"] is e["engagement_rate"] is d["viral_rank"] is None
     assert parse_results({"structuredContent": {"data": {"records": raw}}}) == raw
-    assert parse_results({"content": [{"text": '{"data":[{"a":1}]}'}]}) == [{"a": 1}]
+    assert parse_results({"content": [{"text": '{"data":[{"video_id":1}]}'}]}) == [{"video_id": 1}]
     cfg = get_settings()
     for url in ("https://8.8.8.8/", "http://169.254.169.254/", "http://user:x@localhost/"):
         monkeypatch.setattr(cfg, "sorftime_mcp_url", SecretStr(url))
@@ -173,7 +181,14 @@ def test_daily_prepares_once(workspace, morning, upload, monkeypatch):
     assert [str(i) for i in calls] == [bid]
     client = MockSorftimeClient(
         [
-            {"video_id": i, "views": i * 100, "likes": i, "publish_time": "2026-01-02"}
+            {
+                "video_id": i,
+                "views": i * 1000,
+                "likes": i * 10,
+                "shares": 0,
+                "review_count": 0,
+                "publish_time": daily.today().isoformat(),
+            }
             for i in (11, 12, 13, 11)
         ]
     )
@@ -221,6 +236,8 @@ def test_beat_and_fallback(workspace, morning, monkeypatch):
         headers=user,
         json={"source_type": "viral_pool", "source_url": "https://example.org/a"},
     )
+    with session() as db, db.begin():
+        db.scalar(select(ResearchItem)).metrics_json = {"pool": "ranked"}
     day = date(2026, 11, 4)
     monkeypatch.setattr(daily, "today", lambda: day)
 
@@ -260,6 +277,7 @@ def test_daily_budget_and_explicit_authorization(workspace, analysis, morning):
     api, process, _ = morning
     with session() as db, db.begin():
         db.scalar(select(ResearchItem)).source_type = "viral_pool"
+        db.scalar(select(ResearchItem)).metrics_json = {"pool": "high_views"}
     api("config", {"daily_budget_cap_cents": 99})
     entry = process(api("run", {"request_id": "one"}, 202)["id"])["pending"][0]
 
@@ -400,6 +418,10 @@ def test_normalized_dedup_and_history(workspace, morning):
         {"source_url": "https://example.org/other#share", "video_id": 23},
     ]
     bid = api("run", {"request_id": "a"}, 202)["id"]
+    for item in data:
+        item.update(
+            views=4500, likes=200, comments=5, shares=6, publish_time=daily.today().isoformat()
+        )
     brief = process(bid, MockSorftimeClient(data))
     assert brief["latest"]["new_research_count"] == 1
     assert len(c.get(path, headers=user).json()) == 2
