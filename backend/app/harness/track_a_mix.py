@@ -20,7 +20,15 @@ from app.harness import paid, track_a
 from app.integrations.storage import StorageAdapter
 from app.integrations.track_a import mix
 from app.media_response import PRIVATE, checked_copy, media_response
-from app.models import AssetVersion, Member, ResearchItem, TrackAMix, TrackARun, now
+from app.models import (
+    AssetVersion,
+    DailyAutomationBatch,
+    Member,
+    ResearchItem,
+    TrackAMix,
+    TrackARun,
+    now,
+)
 from app.research import Offset, StrictInput, accessible_item
 
 router = APIRouter(prefix="/track-a", tags=["track-a"])
@@ -74,6 +82,7 @@ class MixView(BaseModel):
     version: int
     review_decision: Literal["approved", "changes_requested"] | None
     parent_mix_id: UUID | None
+    generated_bed: bool = False
     status: Literal["queued", "running", "waiting_review", "failed"]
     error: str | None
     created_at: datetime
@@ -125,8 +134,9 @@ def _minimum(segment: dict, frames: int) -> int:
     return max(segment["need_ms"], (frames * 750 + mix.FPS - 1) // mix.FPS)
 
 
-def _plan(db: Session, item: ResearchItem, run: TrackARun):
-    if run.item_id != item.id or run.route != "A" or run.code != 0:
+def _plan(db: Session, item: ResearchItem, run: TrackARun, *, allow_unrouted=False):
+    eligible = run.route == "A" or (allow_unrouted and run.route is None)
+    if run.item_id != item.id or not eligible or run.code != 0:
         raise HTTPException(409, "产线或预检状态已改变。")
     clips = track_a.checked_stock(db, item, run)
     categories = {UUID(s["asset_version_id"]): s["category_code"] for s in run.inventory}
@@ -238,13 +248,15 @@ def page(run_id: UUID, db: DB, account: Account, response: Response, offset: Off
     )
 
 
-def enqueue(mix_id: UUID) -> None:
+def enqueue(mix_id: UUID) -> bool:
     from app.workers.tasks import render_mix
 
     try:
         render_mix.apply_async(args=[str(mix_id)], retry=False)
+        return True
     except Exception:
-        logger.warning("Mix %s remains queued. Check broker availability.", mix_id)
+        logger.warning("Mix %s dispatch failed. Check broker availability.", mix_id)
+        return False
 
 
 @router.post("/{run_id}/mixes", status_code=202)
@@ -261,12 +273,18 @@ def submit(
     item: ResearchItem,
     member: Member,
     data: MixRequest,
-    background: BackgroundTasks,
+    background: BackgroundTasks | None,
     parent_mix_id: UUID | None = None,
+    *,
+    daily_batch_id: UUID | None = None,
+    combo_fingerprint: str | None = None,
 ) -> MixView:
     """Both callers hold the same reference lock before checking the version and enqueueing."""
     run_id = run.id
-    if not data.confirmed:
+    automatic = daily_batch_id is not None
+    if automatic != bool(combo_fingerprint) or (not automatic and background is None):
+        raise ValueError("混剪调度参数不完整。")
+    if not automatic and not data.confirmed:
         raise HTTPException(422, "请先确认逐段配片、商品与音频用途。")
     rows = _versions(run_id)
     fingerprint = sha256(data.model_dump_json().encode()).hexdigest()
@@ -284,7 +302,12 @@ def submit(
     latest = db.scalar(rows.limit(1))
     if track_a.latest_preflight(db, item.id) != run:
         raise HTTPException(409, "请从最新预检提交配片。")
-    if latest and latest.status in PENDING:
+    # A daily batch may deliberately render several distinct versions of one template.
+    if (
+        latest
+        and latest.status in PENDING
+        and not (automatic and latest.daily_batch_id == daily_batch_id)
+    ):
         raise HTTPException(409, "已有混剪在排队或处理中。")
     if data.previous_mix_id != (latest.id if latest else None):
         raise HTTPException(409, "已有新版配片。请刷新后核对。")
@@ -294,6 +317,8 @@ def submit(
     row = TrackAMix(
         run_id=run.id,
         parent_mix_id=parent_mix_id,
+        daily_batch_id=daily_batch_id,
+        combo_fingerprint=combo_fingerprint,
         project_id=item.project_id,
         actor_id=member.user_id,
         version=latest.version + 1 if latest else 1,
@@ -310,17 +335,23 @@ def submit(
     log_event(
         db,
         member,
-        "track_a.mix_confirmed",
+        "track_a.daily_queued" if automatic else "track_a.mix_confirmed",
         row.id,
         request_key=str(row.request_key),
         run_id=str(run.id),
         version=row.version,
         parent_mix_id=str(parent_mix_id) if parent_mix_id else None,
         voiced=bool(row.audio_version_id),
+        **(
+            {"generated_bed": row.generated_bed, "daily_batch_id": str(daily_batch_id)}
+            if automatic
+            else {}
+        ),
         fps=mix.FPS,
         provider_requests=0,
     )
-    background.add_task(enqueue, row.id)
+    if background is not None:
+        background.add_task(enqueue, row.id)
     return MixView.model_validate(row)
 
 
@@ -340,6 +371,18 @@ def _actor(row: TrackAMix) -> Member:
 def _failure(db: Session, row: TrackAMix, reason: str) -> None:
     row.status, row.finished_at, row.error = "failed", now(), reason
     log_event(db, _actor(row), "track_a.mix_failed", row.id, reason=reason)
+    if row.daily_batch_id:
+        batch = db.get_one(
+            DailyAutomationBatch, row.daily_batch_id, with_for_update=True, populate_existing=True
+        )
+        batch.status = "degraded_ready"
+        batch.summary_json = {
+            **batch.summary_json,
+            "warnings": [
+                *batch.summary_json.get("warnings", []),
+                f"A 线 v{row.version} · {reason}",
+            ],
+        }
 
 
 def _expired(stamp: datetime) -> bool:
@@ -375,6 +418,7 @@ def _render(
     clips: dict[UUID, AssetVersion],
     shots: list[dict],
     audio_id: UUID | None,
+    bed_seed: int | None = None,
 ) -> tuple[Path, list[int]]:
     paths = {}
     for key, clip in clips.items():
@@ -388,7 +432,10 @@ def _render(
         start = shot["start_ms"]
         cuts.append(mix.Shot(paths[key], start, clips[key].duration_ms - start, shot["frames"]))
     output = folder / "preview.mp4"
-    actual = mix.render(cuts, output, paths[audio_id] if audio_id else None)
+    if bed_seed is None:
+        actual = mix.render(cuts, output, paths[audio_id] if audio_id else None)
+    else:
+        actual = mix.render(cuts, output, bed_seed=bed_seed)
     if actual != [shot["frames"] for shot in shots]:
         raise ValueError("逐段验帧失败。")
     if not 0 < output.stat().st_size <= get_settings().output_bytes:
@@ -421,6 +468,7 @@ def execute(db: Session, store: StorageAdapter, mix_id: UUID) -> None:
     for clip in clips.values():
         db.expunge(clip)
     project, shots, audio_id = row.project_id, row.shots, row.audio_version_id
+    bed_seed = row.id.int if row.generated_bed else None
     row.status, row.started_at = "running", now()
     log_event(db, _actor(row), "track_a.mix_started", mix_id)
     db.commit()
@@ -429,7 +477,7 @@ def execute(db: Session, store: StorageAdapter, mix_id: UUID) -> None:
     key = _key(project, output)
     try:
         with TemporaryDirectory(prefix="track-a-") as tmp:
-            path, frames = _render(Path(tmp), store, clips, shots, audio_id)
+            path, frames = _render(Path(tmp), store, clips, shots, audio_id, bed_seed)
             size = path.stat().st_size
             with path.open("rb") as data:
                 digest = file_digest(data, "sha256").hexdigest()

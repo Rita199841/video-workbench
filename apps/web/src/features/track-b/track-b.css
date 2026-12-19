@@ -263,3 +263,10 @@
   .tb-header { height:auto; }
   .tb-line { grid-template-columns:1fr; gap:5px; }
 }
+
+.tb-daily-status {
+  padding:10px 14px; font-size:13px; border-radius:9px; border:1px solid var(--vw-border-active);
+  color:var(--vw-text-primary); background:var(--vw-brand-primary-soft);
+}
+.tb-daily-status a { color:var(--vw-brand-highlight); font-weight:600; }
+.tb-daily-status a:hover { text-decoration:underline; }

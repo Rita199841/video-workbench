@@ -53,6 +53,7 @@ interface Props {
   mix: Mix;
   historical: boolean;
   canRevise: boolean;
+  reviewFirst: boolean;
   ready: boolean;
   played: boolean;
   now: () => number;
@@ -63,11 +64,11 @@ interface Props {
   children: ReactNode;
 }
 
-export function MixReview({ session, mix, historical, canRevise, ready, played, now, seek,
+export function MixReview({ session, mix, reviewFirst, historical, canRevise, ready, played, now, seek,
   update, revise, dirty, children }: Props) {
   const { project, execute, busy } = useVideoTools();
   const [sheet, setSheet] = useState<MixSheet>();
-  const [tab, setTab] = useState(mix.parent_mix_id || mix.review_decision ? "review" : "cuts");
+  const [tab, setTab] = useState(reviewFirst || mix.parent_mix_id || mix.review_decision ? "review" : "cuts");
   const [issue, setIssue] = useState("");
   const [comment, setComment] = useState("");
   const [severity, setSeverity] = useState<Severity>("change");
@@ -249,11 +250,11 @@ export function MixReview({ session, mix, historical, canRevise, ready, played, 
         {((waiting && editor) || result?.checks) && <>
           <div className="vt-row">
             <strong>人工复核 · {result?.checks ? fields.length : count}/{fields.length}</strong>
-            {waiting && !played && <span className="vt-muted">请先播放{mix.audio_version_id ? "并试听" : ""}本版成片</span>}
+            {waiting && !played && <span className="vt-muted">请先播放{(mix.audio_version_id || mix.generated_bed) ? "并试听" : ""}本版成片</span>}
           </div>
           <div className="vt-mix-checks">
             {fields.map(key => {
-              const title = key === "audio" && !mix.audio_version_id ? "确认无声为预期效果" : checks[key];
+              const title = key === "audio" && !mix.audio_version_id && !mix.generated_bed ? "确认无声为预期效果" : checks[key];
               return result?.checks ? <span className="vt-mix-done" key={key}>
                 <b>✓</b> {title}
               </span> : <Checkbox key={key} checked={!!checked[key]}

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app import research
 from app.auth import log_event, require_editor
 from app.daily_config import DailyAutomationConfig, rules
-from app.harness import media_proxy, orchestrator, paid
+from app.harness import daily_mix, media_proxy, orchestrator, paid
 from app.harness.orchestration_inputs import Create, RunInputs, Trend
 from app.harness.orchestration_services import PlanningContext
 from app.integrations.viral_pool import (
@@ -110,6 +110,20 @@ def send_batch(bid):
     return True
 
 
+def _mix_enabled(cfg):
+    return cfg.auto_track_a_mix and cfg.daily_mix_quota > 0
+
+
+def _scheduled(cfg):
+    return cfg.enabled or _mix_enabled(cfg)
+
+
+def _research_enabled(cfg):
+    # Manual trials for legacy projects keep their original behavior. An A-only
+    # trial must never spend points on saved queries from an inactive B line.
+    return not cfg.auto_track_a_mix or (cfg.enabled and cfg.daily_video_quota > 0)
+
+
 def scan(db: Session, current: datetime | None = None):
     ts = current or now()
     local = ts.astimezone(SHANGHAI)
@@ -135,13 +149,17 @@ def scan(db: Session, current: datetime | None = None):
     for pid, pack in rows:
         try:
             cfg = rules(pack)
-            if not cfg.enabled or local.strftime("%H:%M") < cfg.run_time_local:
+            if not _scheduled(cfg) or local.strftime("%H:%M") < cfg.run_time_local:
                 continue
             with db.begin():
                 p = _lock(db, pid)
                 cfg = rules(p.pack_config)
                 member = db.get(Member, (pid, p.owner_id))
-                if not member or not cfg.enabled or local.strftime("%H:%M") < cfg.run_time_local:
+                if (
+                    not member
+                    or not _scheduled(cfg)
+                    or local.strftime("%H:%M") < cfg.run_time_local
+                ):
                     continue
                 batch, created = claim(db, member, day)
                 if created:
@@ -339,7 +357,7 @@ def _build_runs(db, member, batch, candidates, cfg):
     return runs
 
 
-def _finish(db, member, row, cfg, scored, warning, store):
+def _research(db, member, row, cfg, scored, warning):
     warnings = []
     row.fetched_count = len(scored)
     added, candidates = [], []
@@ -354,7 +372,7 @@ def _finish(db, member, row, cfg, scored, warning, store):
             + {
                 "existing_pool": "已回退到现有爆款池。",
                 "skip_research": "已跳过采集。",
-                "fail": "已按规则终止。",
+                "fail": "已按规则停止 B 线采集。",
             }[cfg.fallback_mode]
         )
         if cfg.fallback_mode == "existing_pool":
@@ -387,19 +405,59 @@ def _finish(db, member, row, cfg, scored, warning, store):
         added=len(added),
         warnings=warnings,
     )
-    tickets, runs = [], []
-    if row.acquisition_status == "failed":
+    return added, candidates, warnings
+
+
+def _finish(db, member, row, cfg, scored, warning, store):
+    tickets, runs, added, warnings, ids = [], [], [], [], []
+    skipped = None
+    active = _mix_enabled(cfg)
+    research = _research_enabled(cfg)
+    if active:
+        # Freeze sound before submit() builds the first view and audit event.
+        row.summary_json = {**row.summary_json, "mix_audio_mode": cfg.mix_audio_mode}
+        try:
+            with db.begin_nested():
+                tickets = _warm(db, member, store)
+        except Exception:
+            tickets = []
+            warnings.append("代理预热失败。自动混剪仍使用原片。")
+        try:
+            with db.begin_nested():
+                ids, skipped = daily_mix.prepare(db, member, row, cfg, warnings)
+        except Exception:
+            ids = []
+            skipped = "A 线配片未完成。请复核预检与授权素材。"
+            warnings.append(skipped)
+    if research:
+        try:
+            with db.begin_nested():
+                added, candidates, notes = _research(db, member, row, cfg, scored, warning)
+                if row.acquisition_status != "failed":
+                    if not active:
+                        tickets = _warm(db, member, store)
+                    runs = _build_runs(db, member, row, candidates, cfg)
+            warnings.extend(notes)
+        except Exception:
+            if not active:
+                raise
+            added, runs = [], []
+            row.acquisition_status = "failed"
+            warnings.append("B 线备料失败。已保留独立的 A 线任务。")
+    if row.acquisition_status == "failed" and not active:
         row.status = "failed"
+    elif not (runs or added or tickets or ids):
+        row.status = "skipped"
     else:
-        tickets = _warm(db, member, store)
-        runs = _build_runs(db, member, row, candidates, cfg)
-        row.status = "degraded_ready" if warning else "ready_for_review"
-        if not (runs or added or tickets):
-            row.status = "skipped"
+        row.status = "degraded_ready" if warnings else "ready_for_review"
     row.proxies_queued = len(tickets)
     row.runs_created = len(runs)
     row.summary_json = {
         "warnings": warnings,
+        "mix_queued": len(ids),
+        "mix_ids": [str(mid) for mid in ids],
+        "mix_skipped_reason": skipped,
+        "mix_audio_mode": cfg.mix_audio_mode,
         "new_item_ids": added,
         "proxy_ids": [str(vid) for vid, _ in tickets],
         "run_ids": [str(r.id) for r in runs],
@@ -416,8 +474,9 @@ def _finish(db, member, row, cfg, scored, warning, store):
         status=row.status,
         runs=len(runs),
         proxies=len(tickets),
+        mixes=len(ids),
     )
-    return tickets
+    return tickets, ids
 
 
 def execute(db: Session, store, bid: UUID, client: SorftimeClient | None = None):
@@ -454,16 +513,18 @@ def execute(db: Session, store, bid: UUID, client: SorftimeClient | None = None)
             row.summary_json = {"warnings": ["操作者已停用或无编辑权限。"]}
             log_event(db, actor, "daily.failed", bid, reason="permission")
             return
-        if day != today() or (row.trigger_mode == "scheduled" and not cfg.enabled):
+        if day != today() or (row.trigger_mode == "scheduled" and not _scheduled(cfg)):
             row.status = "skipped"
             row.summary_json = {"warnings": ["日期已变更或规则已停用。"]}
             log_event(db, actor, "daily.skipped", bid)
             return
-    scored, warning = (
-        ([], "上次采集回执不明。未自动重试。")
-        if previous == "running"
-        else _fetch(cfg, day, client)
-    )
+    scored, warning = [], None
+    if _research_enabled(cfg):
+        scored, warning = (
+            ([], "上次采集回执不明。未自动重试。")
+            if previous == "running"
+            else _fetch(cfg, day, client)
+        )
     try:
         with db.begin():
             project = _lock(db, pid)
@@ -481,7 +542,7 @@ def execute(db: Session, store, bid: UUID, client: SorftimeClient | None = None)
                 row.summary_json = {"warnings": ["规则或日期已变更。请人工重试。"]}
                 log_event(db, member, "daily.skipped", bid)
                 return
-            tickets = _finish(db, member, row, cfg, scored, warning, store)
+            tickets, mix_ids = _finish(db, member, row, cfg, scored, warning, store)
     except Exception:
         with db.begin():
             row = db.scalar(select(Batch).filter_by(id=bid).with_for_update())
@@ -490,6 +551,7 @@ def execute(db: Session, store, bid: UUID, client: SorftimeClient | None = None)
                 row.summary_json = {"warnings": ["本地备料未完成。已回滚入池与建单。"]}
                 log_event(db, Member(project_id=pid, user_id=uid), "daily.failed", bid)
         raise
+    daily_mix.dispatch(db, bid, mix_ids)
     for vid, ticket in tickets:
         try:
             media_proxy.dispatch(db, pid, vid, ticket)

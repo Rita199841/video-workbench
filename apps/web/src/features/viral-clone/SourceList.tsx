@@ -2,6 +2,8 @@
 
 import { Alert, Button, Empty } from "antd";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import type { DailyRules } from "../workbench/daily";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { useVideoTools } from "../video-tools/VideoToolsProvider";
@@ -22,6 +24,19 @@ export function SourceList({ onFetch, chooseSource, automatic, area, source, ref
   const [mixing, open] = useState<DecodeRun>();
   const [error, fail] = useState("");
   const version = reference?.versionId;
+  const router = useRouter();
+  const params = useSearchParams();
+  const mixId = area === "a" ? params.get("mixId") : null;
+  const [target, setTarget] = useState<{runId: string; mixId: string}>();
+  const [rules, setRules] = useState<DailyRules | null>();
+  useEffect(() => {
+    if (area !== "a") return;
+    let active = true;
+    session.workbench(project.id).morning()
+      .then(data => { if (active) setRules(data.config); })
+      .catch(() => { if (active) setRules(null); });
+    return () => { active = false; };
+  }, [area, project.id, session]);
   useEffect(() => {
     let active = true;
     setItem(undefined); setRun(undefined); fail("");
@@ -37,6 +52,24 @@ export function SourceList({ onFetch, chooseSource, automatic, area, source, ref
     return () => { active = false; };
   }, [area, project.id, session, version, refresh]);
 
+  useEffect(() => {
+    if (!mixId) return;
+    let active = true;
+    async function locate() {
+      const row = await session.workbench(project.id).dailyMix(mixId!);
+      if (!active) return;
+      if (row.ref_asset_id !== reference?.id || row.mix_id !== mixId) throw new Error();
+      const template = await session.decodeVersion(row.research_item_id, row.run_id);
+      if (!active) return;
+      if (template?.route !== "A" || template.id !== row.run_id ||
+        template.item_id !== row.research_item_id || template.asset_version_id !== version) throw new Error();
+      setTarget({runId:row.run_id, mixId:row.mix_id});
+      open(template);
+    }
+    locate().catch(() => { if (active) fail("无法定位该成片，请从每日自动化重新打开。"); });
+    return () => { active = false; };
+  }, [mixId, project.id, reference?.id, session, version]);
+
   function path(route: string) {
     return projectUrl(route,project.id) + "&refAssetId=" + reference?.id;
   }
@@ -47,7 +80,16 @@ export function SourceList({ onFetch, chooseSource, automatic, area, source, ref
     if (prior?.id === id && prior.route === "A" && prior.item_id === current.item_id &&
         prior.asset_version_id === version && prior.version < current.version) open(prior);
   }
-  const close = () => { open(undefined); onRefresh(); };
+  const close = () => {
+    open(undefined);
+    setTarget(undefined);
+    if (mixId) {
+      const next = new URLSearchParams(params.toString());
+      next.delete("mixId");
+      router.replace("/tools/local-mix?" + next, {scroll:false});
+    }
+    onRefresh();
+  };
   return <div className="tb-library">
     <aside className="tb-source">{source}</aside>
     <section className="tb-block">
@@ -55,6 +97,12 @@ export function SourceList({ onFetch, chooseSource, automatic, area, source, ref
       <div className="vt-row"><h2>{area === "a" ? "A 线 · 本地素材混剪" : "参考文件与归因拆解"}</h2>
         <span className="vt-muted">已绑定 {references.length} 条参考</span>
       </div>
+      {area==="a" && <div className="vt-row tb-daily-status">
+        <span>每日自动混剪 · {rules===undefined?"读取中":!rules?"规则暂不可用":
+          !rules.auto_track_a_mix?"未开启":!rules.daily_mix_quota?"已暂停（配额为 0）":
+          "已开启（每天 "+rules.run_time_local+" 产 "+rules.daily_mix_quota+" 条）"}</span>
+        <Link href={projectUrl("/orchestrator",project.id)+"&tab=daily"}>管理每日规则 ↗</Link>
+      </div>}
       <div className="tb-files">
         {references.map(asset => <button key={asset.versionId} disabled={busy} type="button"
           aria-pressed={asset.versionId === version} onClick={() => select(asset)}>
@@ -89,7 +137,7 @@ export function SourceList({ onFetch, chooseSource, automatic, area, source, ref
           </div>
         </> : <p>从左侧「归因拆解与分流」录入口播分段、选择可剪辑素材并预检。确认后可配片、制作及逐版审核。</p>}
       </>}
-      {mixing && mixing.asset_version_id === version && <MixPanel key={mixing.id} run={mixing} session={session}
+      {mixing && mixing.asset_version_id === version && <MixPanel key={mixing.id} initialMixId={target?.runId===mixing.id?target.mixId:undefined} run={mixing} session={session}
         historical={mixing.id !== run?.id} previous={()=>history(mixing)} back={close} close={close}/>}
     </section>
   </div>;

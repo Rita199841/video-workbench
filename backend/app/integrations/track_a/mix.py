@@ -14,6 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from app.core.config import get_settings
+from app.integrations.audio_kit.bed_synth import generate_ugc_bed
 
 FPS = 30
 _LOCAL = ("-protocol_whitelist", "file")
@@ -130,12 +131,24 @@ def _cut(shot: Shot, path: Path) -> int:
     return _check(path, shot.frames)
 
 
-def _assemble(directory: Path, parts: list[Path], frames: int, audio: Path | None) -> Path:
+def _assemble(
+    directory: Path, parts: list[Path], frames: int, audio: Path | None, bed_seed: int | None
+) -> Path:
     # Only generated filenames go into the concat manifest. No per-cut audio or AAC delays.
     manifest = directory / "cuts.txt"
     manifest.write_text("".join(f"file {part.name}\n" for part in parts), encoding="ascii")
     sound = []
-    if audio is not None:
+    if bed_seed is not None:
+        # Bound Python synthesis memory even for a five-minute mix. Only read local PCM.
+        bed = generate_ugc_bed(directory / "bed.wav", duration_ms=12000, seed=bed_seed)
+        sound = [
+            *_LOCAL, "-stream_loop", "-1", "-f", "wav", "-i", bed,
+            "-map", "0:v:0", "-map", "1:a:0",
+            "-af", f"atrim=end_sample={frames * 1600},loudnorm=I=-20:TP=-2:LRA=7,"
+                   f"aresample=48000,apad,atrim=end_sample={frames * 1600},asetpts=N/SR/TB",
+            "-c:a", "aac", "-b:a", "160k", "-ac", "2",
+        ]
+    elif audio is not None:
         if _span(audio, "a:0") * FPS < frames * 1000:
             raise ValueError("原声音轨短于混剪方案。")
         sound = [
@@ -151,11 +164,13 @@ def _assemble(directory: Path, parts: list[Path], frames: int, audio: Path | Non
         *sound, "-c:v", "copy", "-movflags", "+faststart", *_OUTPUT,
         "-fs", str(get_settings().output_bytes), final,
     )
-    _check(final, frames, voiced=audio is not None)
+    _check(final, frames, voiced=audio is not None or bed_seed is not None)
     return final
 
 
-def render(shots: list[Shot], output: Path, audio: Path | None = None) -> list[int]:
+def render(
+    shots: list[Shot], output: Path, audio: Path | None = None, *, bed_seed: int | None = None
+) -> list[int]:
     """Publish a new review file only after both shot and final checks pass."""
     frames = sum(shot.frames for shot in shots)
     if not (1 <= len(shots) <= 60 and 1 <= frames <= 300 * FPS) or output.exists():
@@ -171,7 +186,7 @@ def render(shots: list[Shot], output: Path, audio: Path | None = None) -> list[i
                 size += part.stat().st_size
                 if size > get_settings().output_bytes:
                     raise ValueError("混剪片段总大小超限。请缩短方案。")
-            final = _assemble(directory, parts, frames, audio)
+            final = _assemble(directory, parts, frames, audio, bed_seed)
             os.link(final, output)
             return counts
     except (

@@ -230,8 +230,8 @@ function Editor({ session, run, library, page, saved, onDirty, cancel, revision 
     </section>
   </div>;
 }
-function Preview({ session, run, library, mix, historical, canRevise, update, revise, dirty }: Shared & {
-  mix: Mix; historical: boolean; canRevise: boolean; update: (sheet: MixSheet) => void;
+function Preview({ session, run, library, mix, reviewFirst, historical, canRevise, update, revise, dirty }: Shared & {
+  mix: Mix; reviewFirst: boolean; historical: boolean; canRevise: boolean; update: (sheet: MixSheet) => void;
   revise: (sheet: MixSheet) => void; dirty: (value: boolean) => void;
 }) {
   const player = useRef<HTMLVideoElement | null>(null);
@@ -241,7 +241,7 @@ function Preview({ session, run, library, mix, historical, canRevise, update, re
     player.current = video;
     setLoaded(Boolean(video && !video.error && video.readyState >= 2));
     if (!video || video.error) setPlayed(false);
-    else if (!video.paused && (!mix.audio_version_id || (!video.muted && video.volume > 0))) setPlayed(true);
+    else if (!video.paused && ((!mix.audio_version_id && !mix.generated_bed) || (!video.muted && video.volume > 0))) setPlayed(true);
   }
   const [cue, setCue] = useState({ ms: 0 });
   const ready = mix.status === "waiting_review";
@@ -272,7 +272,7 @@ function Preview({ session, run, library, mix, historical, canRevise, update, re
           </div>;
         })}
         <div className="vt-box dark">
-          <strong>{mix.audio_version_id ? "授权原声 · " + (audio ? describe(audio) : mix.audio_version_id) : "静音审核片"}</strong>
+          <strong>{mix.generated_bed ? "本地 UGC 配乐" : mix.audio_version_id ? "授权原声 · " + (audio ? describe(audio) : mix.audio_version_id) : "静音审核片"}</strong>
           {mix.audio_rights && <p>{mix.audio_rights}</p>}
         </div>
       </div>
@@ -289,17 +289,18 @@ function Preview({ session, run, library, mix, historical, canRevise, update, re
         <div className="vt-mix-player" role="status">
           <Spin /><p>渲染期间可离开，重新打开此预检即可查看结果。</p>
         </div>}
-      <p>{(mix.frame_count / fps).toFixed(2)} 秒 · {mix.frame_count} 帧 · {mix.audio_version_id ? "有声" : "静音"}</p>
+      <p>{(mix.frame_count / fps).toFixed(2)} 秒 · {mix.frame_count} 帧 · {mix.generated_bed ? "本地 UGC 配乐" : mix.audio_version_id ? "有声" : "静音"}</p>
       <small className="vt-muted">{new Date(mix.created_at).toLocaleString("zh-CN")}
         {mix.output_version_id && " · 成片 " + mix.output_version_id.slice(0, 8)}</small>
     </aside>
-    {verified ? <MixReview session={session} mix={mix} historical={historical} canRevise={canRevise}
+    {verified ? <MixReview session={session} mix={mix} reviewFirst={reviewFirst} historical={historical} canRevise={canRevise}
       ready={loaded} played={played} now={() => Math.floor((player.current?.currentTime ?? 0) * 1000)}
       seek={ms => setCue({ ms })} update={update} revise={revise} dirty={dirty}>{details}</MixReview> : details}
   </div>;
 }
 
 interface Props {
+  initialMixId?: string;
   session: LiveSession;
   run: DecodeRun;
   historical: boolean;
@@ -308,13 +309,13 @@ interface Props {
   close: () => void;
 }
 
-export function MixPanel({ session, run, back, close, historical, previous }: Props) {
+export function MixPanel({ session, initialMixId, run, back, close, historical, previous }: Props) {
   const { project, busy } = useVideoTools();
   const { modal } = App.useApp();
   const [page, setPage] = useState<MixPage>();
   const [offset, setOffset] = useState(0);
   const [reload, setReload] = useState(0);
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = useState(initialMixId);
   const [draft, setDraft] = useState(false);
   const [revision, setRevision] = useState<MixSheet>();
   const update = useCallback((sheet: MixSheet) => setPage(prev => prev && ({
@@ -326,7 +327,7 @@ export function MixPanel({ session, run, back, close, historical, previous }: Pr
   const stock = new Set(run.inventory.map(s => s.asset_version_id));
   const library = new Map(authorizedAssets(project).filter(a => stock.has(a.versionId))
     .map(a => [a.versionId, a]));
-  const current = page?.items.find(v => v.id === selected) ?? page?.items[0];
+  const current = selected ? page?.items.find(v => v.id === selected) : page?.items[0];
   const allowed = page?.can_start && !historical && !error && canEdit(project.role);
   const editing = allowed && (draft || revision || (!current && !offset));
 
@@ -343,6 +344,14 @@ export function MixPanel({ session, run, back, close, historical, previous }: Pr
             result.segments.some((row, i) => row.slot !== run.segments[i].slot)))) {
           throw new Error("版本与当前拆解不一致，请重新打开。");
         }
+        if (selected && !result.items.some(m => m.id === selected)) {
+          setPage(undefined);
+          if (result.has_more && result.items.length) {
+            setOffset(offset + result.items.length);
+            return;
+          }
+          throw new Error("未找到指定成片，请返回每日自动化核对版本。");
+        }
         setPage(result);
         if (result.items.some(m => m.status === "queued" || m.status === "running")) {
           timer = window.setTimeout(load, 2500);
@@ -353,7 +362,7 @@ export function MixPanel({ session, run, back, close, historical, previous }: Pr
     }
     void load();
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [session, run, project.id, offset, reload]);
+  }, [session, run, project.id, offset, reload, selected]);
 
   function leave(action: () => void) {
     if (busy) return;
@@ -405,7 +414,7 @@ export function MixPanel({ session, run, back, close, historical, previous }: Pr
         <>
           {!historical && page.blocked_reason && current?.status !== "queued" && current?.status !== "running" &&
             <Alert type="info" showIcon title={page.blocked_reason} />}
-          {current ? <Preview key={current.id} mix={current} session={session} run={run} library={library}
+          {current ? <Preview key={current.id} mix={current} reviewFirst={initialMixId===current.id} session={session} run={run} library={library}
             historical={historical || !!error} canRevise={!!allowed} update={update} dirty={setDirty}
             revise={sheet => leave(() => setRevision(sheet))} /> :
             !page.blocked_reason && <span>暂无混剪版本，请由管理员或项目编辑确认配片并发起渲染。</span>}

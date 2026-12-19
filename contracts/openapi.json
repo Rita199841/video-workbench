@@ -1673,6 +1673,18 @@
       "DailyAutomationConfig": {
         "additionalProperties": false,
         "properties": {
+          "asset_cooldown_days": {
+            "default": 7,
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Asset Cooldown Days",
+            "type": "integer"
+          },
+          "auto_track_a_mix": {
+            "default": false,
+            "title": "Auto Track A Mix",
+            "type": "boolean"
+          },
           "daily_budget_cap_cents": {
             "default": 500,
             "maximum": 1000000000000.0,
@@ -1685,6 +1697,13 @@
             "maximum": 20.0,
             "minimum": 0.0,
             "title": "Daily Image Quota",
+            "type": "integer"
+          },
+          "daily_mix_quota": {
+            "default": 1,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Daily Mix Quota",
             "type": "integer"
           },
           "daily_video_quota": {
@@ -1729,6 +1748,24 @@
             "minimum": 0.0,
             "title": "Min Views",
             "type": "integer"
+          },
+          "mix_audio_mode": {
+            "default": "muted",
+            "enum": [
+              "muted",
+              "ugc_bed"
+            ],
+            "title": "Mix Audio Mode",
+            "type": "string"
+          },
+          "mix_template_strategy": {
+            "default": "rotate_ready",
+            "enum": [
+              "rotate_ready",
+              "latest_ready"
+            ],
+            "title": "Mix Template Strategy",
+            "type": "string"
           },
           "published_within_days": {
             "default": 30,
@@ -1837,6 +1874,37 @@
             "title": "Id",
             "type": "string"
           },
+          "mix_failed": {
+            "default": 0,
+            "title": "Mix Failed",
+            "type": "integer"
+          },
+          "mix_queued": {
+            "default": 0,
+            "title": "Mix Queued",
+            "type": "integer"
+          },
+          "mix_rendered": {
+            "default": 0,
+            "title": "Mix Rendered",
+            "type": "integer"
+          },
+          "mix_skipped_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mix Skipped Reason"
+          },
+          "mix_waiting_review": {
+            "default": 0,
+            "title": "Mix Waiting Review",
+            "type": "integer"
+          },
           "new_research_count": {
             "title": "New Research Count",
             "type": "integer"
@@ -1916,6 +1984,13 @@
             "title": "Date Local",
             "type": "string"
           },
+          "failed_mixes": {
+            "items": {
+              "$ref": "#/components/schemas/DailyPendingMix"
+            },
+            "title": "Failed Mixes",
+            "type": "array"
+          },
           "history": {
             "items": {
               "$ref": "#/components/schemas/DailyBatchView"
@@ -1946,6 +2021,13 @@
               "$ref": "#/components/schemas/DailyPending"
             },
             "title": "Pending",
+            "type": "array"
+          },
+          "pending_mixes": {
+            "items": {
+              "$ref": "#/components/schemas/DailyPendingMix"
+            },
+            "title": "Pending Mixes",
             "type": "array"
           },
           "remaining_daily_cents": {
@@ -2130,6 +2212,86 @@
           "daily"
         ],
         "title": "DailyPending",
+        "type": "object"
+      },
+      "DailyPendingMix": {
+        "properties": {
+          "batch_date": {
+            "format": "date",
+            "title": "Batch Date",
+            "type": "string"
+          },
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mix_id": {
+            "format": "uuid",
+            "title": "Mix Id",
+            "type": "string"
+          },
+          "ref_asset_id": {
+            "format": "uuid",
+            "title": "Ref Asset Id",
+            "type": "string"
+          },
+          "research_item_id": {
+            "format": "uuid",
+            "title": "Research Item Id",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "rendering",
+              "waiting_review",
+              "failed",
+              "approved",
+              "changes_requested"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mix_id",
+          "run_id",
+          "research_item_id",
+          "ref_asset_id",
+          "label",
+          "status",
+          "created_at",
+          "batch_date",
+          "batch_id",
+          "error"
+        ],
+        "title": "DailyPendingMix",
         "type": "object"
       },
       "DailyTrigger": {
@@ -4863,6 +5025,11 @@
           "frame_count": {
             "title": "Frame Count",
             "type": "integer"
+          },
+          "generated_bed": {
+            "default": false,
+            "title": "Generated Bed",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -13621,6 +13788,64 @@
           }
         ],
         "summary": "Configure",
+        "tags": [
+          "daily automation"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/daily-automation/mixes/{mix_id}": {
+      "get": {
+        "operationId": "locate_mix_api_v1_projects__project_id__daily_automation_mixes__mix_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mix_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mix Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyPendingMix"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Locate Mix",
         "tags": [
           "daily automation"
         ]
