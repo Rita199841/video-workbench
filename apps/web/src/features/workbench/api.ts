@@ -1,5 +1,5 @@
 import type { Estimate, Plan, Receipt } from "./sorftime";
-import type { Morning, DailyRules, Batch, Result } from "./daily";
+import type { Morning, PendingMix, DailyRules, Batch, Result } from "./daily";
 import type { Source } from "../video-tools/live-host";
 import type { Project, Role } from "../video-tools/types";
 
@@ -140,6 +140,7 @@ export function workbenchApi(projectId: string, call: Call) {
   }
   return {
     morning: () => call<Morning>(daily + "/brief"),
+    dailyMix: (mixId: string) => call<PendingMix>(daily + "/mixes/" + encodeURIComponent(mixId)),
     saveRules: (data: DailyRules) => call<DailyRules>(daily+"/config",jsonBody("PUT",data)),
     prepare: (request_id: string) => call<Batch>(daily+"/run",jsonBody("POST",{request_id})),
     approveDaily: (request_id:string,items:object[]) =>

@@ -16,7 +16,16 @@ from app.daily_config import DailyAutomationConfig, rules
 from app.harness import daily_automation as engine
 from app.harness import daily_budget, media_proxy, orchestrator
 from app.harness.orchestration_inputs import Authorization, Command, GateResolution, Input
-from app.models import Asset, AssetVersion, AuditEvent, OrchestratorRun, Project, ResearchItem
+from app.models import (
+    Asset,
+    AssetVersion,
+    AuditEvent,
+    OrchestratorRun,
+    Project,
+    ResearchItem,
+    TrackAMix,
+    TrackARun,
+)
 from app.models import DailyAutomationBatch as Batch
 from app.orchestrator import RuntimeServices
 
@@ -42,12 +51,18 @@ class DailyBatchView(BaseModel):
     go_pilot: int = 0
     proxies_ready: int = 0
     proxies_failed: int = 0
+    mix_queued: int = 0
+    mix_waiting_review: int = 0
+    mix_failed: int = 0
+    mix_rendered: int = 0
+    mix_skipped_reason: str | None = None
 
 
 def batch_view(row, ready=None, failed=None):
     view = DailyBatchView.model_validate(row)
     view.batch_key = f"daily:{row.batch_date}:{row.slot_index}"
     view.warnings = row.summary_json.get("warnings", [])
+    view.mix_skipped_reason = row.summary_json.get("mix_skipped_reason")
     view.go_pilot = row.summary_json.get("go_pilot", 0)
     view.proxies_ready = sum(i in (ready or set()) for i in row.summary_json.get("proxy_ids", []))
     view.proxies_failed = sum(i in (failed or set()) for i in row.summary_json.get("proxy_ids", []))
@@ -70,12 +85,82 @@ class DailyPending(BaseModel):
     daily: bool
 
 
+class DailyPendingMix(BaseModel):
+    mix_id: UUID
+    run_id: UUID
+    research_item_id: UUID
+    ref_asset_id: UUID
+    label: str
+    status: Literal[
+        "queued", "rendering", "waiting_review", "failed", "approved", "changes_requested"
+    ]
+    created_at: datetime
+    batch_date: date
+    batch_id: UUID
+    error: str | None
+
+
+def _mixes(pid):
+    m = TrackAMix
+    return (
+        select(
+            m.id.label("mix_id"),
+            m.run_id,
+            TrackARun.item_id.label("research_item_id"),
+            Asset.id.label("ref_asset_id"),
+            Asset.name,
+            TrackARun.version.label("template"),
+            m.version,
+            m.status,
+            m.review_decision,
+            m.created_at,
+            Batch.batch_date,
+            Batch.id.label("batch_id"),
+            m.error,
+        )
+        .select_from(m)
+        .join(Batch, Batch.id == m.daily_batch_id)
+        .join(TrackARun, TrackARun.id == m.run_id)
+        .join(ResearchItem, ResearchItem.id == TrackARun.item_id)
+        .join(AssetVersion, AssetVersion.id == TrackARun.asset_version_id)
+        .join(Asset, Asset.id == AssetVersion.asset_id)
+        .where(
+            m.project_id == pid,
+            Batch.project_id == pid,
+            ResearchItem.project_id == pid,
+            Asset.project_id == pid,
+            Asset.scope == "reference_only",
+        )
+    )
+
+
+def _mix_view(row):
+    status = row.review_decision or ("rendering" if row.status == "running" else row.status)
+    return DailyPendingMix.model_validate(
+        {
+            **row._mapping,
+            "status": status,
+            "label": f"{row.name} · 预检 v{row.template} · 成片 v{row.version}",
+        }
+    )
+
+
+@router.get("/mixes/{mix_id}")
+def locate_mix(mix_id: UUID, db: DB, member: Access) -> DailyPendingMix:
+    row = db.execute(_mixes(member.project_id).where(TrackAMix.id == mix_id)).one_or_none()
+    if not row:
+        raise HTTPException(404, "未找到本项目的自动混剪版本。")
+    return _mix_view(row)
+
+
 class DailyBrief(BaseModel):
     date_local: date
     config: DailyAutomationConfig
     latest: DailyBatchView | None
     history: list[DailyBatchView]
     pending: list[DailyPending]
+    pending_mixes: list[DailyPendingMix] = Field(default_factory=list)
+    failed_mixes: list[DailyPendingMix] = Field(default_factory=list)
     new_item_ids: list[UUID]
     remaining_daily_cents: int
     available_cents: int
@@ -198,7 +283,28 @@ def brief(db: DB, member: Access) -> DailyBrief:
             )
         }
     history = [batch_view(r, ready, failed) for r in rows]
+    by_batch = {v.id: v for v in history}
+    waiting, errors = [], []
+    live = TrackAMix.status.in_(
+        ["queued", "running", "waiting_review"]
+    ) & TrackAMix.review_decision.is_(None)
+    query = _mixes(pid).where(live | TrackAMix.daily_batch_id.in_(by_batch.keys()))
+    for row in db.execute(query.order_by(TrackAMix.created_at.desc(), TrackAMix.id)):
+        view = by_batch.get(row.batch_id)
+        if view:
+            view.mix_rendered += int(row.status == "waiting_review")
+            view.mix_queued += int(row.status in ("queued", "running"))
+            view.mix_waiting_review += int(
+                row.status == "waiting_review" and not row.review_decision
+            )
+            view.mix_failed += int(row.status == "failed")
+        if row.status == "failed":
+            errors.append(_mix_view(row))
+        elif not row.review_decision:
+            waiting.append(_mix_view(row))
     return DailyBrief(
+        pending_mixes=waiting,
+        failed_mixes=errors,
         date_local=day,
         config=rules(pack),
         latest=history[0] if history and history[0].batch_date == day else None,
@@ -227,6 +333,8 @@ def configure(data: DailyAutomationConfig, db: DB, member: Access) -> DailyAutom
         "daily.configured",
         project.id,
         enabled=data.enabled,
+        auto_track_a_mix=data.auto_track_a_mix,
+        daily_mix_quota=data.daily_mix_quota,
         cap=data.daily_budget_cap_cents,
     )
     return data

@@ -8,6 +8,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    StrictBool,
     StringConstraints,
     model_validator,
 )
@@ -58,6 +59,11 @@ def checked_queries(mode: str, values: list[str]) -> list[str]:
 class DailyAutomationConfig(PoolPolicy):
     enabled: bool = False
     run_time_local: str = Field(default="07:00", pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
+    auto_track_a_mix: StrictBool = False
+    daily_mix_quota: int = Field(default=1, ge=0, le=10)
+    asset_cooldown_days: int = Field(default=7, ge=0, le=90)
+    mix_audio_mode: Literal["muted", "ugc_bed"] = "muted"
+    mix_template_strategy: Literal["rotate_ready", "latest_ready"] = "rotate_ready"
     daily_video_quota: int = Field(default=1, ge=0, le=20)
     daily_image_quota: int = Field(default=0, ge=0, le=20)
     daily_budget_cap_cents: int = Field(default=500, ge=0, le=10**12)

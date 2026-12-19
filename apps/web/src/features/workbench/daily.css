@@ -76,3 +76,16 @@
   -webkit-text-fill-color:var(--vw-text-secondary);
   opacity:1;
 }
+
+.daily-queues { display:grid; gap:16px; min-width:0; }
+.daily-queues .daily-empty { min-height:150px; }
+.daily-mix-label { min-width:0; overflow-wrap:anywhere; flex:1; }
+.daily-mix-pill, .daily-a-rules {
+  color:var(--vw-brand-highlight); background:var(--vw-brand-primary-soft);
+  border:1px solid var(--vw-border-active); border-radius:10px;
+}
+.daily-mix-pill { font-size:12px; font-weight:600; padding:5px 9px; }
+.daily-a-rules { padding:14px; }
+.daily-g2-link { display:inline-block; margin-top:7px; font-size:12px; }
+.daily-link:hover, .daily-mix-pill:hover { color:var(--vw-brand-highlight); text-decoration:underline; }
+.daily-grid .daily-queue .wb-row { flex-wrap:wrap; }

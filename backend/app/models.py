@@ -15,7 +15,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 
@@ -216,6 +216,7 @@ class TrackAMix(Identity, Base):
     __table_args__ = (
         UniqueConstraint("run_id", "version"),
         UniqueConstraint("id", "output_version_id", name="uq_mix_output_pair"),
+        Index("uq_mix_project_combo", "project_id", "combo_fingerprint", unique=True),
         Index(
             "uq_mix_selected",
             "run_id",
@@ -238,6 +239,20 @@ class TrackAMix(Identity, Base):
         CheckConstraint("(status = 'waiting_review') = (output_version_id IS NOT NULL)"),
     )
     run_id: Mapped[UUID] = mapped_column(ForeignKey("track_a_runs.id"))
+    daily_batch_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("daily_automation_batches.id", name="fk_mix_daily_batch"), index=True
+    )
+    combo_fingerprint: Mapped[str | None] = mapped_column(String(64))
+    daily_batch: Mapped["DailyAutomationBatch | None"] = relationship(viewonly=True)
+
+    @property
+    def generated_bed(self) -> bool:
+        return bool(
+            self.daily_batch_id
+            and self.daily_batch
+            and self.daily_batch.summary_json.get("mix_audio_mode") == "ugc_bed"
+        )
+
     parent_mix_id: Mapped[UUID | None] = mapped_column(ForeignKey("track_a_mixes.id"), index=True)
     review_decision: Mapped[str | None]
     selected: Mapped[bool] = mapped_column(default=False, server_default=text("false"))

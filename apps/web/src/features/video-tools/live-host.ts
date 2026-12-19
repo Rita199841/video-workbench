@@ -92,6 +92,7 @@ export interface Mix extends Pick<RenderRun, "id" | "project_id" | "status" | "e
   parent_mix_id: string | null;
   shots: (MixRequest["shots"][number] & { frames: number; category_code: string })[];
   actual_frames: number[];
+  generated_bed?: boolean;
   audio_version_id: string | null;
   audio_rights: string | null;
 }
