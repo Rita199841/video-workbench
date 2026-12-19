@@ -192,7 +192,11 @@ export function ProjectAccess({ section, close, project, session, busy, execute 
           <div>项目素材共 {project.assets.length} 条。仅供参考的文件不进入制作素材池。</div>
           {project.assets.map(item => (
             <div key={item.versionId} className="vt-row">
-              <span style={{ overflowWrap: "anywhere" }}>{item.name} · {scopes[item.scope]}</span>
+              <span style={{ overflowWrap: "anywhere" }}>{item.name} · {scopes[item.scope]}
+                {!!item.similarAssetIds?.length && <small style={{display:"block",color:"var(--vw-status-warning)"}}>
+                  与「{project.assets.find(a=>a.id===item.similarAssetIds?.[0])?.name || "已有素材"}」
+                  {item.similarAssetIds.length>1 ? "等 "+item.similarAssetIds.length+" 条素材" : ""}画面高度相似
+                </small>}</span>
               <Button size="small" disabled={busy} onClick={async () => {
                 const blob = await execute(() => session.fetchVideo(item.versionId));
                 if (blob) setVideo({ url: URL.createObjectURL(blob), name: item.name });

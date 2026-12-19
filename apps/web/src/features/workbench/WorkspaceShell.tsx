@@ -71,7 +71,7 @@ export function WorkspaceShell({ localDemo, project, projects, session, pathname
   const compact = !mobile && isCompact(pathname, preferences[key]);
   const pending = useWaiting(session, project);
   const group = routeGroups.find(g => g.items.some(([url]) => url === pathname));
-  const page = pathname === "/publish" ? "发布中心" : group?.items.find(([url]) => url === pathname)?.[1];
+  const page = pathname === "/analytics" ? "数据复盘" : pathname === "/publish" ? "发布中心" : group?.items.find(([url]) => url === pathname)?.[1];
   const role = project && roles[project.role];
   const viewer = session.username === "demo_viewer";
   const changeView = viewer ? "切换到管理员" : "切换到只读";
@@ -138,10 +138,10 @@ export function WorkspaceShell({ localDemo, project, projects, session, pathname
             <span className="ws-item ws-placeholder" aria-disabled="true" aria-label={item.label + " " + item.status}>
               <ShellIcon name={item.id}/><span>{item.label}</span><small>{item.status}</small>
             </span>)}</div> :
-          item.id === "publish" ? <div key={item.id}>{tip(item.label,
-            <Link className="ws-item" href={projectUrl("/publish",project.id)} onClick={()=>show(false)}
-              aria-current={pathname==="/publish"?"page":undefined} aria-label={item.label}>
-              <ShellIcon name="publish"/><span>{item.label}</span>
+          item.id === "publish" || item.id === "analytics" ? <div key={item.id}>{tip(item.label,
+            <Link className="ws-item" href={item.id === "publish" ? projectUrl("/publish",project.id) : projectUrl("/analytics",project.id)} onClick={()=>show(false)}
+              aria-current={pathname==="/"+item.id?"page":undefined} aria-label={item.label}>
+              <ShellIcon name={item.id}/><span>{item.label}</span>
             </Link>)}</div> :
           <div key={item.id}>{tip(item.label,
             <button className="ws-item" type="button" disabled={busy} aria-label={item.label}
@@ -188,7 +188,7 @@ export function WorkspaceShell({ localDemo, project, projects, session, pathname
           aria-label={mobile ? "打开菜单" : compact ? "展开侧栏" : "折叠侧栏"} onClick={toggle}>
           <ShellIcon name={mobile ? "menu" : compact ? "expand" : "collapse"}/>
         </button>
-        <div className="ws-crumb"><span>{pathname === "/publish" ? "发布与度量" : group?.name}</span><b>{page}</b></div>
+        <div className="ws-crumb"><span>{pathname === "/publish" || pathname === "/analytics" ? "发布与度量" : group?.name}</span><b>{page}</b></div>
         <div className="ws-status">
           {project && <span className="ws-budget"><ShellIcon name="ledger"/><span>可用预算</span>
             <b>{money(project.availableCents)}</b></span>}

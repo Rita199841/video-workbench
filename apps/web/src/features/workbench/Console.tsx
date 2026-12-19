@@ -1,5 +1,6 @@
 "use client";
 
+import { percent } from "./analytics";
 import { AgentChat } from "./AgentChat";
 import { agentTab } from "./agent";
 import { DailyAutomation } from "./DailyAutomation";
@@ -25,13 +26,25 @@ function State({ run }: {run:Run}) {
 
 function Evidence({run}:{run:Detail}) {
   const ctx = run.context_json, check = ctx.source ?? ctx.input_check, card = ctx.trend_validation;
+  const { tts: evidence, ...otherFacts } = card?.FACT ?? {};
+  const tts = evidence as {currency:string; attributed_gmv:string|null; ctor:string|null;
+    video_finish_rate:string|null; reason:string; evidence_id:string; target_product_id:string|null} | undefined;
+  if (tts && otherFacts.evidence===tts.evidence_id) delete otherFacts.evidence;
   return <div className="wb-stack">
     {card && <section className="wb-panel wb-evidence">
       <div className="wb-row"><h2>趋势证据卡</h2><span className="wb-tag">{channels[card.source_type]}</span></div>
       <p className="wb-note">来源编号 · {card.source_id}</p>
       <h3>{recommendations[card.recommendation]} <code>{card.recommendation}</code></h3>
       <dl className="wb-facts">
-        <div><dt>事实</dt><dd>{facts(card.FACT)}</dd></div>
+        <div><dt>事实</dt><dd>{facts(otherFacts)}</dd></div>
+        {tts && <div><dt>TTS 快照</dt><dd>
+          归因 GMV {tts.attributed_gmv == null ? "—" : tts.currency+" "+tts.attributed_gmv} · 转化率 {percent(tts.ctor)} · 完播率 {percent(tts.video_finish_rate)}
+          <br/>{tts.reason}
+          <br/>目标商品 {tts.target_product_id || "待指定"}
+          <details><summary>查看证据编号</summary>
+            <small style={{overflowWrap:"anywhere"}}>{tts.evidence_id}</small>
+          </details>
+        </dd></div>}
         <div><dt>估计</dt><dd>{facts(card.ESTIMATE)}</dd></div>
         <div><dt>假设</dt><dd>{card.ASSUMPTION.join(" ")}</dd></div>
         <div><dt>未知</dt><dd>{labels(card.UNKNOWN)}</dd></div>

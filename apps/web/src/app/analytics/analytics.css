@@ -1,0 +1,51 @@
+.ta-page.wb-body {
+  --rule: 1px solid var(--vw-border-subtle);
+  padding-block: 22px 48px;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.ta-top, .ta-cost, .ta-batch, .ta-coverage, .ta-card header, .ta-success {
+  display:flex; align-items:center; gap:16px;
+}
+.ta-top, .ta-coverage { justify-content:space-between; }
+.ta-cost { margin-left:auto; gap:0; font-size:12px; color:var(--vw-text-secondary); }
+.ta-cost div { padding-inline:24px; border-left:var(--rule); }
+.ta-cost b { display:block; margin-top:4px; color:var(--vw-text-primary); font-size:17px; }
+.ta-card { background:var(--vw-bg-surface); border:var(--rule); border-radius:15px; padding:16px 18px; min-width:0; }
+.ta-coverage, .ta-batch, .ta-filters, .ta-label, .ta-rows p { font-size:12px; color:var(--vw-text-secondary); }
+.ta-page :is(input:not([type=checkbox]),select) {
+  border:var(--rule); background:var(--vw-bg-inset); border-radius:7px; color:var(--vw-text-primary);
+  width:100%; min-width:0; height:34px; font:inherit; font-size:13px; padding:0 9px;
+}
+.ta-page input:focus, .ta-page select:focus { outline:1px solid var(--vw-brand-primary); }
+.ta-batch select { max-width:60%; flex:1; }
+.ta-batch span { margin-left:auto; }
+.ta-filters { display:grid; grid-template-columns:1.15fr 1.15fr 1fr 1fr .8fr .8fr .75fr; gap:10px; margin-top:12px; }
+.ta-filters label { display:grid; min-width:0; gap:5px; }
+.ta-grid { display:grid; gap:14px; grid-template-columns:1fr 1fr; }
+.ta-grid .ta-card { --ink:var(--vw-brand-highlight); padding-block:14px 10px; }
+.ta-grid .ta-card:nth-child(2){ --ink:var(--vw-brand-violet); }
+.ta-grid .ta-card:nth-child(3){ --ink:var(--vw-status-warning); }
+.ta-grid header { gap:9px; margin-bottom:7px; }
+.ta-grid header:before { content:""; width:4px; height:16px; border-radius:2px; background:var(--ink); }
+.ta-entry { display:grid; grid-template-columns:24px minmax(0,1fr) 16% 13% 19%; align-items:center; gap:8px; min-height:42px; text-align:right; font-size:13px; }
+.ta-entry > :nth-child(-n+2) { text-align:left; }
+.ta-label { min-height:25px; font-size:12px; }
+.ta-rows { max-height:220px; overflow:auto; scrollbar-width:thin; }
+.ta-rows p { margin:22px; text-align:center; }
+.ta-rows .ta-entry { border-top:var(--rule); }
+.ta-entry b { text-align:center !important; font-weight:600; color:var(--vw-text-secondary); }
+.ta-rows .ta-entry:first-child b { color:var(--ink); }
+.ta-card strong, .ta-card td small, .ta-entry small, .ta-entry em { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ta-card strong { font-weight:500; }
+.ta-card td small, .ta-entry small { font-size:11px; color:var(--vw-text-muted); }
+.ta-entry em { font-style:normal; font-weight:620; position:relative; padding-bottom:4px; color:var(--ink); }
+.ta-entry i { position:absolute; bottom:0; right:0; height:2px; background:currentColor; border-radius:1px; opacity:.6; }
+.ta-card .wb-note, .ta-success { margin:10px 0 0; }
+.ta-success { background:var(--vw-brand-primary-soft); padding:10px; font-size:13px; border-radius:7px; }
+.ta-success a { color:var(--vw-brand-highlight); font-weight:600; }
+.ta-page table { border-collapse:collapse; width:100%; margin-top:10px; font-size:13px; }
+.ta-page :is(td,th) { border-top:var(--rule); text-align:left; padding:10px 8px; max-width:245px; overflow-wrap:anywhere; }
+.ta-page th { font-weight:500; color:var(--vw-text-secondary); }
+.ta-page input[type=checkbox] { accent-color:var(--vw-brand-primary); width:16px; height:16px; cursor:pointer; }
+.ta-page tbody tr:hover, .ta-entry:not(.ta-label):hover { background:var(--vw-bg-hover); }

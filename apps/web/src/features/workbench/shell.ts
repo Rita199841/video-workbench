@@ -33,7 +33,7 @@ export const resources = [
   { name: "发布与度量", items: [
     { id: "publish", label: "发布中心" },
     { id: "ledger", label: "费用台账" },
-    { id: "analytics", label: "数据复盘", status: "后端就绪" },
+    { id: "analytics", label: "数据复盘" },
   ] },
 ] as const;
 

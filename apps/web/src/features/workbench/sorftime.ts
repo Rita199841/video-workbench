@@ -9,16 +9,21 @@ export type Mode = keyof typeof modes;
 export type Pool = keyof typeof pools;
 export interface Observation {
   source: string;
+  attributed_gmv?: string | null;
+  currency?: string;
+  ctor?: string | null;
+  tts?: Observation;
+  sorftime?: Observation;
   video_id: string;
-  site: string;
-  mode: Mode;
-  pool: Exclude<Pool, "all">;
-  rank: number | null;
-  score: number | null;
+  site?: string;
+  mode?: Mode;
+  pool?: Exclude<Pool, "all">;
+  rank?: number | null;
+  score?: number | null;
   views: number | null;
-  views_per_day: number | null;
-  engagement_rate: number | null;
-  observed_at: string;
+  views_per_day?: number | null;
+  engagement_rate: string | number | null;
+  observed_at?: string;
   reason: string;
 }
 export interface Plan { mode: Mode; site: string; pages?: number; queries: string[] }
@@ -39,13 +44,21 @@ export function planFor(mode: Mode, site: string, text: string, pages: number): 
   return {mode, site, queries, pages};
 }
 
+export function publicMetrics(row:Source) {
+  const m=row.metrics_json;
+  return m?.sorftime ?? m;
+}
+
 export function poolRows(items: Source[], pool: Pool) {
   const order = {ranked: 0, high_views: 1, excluded: 2};
-  const weight = (r: Source) => r.metrics_json?.pool ? order[r.metrics_json.pool] : 3;
-  return items.filter(row => pool === "all" || row.metrics_json?.pool === pool)
+  const weight = (r: Source) => {
+    const key=publicMetrics(r)?.pool;
+    return key ? order[key] : 3;
+  };
+  return items.filter(row => pool === "all" || publicMetrics(row)?.pool === pool)
     .sort((a, b) => weight(a) - weight(b) ||
-      (a.metrics_json?.rank ?? 0) - (b.metrics_json?.rank ?? 0) ||
-      (b.metrics_json?.observed_at ?? "").localeCompare(a.metrics_json?.observed_at ?? ""));
+      (publicMetrics(a)?.rank ?? 0) - (publicMetrics(b)?.rank ?? 0) ||
+      (publicMetrics(b)?.observed_at ?? "").localeCompare(publicMetrics(a)?.observed_at ?? ""));
 }
 
 export function formatValue(value: number | null | undefined, rate = false) {

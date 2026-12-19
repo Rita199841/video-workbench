@@ -26,6 +26,7 @@ from app.integrations.media_signing import protect_access_log
 from app.publish_schedule import router as schedule_router
 from app.research import router as research_router
 from app.sorftime import router as sorftime_router
+from app.tts_analytics import router as tts_router
 
 protect_access_log()
 app = FastAPI(title="Video Workbench API", version="0.1.0")
@@ -53,6 +54,7 @@ app.include_router(schedule_router, prefix="/api/v1")
 app.include_router(rewrite_router, prefix="/api/v1")
 app.include_router(research_router, prefix="/api/v1")
 app.include_router(sorftime_router, prefix="/api/v1")
+app.include_router(tts_router, prefix="/api/v1")
 app.include_router(track_b_router, prefix="/api/v1")
 app.include_router(track_a_router, prefix="/api/v1")
 app.include_router(track_a_mix_router, prefix="/api/v1")

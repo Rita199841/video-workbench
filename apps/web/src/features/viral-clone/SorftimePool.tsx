@@ -8,7 +8,7 @@ import { canEdit } from "../video-tools/host-adapter";
 import { useVideoTools } from "../video-tools/VideoToolsProvider";
 import { projectUrl, type workbenchApi } from "../workbench/api";
 import { sites } from "../workbench/daily";
-import { formatValue, modes, planFor, poolRows, pools,
+import { formatValue, modes, planFor, publicMetrics, poolRows, pools,
   type Estimate, type Mode, type Plan, type Pool, type Receipt } from "../workbench/sorftime";
 import "./sorftime.css";
 
@@ -129,16 +129,18 @@ export function SorftimePool({refresh, onFetch, choose}: {
     </div>}
     <div className="sf-tabs" role="group" aria-label="按两池筛选">
       {(Object.keys(pools) as Pool[]).map(k=><button type="button" key={k} aria-pressed={tab===k}
-        onClick={()=>{select(k);turn(1);}}>{pools[k]} <span>{k==="all"?items.length:items.filter(r=>r.metrics_json?.pool===k).length}</span></button>)}
+        onClick={()=>{select(k);turn(1);}}>{pools[k]} <span>{k==="all"?items.length:items.filter(r=>publicMetrics(r)?.pool===k).length}</span></button>)}
     </div>
     {error && <Alert type="error" title={error}/>}
     {loading ? <Spin/> : rows.length===0 ? <Empty description={items.length ? "当前筛选条件下没有参考视频" : "暂无参考，登记来源或从 Sorftime 抓取视频数据"}/> :
     <div className="sf-grid">
       {rows.slice((page-1)*size,page*size).map(row=>{
-        const m = row.metrics_json;
+        const m = tab==="all" ? row.metrics_json : publicMetrics(row);
+        const tts = row.metrics_json?.tts ?? (row.metrics_json?.source==="tts_official" ? row.metrics_json : null);
+        const isTts = m?.source==="tts_official";
         return <article key={row.id} data-pool={m?.pool}>
           <div className="sf-line">
-            <span className="sf-badge">{m?.pool ? titles[m.pool]+(m.rank ? " #"+m.rank : "") :
+            <span className="sf-badge">{m?.source==="tts_official" ? "TTS 四榜" : m?.pool ? titles[m.pool]+(m.rank ? " #"+m.rank : "") :
               row.source_type==="manual_url"?"手动登记":"待评分"}</span>
             <small title={row.evidence_id ?? undefined}>
               {m?.observed_at && new Date(m.observed_at).toLocaleString("zh-CN", {
@@ -149,9 +151,14 @@ export function SorftimePool({refresh, onFetch, choose}: {
           </div>
           <button className="sf-source" type="button" disabled={busy} title={row.source_url} onClick={()=>choose(row)}>
             {m?.video_id ? "视频 "+m.video_id : row.source_url}</button>
-          <dl>{[["播放量",formatValue(m?.views)],["日均播放",formatValue(m?.views_per_day)],
-            ["互动率",formatValue(m?.engagement_rate,true)],["综合分",formatValue(m?.score)]].map(([k,v])=>
-            <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          <dl>{[
+            ["播放量",formatValue(m?.views)],
+            isTts ? ["归因 GMV",m.attributed_gmv==null?"—":m.currency+" "+m.attributed_gmv] :
+              ["日均播放",formatValue(m?.views_per_day)],
+            ["互动率",formatValue(m?.engagement_rate==null?null:Number(m.engagement_rate),true)],
+            isTts ? ["转化率",formatValue(m.ctor==null?null:Number(m.ctor),true)] : ["综合分",formatValue(m?.score)],
+          ].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          {tts && !isTts && <small>已关联 TTS 四榜 · {tts.reason}</small>}
           <div className="sf-line">
             <span title={row.evidence_id ?? undefined}>{m?.reason || "尚无采集指标"}</span>
             <Link href={projectUrl("/orchestrator", project.id)+"&source="+row.id}>去编排 →</Link>

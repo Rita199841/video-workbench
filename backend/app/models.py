@@ -9,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    String,
     Text,
     UniqueConstraint,
     text,
@@ -138,6 +139,7 @@ class AssetVersion(Identity, Base):
     asset_id: Mapped[UUID] = mapped_column(ForeignKey("assets.id"), index=True)
     upload_id: Mapped[UUID] = mapped_column(ForeignKey("uploads.id"), unique=True)
     storage_key: Mapped[str] = mapped_column(unique=True)
+    dhash: Mapped[str | None] = mapped_column(String(16), index=True)
     proxy_720: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     sha256: Mapped[str]
     size_bytes: Mapped[int] = mapped_column(BigInteger)
@@ -832,3 +834,57 @@ class ProjectMemory(Identity, Base):
     source_message_id: Mapped[UUID | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class TtsSnapshot(Identity, Base):
+    __tablename__ = "tts_snapshots"
+    __table_args__ = (UniqueConstraint("project_id", "raw_sha256", name="uq_tts_snapshot_hash"),)
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    shop_label: Mapped[str] = mapped_column(String(120))
+    market: Mapped[str] = mapped_column(String(16))
+    currency: Mapped[str] = mapped_column(String(8))
+    timezone: Mapped[str] = mapped_column(String(64))
+    date_start: Mapped[date]
+    date_end: Mapped[date]
+    raw_sha256: Mapped[str] = mapped_column(String(64))
+    total_count: Mapped[int | None]
+    loaded_count: Mapped[int]
+    has_more: Mapped[bool]
+    detail_status_json: Mapped[dict] = mapped_column(JSON)
+    summary_json: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class TtsVideoObservation(Identity, Base):
+    __tablename__ = "tts_video_observations"
+    __table_args__ = (UniqueConstraint("snapshot_id", "video_id", name="uq_tts_snapshot_video"),)
+    snapshot_id: Mapped[UUID] = mapped_column(ForeignKey("tts_snapshots.id"), index=True)
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
+    video_id: Mapped[str] = mapped_column(String(32))
+    video_title: Mapped[str | None] = mapped_column(Text)
+    publish_time: Mapped[str | None]
+    author_id: Mapped[str | None]
+    author_name: Mapped[str | None]
+    product_ids_json: Mapped[list] = mapped_column(JSON)
+    duration: Mapped[int | None]
+    views: Mapped[int | None] = mapped_column(BigInteger)
+    likes: Mapped[int | None] = mapped_column(BigInteger)
+    comments: Mapped[int | None] = mapped_column(BigInteger)
+    shares: Mapped[int | None] = mapped_column(BigInteger)
+    product_impressions: Mapped[int | None] = mapped_column(BigInteger)
+    product_clicks: Mapped[int | None] = mapped_column(BigInteger)
+    sku_orders: Mapped[int | None] = mapped_column(BigInteger)
+    items_sold: Mapped[int | None] = mapped_column(BigInteger)
+    gmv_str: Mapped[str | None]
+    indirect_gmv_str: Mapped[str | None]
+    attributed_gmv_str: Mapped[str | None]
+    gpm_str: Mapped[str | None]
+    ctr_str: Mapped[str | None]
+    ctor_str: Mapped[str | None]
+    video_finish_rate_str: Mapped[str | None]
+    engagement_rate_str: Mapped[str | None]
+    detail_status: Mapped[str]
+    evidence_id: Mapped[str]
+    rights_status: Mapped[str] = mapped_column(default="UNKNOWN", server_default="UNKNOWN")
+    media_reuse_status: Mapped[str] = mapped_column(default="UNKNOWN", server_default="UNKNOWN")

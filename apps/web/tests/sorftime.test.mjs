@@ -44,3 +44,10 @@ test("daily policy validates the window, quotas, engagement fraction and product
   }
   assert.equal(writable("member"),false);
 });
+
+test("TTS promotion retains public pool membership without mixing commercial and public metrics",()=>{
+  const tts={metrics_json:{source:"tts_official",sorftime:{source:"sorftime",pool:"ranked",rank:1}}};
+  const other={metrics_json:{pool:"ranked",rank:2}};
+  assert.deepEqual(poolRows([other,tts],"ranked"),[tts,other]);
+  assert.deepEqual(poolRows([tts],"excluded"),[]);
+});
