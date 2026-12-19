@@ -1,3 +1,4 @@
+import { analyticsApi } from "../workbench/analytics";
 import { agentApi } from "../workbench/agent";
 import type { StudioStory, TrackBSubmission, Validation } from "../track-b/slots";
 import { sourceInput, workbenchApi } from "../workbench/api";
@@ -12,6 +13,8 @@ interface ProjectRow extends ProjectInput {
 }
 
 interface AssetRow {
+  dhash?: string | null;
+  similar_asset_ids?: string[];
   sha256: string;
   id: string;
   project_id: string;
@@ -404,6 +407,7 @@ export function sameSource(a: LiveAsset, b?: LiveAsset) {
 
 function asset(row: AssetRow): LiveAsset {
   return {
+    dhash: row.dhash, similarAssetIds: row.similar_asset_ids,
     id: row.id, projectId: row.project_id, versionId: row.version_id, sha256: row.sha256,
     name: row.name, referenceUrl: row.reference_url ?? undefined,
     scope: row.scope, durationSec: row.duration_ms / 1000,
@@ -542,6 +546,7 @@ function fromToken(origin: string, username: string, access_token: string) {
   return {
     host, summary, username,
     agent: (id: string) => agentApi(id, call),
+    analytics: (id: string) => analyticsApi(id, call),
     workbench: (id: string) => workbenchApi(id, call),
     updateProject: (id: string, data: Partial<ProjectInput>) =>
       call<ProjectRow>("/projects/" + id, json("PATCH", data)),

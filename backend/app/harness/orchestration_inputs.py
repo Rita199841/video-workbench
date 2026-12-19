@@ -22,6 +22,7 @@ from app.harness import renders, track_a, track_a_mix
 from app.harness.model_router import Gate, Track
 from app.harness.story_schema import Brief
 from app.harness.title_rewrite import Direction
+from app.integrations.tts_analytics.boards import commerce
 from app.models import ResearchItem
 
 Text = Annotated[
@@ -179,9 +180,18 @@ def inspect_inputs(db: Session, pid: UUID, data: RunInputs, track: Track) -> dic
         blocking.append("research_item_id")
     if data.trend and data.trend.start and data.trend.end and data.trend.start > data.trend.end:
         conflicts.append("observation_window")
-    if not data.trend:
+    metrics = (item.metrics_json or {}) if item else {}
+    tts = metrics if metrics.get("source") == "tts_official" else metrics.get("tts")
+    if tts and (
+        not tts.get("evidence_id")
+        or tts["video_id"] != metrics.get("video_id")
+        or (tts is metrics and tts["evidence_id"] != item.evidence_id)
+    ):
+        tts = None
+    if not data.trend and not tts:
         optional.append("trend_metrics")
     return {
+        **({"tts": {k: v for k, v in tts.items() if k != "sorftime"}} if tts else {}),
         "VERIFIED": verified,
         "MISSING": {"blocking": blocking, "non_blocking": optional},
         "CONTRADICTORY": conflicts,
@@ -194,6 +204,29 @@ def inspect_inputs(db: Session, pid: UUID, data: RunInputs, track: Track) -> dic
 
 
 def evidence_card(source: dict, trend: Trend) -> dict:
+    tts = source.get("tts")
+    if tts:
+        # Only server-imported observations can supply these facts. Never override a
+        # human mismatch, stale window or explicit weak/negative signal.
+        matching = (
+            (not trend.market or trend.market.upper() == tts["market"])
+            and (not trend.start or trend.start.isoformat() == tts["start"])
+            and (not trend.end or trend.end.isoformat() == tts["end"])
+        )
+        verified = matching and tts["commerce_verified"] and commerce(tts)
+        defaults = dict(
+            start=tts["start"],
+            end=tts["end"],
+            market=tts["market"],
+            independent_creators=tts["independent_creators"] if matching else None,
+            commerce_signal="verified" if verified else "unknown",
+            product_match=True if tts["target_product_id"] else None,
+            evidence=tts["evidence_id"],
+        )
+        explicit = trend.model_dump(exclude_none=True, exclude_unset=True)
+        if explicit.get("commerce_signal") == "unknown":
+            explicit.pop("commerce_signal")
+        trend = Trend.model_validate(defaults | explicit)
     facts = trend.model_dump(mode="json")
     missing = [k for k, v in facts.items() if v is None or v == "unknown"]
     creators = trend.independent_creators
@@ -220,6 +253,22 @@ def evidence_card(source: dict, trend: Trend) -> dict:
         recommendation = "GO_PILOT"
     else:
         recommendation = "HOLD_NEED_DATA"
+    if tts:
+        facts["tts"] = {
+            k: tts[k]
+            for k in (
+                "evidence_id",
+                "currency",
+                "attributed_gmv",
+                "ctor",
+                "video_finish_rate",
+                "product_clicks",
+                "views",
+                "reason",
+                "target_product_id",
+                "detail_status",
+            )
+        }
     return {
         "source_id": source["research_item_id"],
         "source_type": source["source_type"],

@@ -17,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from app.auth import DB, Account, active_session, log_event, membership, require_editor
 from app.core.config import get_settings
 from app.integrations.storage import LocalStorage
+from app.integrations.tts_analytics.similarity import fingerprint, mark_similar
 from app.media_response import PRIVATE, checked_copy, media_response
 from app.models import Asset, AssetVersion, Member, Upload, now
 from app.research import Source, register_source
@@ -55,6 +56,8 @@ class AssetView(BaseModel):
     duration_ms: int
     size_bytes: int
     sha256: str
+    dhash: str | None = None
+    similar_asset_ids: list[UUID] = Field(default_factory=list)
 
 
 def asset_view(asset: Asset, version: AssetVersion) -> AssetView:
@@ -68,6 +71,7 @@ def asset_view(asset: Asset, version: AssetVersion) -> AssetView:
         duration_ms=version.duration_ms,
         size_bytes=version.size_bytes,
         sha256=version.sha256,
+        dhash=version.dhash,
     )
 
 
@@ -271,6 +275,7 @@ def complete(
         if temp.read(8)[4:] != b"ftyp":
             raise HTTPException(422, "文件缺少 MP4 标识。")
         duration_ms = verify_mp4(temp.name)
+        dhash = fingerprint(temp.name)
         temp.seek(0)
         store.put(key, temp)
     try:
@@ -282,6 +287,7 @@ def complete(
         upload_id=upload.id,
         asset_id=asset.id,
         storage_key=key,
+        dhash=dhash,
         duration_ms=duration_ms,
         size_bytes=upload.size_bytes,
         sha256=upload.sha256,
@@ -306,7 +312,7 @@ def list_assets(project_id: UUID, db: DB, account: Account) -> list[AssetView]:
         .where(Asset.project_id == project_id)
         .order_by(AssetVersion.created_at.desc())
     )
-    return [asset_view(asset, version) for asset, version in rows]
+    return mark_similar([asset_view(asset, version) for asset, version in rows])
 
 
 @router.get("/assets/{asset_id}")

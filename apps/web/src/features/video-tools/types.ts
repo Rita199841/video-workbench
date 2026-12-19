@@ -22,6 +22,8 @@ export interface ProjectInput {
 export type Role = "member" | "editor" | "admin";
 
 export interface Asset {
+  dhash?: string | null;
+  similarAssetIds?: string[];
   id: string;
   projectId: string;
   versionId: string;

@@ -195,7 +195,7 @@ def acquire(db, member, rows, origin):
         r.metrics_json["video_id"]: r
         for r in existing.values()
         if r.metrics_json
-        and r.metrics_json.get("source") == "sorftime"
+        and r.metrics_json.get("source") in {"sorftime", "tts_official"}
         and r.metrics_json.get("video_id")
     }
     added = []
@@ -224,12 +224,15 @@ def acquire(db, member, rows, origin):
         if item.id in acquired:
             continue
         previous = item.metrics_json or {}
-        if previous.get("source") == "sorftime" and (previous.get("observed_at") or "") > (
-            r.get("observed_at") or ""
-        ):
+        sorftime = previous.get("sorftime", previous)
+        if (sorftime.get("observed_at") or "") > (r.get("observed_at") or ""):
             continue
         # Keep an existing manual link's provenance and any bound MP4 intact.
         item.metrics_json = {k: v for k, v in r.items() if k not in ("source_url", "evidence_id")}
+        # Keep a promoted offline observation separate from refreshed public metrics.
+        tts = previous if previous.get("source") == "tts_official" else previous.get("tts")
+        if tts and tts["video_id"] == r["video_id"]:
+            item.metrics_json["tts"] = {k: v for k, v in tts.items() if k != "sorftime"}
         item.evidence_id = r["evidence_id"]
         acquired[item.id] = (item, r)
     db.flush()

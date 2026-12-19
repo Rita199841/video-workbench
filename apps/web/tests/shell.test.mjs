@@ -54,10 +54,10 @@ test("sidebar separates working routes, project panels and non-link roadmap labe
   const items = resources.flatMap(group => group.items);
   const future = items.filter(i => i.status);
   assert.deepEqual(future.map(i => [i.label, i.status]), [
-    ["脚本库","规划中"],["音频库","后端就绪"],["数据复盘","后端就绪"],
+    ["脚本库","规划中"],["音频库","后端就绪"],
   ]);
   assert.ok(future.every(i => !i.href && !i.path));
-  assert.deepEqual(items.filter(i=>!i.status).map(i=>i.id), ["assets","titles","publish","ledger"]);
+  assert.deepEqual(items.filter(i=>!i.status).map(i=>i.id), ["assets","titles","publish","ledger","analytics"]);
   assert.equal(canConfigure("member"), false);
   assert.equal(canConfigure(undefined), false);
   for (const role of ["editor","admin"]) assert.ok(canConfigure(role));

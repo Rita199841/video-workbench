@@ -21,6 +21,17 @@
       },
       "AssetView": {
         "properties": {
+          "dhash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dhash"
+          },
           "duration_ms": {
             "title": "Duration Ms",
             "type": "integer"
@@ -62,6 +73,14 @@
           "sha256": {
             "title": "Sha256",
             "type": "string"
+          },
+          "similar_asset_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Similar Asset Ids",
+            "type": "array"
           },
           "size_bytes": {
             "title": "Size Bytes",
@@ -218,6 +237,78 @@
         "title": "BatchStatus",
         "type": "object"
       },
+      "BoardView": {
+        "properties": {
+          "boards": {
+            "$ref": "#/components/schemas/Boards"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/Candidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/CostReportView"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/SnapshotView"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/Coverage"
+          }
+        },
+        "required": [
+          "snapshot",
+          "summary",
+          "boards",
+          "candidates",
+          "cost"
+        ],
+        "title": "BoardView",
+        "type": "object"
+      },
+      "Boards": {
+        "properties": {
+          "attributed_gmv": {
+            "items": {
+              "$ref": "#/components/schemas/Ranking"
+            },
+            "title": "Attributed Gmv",
+            "type": "array"
+          },
+          "ctor": {
+            "items": {
+              "$ref": "#/components/schemas/Ranking"
+            },
+            "title": "Ctor",
+            "type": "array"
+          },
+          "engagement_rate": {
+            "items": {
+              "$ref": "#/components/schemas/Ranking"
+            },
+            "title": "Engagement Rate",
+            "type": "array"
+          },
+          "video_finish_rate": {
+            "items": {
+              "$ref": "#/components/schemas/Ranking"
+            },
+            "title": "Video Finish Rate",
+            "type": "array"
+          }
+        },
+        "required": [
+          "attributed_gmv",
+          "ctor",
+          "video_finish_rate",
+          "engagement_rate"
+        ],
+        "title": "Boards",
+        "type": "object"
+      },
       "BrainStatus": {
         "properties": {
           "active_memories": {
@@ -366,6 +457,329 @@
           "content_format"
         ],
         "title": "Brief",
+        "type": "object"
+      },
+      "Candidate": {
+        "properties": {
+          "attributed_gmv": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attributed Gmv"
+          },
+          "author_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id"
+          },
+          "author_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Name"
+          },
+          "comments": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comments"
+          },
+          "commerce_verified": {
+            "title": "Commerce Verified",
+            "type": "boolean"
+          },
+          "ctor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ctor"
+          },
+          "ctr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ctr"
+          },
+          "detail_status": {
+            "title": "Detail Status",
+            "type": "string"
+          },
+          "engagement_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engagement Rate"
+          },
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "gmv": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gmv"
+          },
+          "gpm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpm"
+          },
+          "hits": {
+            "title": "Hits",
+            "type": "integer"
+          },
+          "independent_creators": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Independent Creators"
+          },
+          "indirect_gmv": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indirect Gmv"
+          },
+          "items_sold": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items Sold"
+          },
+          "likes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Likes"
+          },
+          "media_reuse_status": {
+            "title": "Media Reuse Status",
+            "type": "string"
+          },
+          "product_clicks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Clicks"
+          },
+          "product_ids": {
+            "items": {
+              "pattern": "^[0-9]{1,32}$",
+              "type": "string"
+            },
+            "title": "Product Ids",
+            "type": "array"
+          },
+          "product_impressions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Impressions"
+          },
+          "publish_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publish Time"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "rights_status": {
+            "title": "Rights Status",
+            "type": "string"
+          },
+          "shares": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shares"
+          },
+          "sku_orders": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sku Orders"
+          },
+          "target_product_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{1,32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Product Id"
+          },
+          "video_finish_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Finish Rate"
+          },
+          "video_id": {
+            "pattern": "^[0-9]{1,32}$",
+            "title": "Video Id",
+            "type": "string"
+          },
+          "video_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Title"
+          },
+          "views": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Views"
+          }
+        },
+        "required": [
+          "video_id",
+          "video_title",
+          "publish_time",
+          "author_id",
+          "author_name",
+          "product_ids",
+          "detail_status",
+          "evidence_id",
+          "rights_status",
+          "media_reuse_status",
+          "views",
+          "likes",
+          "comments",
+          "shares",
+          "product_impressions",
+          "product_clicks",
+          "sku_orders",
+          "items_sold",
+          "gmv",
+          "indirect_gmv",
+          "attributed_gmv",
+          "gpm",
+          "ctr",
+          "ctor",
+          "video_finish_rate",
+          "engagement_rate",
+          "hits",
+          "reason",
+          "target_product_id",
+          "independent_creators",
+          "commerce_verified"
+        ],
+        "title": "Candidate",
         "type": "object"
       },
       "CandidateView": {
@@ -1103,6 +1517,37 @@
           "pending_count"
         ],
         "title": "CostReportView",
+        "type": "object"
+      },
+      "Coverage": {
+        "properties": {
+          "candidate_count": {
+            "title": "Candidate Count",
+            "type": "integer"
+          },
+          "detail_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Detail Status",
+            "type": "object"
+          },
+          "matched_count": {
+            "title": "Matched Count",
+            "type": "integer"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "matched_count",
+          "candidate_count",
+          "detail_status"
+        ],
+        "title": "Coverage",
         "type": "object"
       },
       "Create": {
@@ -2384,6 +2829,80 @@
         ],
         "type": "string"
       },
+      "Filters": {
+        "additionalProperties": false,
+        "properties": {
+          "creator_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{1,32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creator Id"
+          },
+          "min_clicks": {
+            "default": 100,
+            "minimum": 0.0,
+            "title": "Min Clicks",
+            "type": "integer"
+          },
+          "min_views": {
+            "default": 3000,
+            "minimum": 0.0,
+            "title": "Min Views",
+            "type": "integer"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{1,32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "published_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published From"
+          },
+          "published_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published To"
+          },
+          "top": {
+            "default": 5,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Top",
+            "type": "integer"
+          }
+        },
+        "title": "Filters",
+        "type": "object"
+      },
       "GateResolution": {
         "additionalProperties": false,
         "properties": {
@@ -2632,6 +3151,46 @@
           "service"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "ImportSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "market": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market"
+          },
+          "request_id": {
+            "pattern": "^[a-zA-Z0-9_.:-]{1,128}$",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "shop_label": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Shop Label",
+            "type": "string"
+          },
+          "snapshot_json": {
+            "description": "离线 JSON 原文。UTF-8 不超过 10 MiB。",
+            "title": "Snapshot Json",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "shop_label",
+          "snapshot_json"
+        ],
+        "title": "ImportSnapshot",
         "type": "object"
       },
       "ImportTitles": {
@@ -5197,6 +5756,35 @@
         "title": "ProjectView",
         "type": "object"
       },
+      "Promote": {
+        "additionalProperties": false,
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/Filters"
+          },
+          "request_id": {
+            "pattern": "^[a-zA-Z0-9_.:-]{1,128}$",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "video_ids": {
+            "items": {
+              "pattern": "^[0-9]{1,32}$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Video Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "request_id",
+          "video_ids"
+        ],
+        "title": "Promote",
+        "type": "object"
+      },
       "Proposal": {
         "additionalProperties": false,
         "properties": {
@@ -5330,6 +5918,299 @@
           "request_id"
         ],
         "title": "PublishedConfirmation",
+        "type": "object"
+      },
+      "Ranking": {
+        "properties": {
+          "attributed_gmv": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attributed Gmv"
+          },
+          "author_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id"
+          },
+          "author_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Name"
+          },
+          "comments": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comments"
+          },
+          "ctor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ctor"
+          },
+          "ctr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ctr"
+          },
+          "detail_status": {
+            "title": "Detail Status",
+            "type": "string"
+          },
+          "engagement_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engagement Rate"
+          },
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "gmv": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gmv"
+          },
+          "gpm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpm"
+          },
+          "indirect_gmv": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indirect Gmv"
+          },
+          "items_sold": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items Sold"
+          },
+          "likes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Likes"
+          },
+          "media_reuse_status": {
+            "title": "Media Reuse Status",
+            "type": "string"
+          },
+          "product_clicks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Clicks"
+          },
+          "product_ids": {
+            "items": {
+              "pattern": "^[0-9]{1,32}$",
+              "type": "string"
+            },
+            "title": "Product Ids",
+            "type": "array"
+          },
+          "product_impressions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Impressions"
+          },
+          "publish_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publish Time"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "rights_status": {
+            "title": "Rights Status",
+            "type": "string"
+          },
+          "shares": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shares"
+          },
+          "sku_orders": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sku Orders"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          },
+          "video_finish_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Finish Rate"
+          },
+          "video_id": {
+            "pattern": "^[0-9]{1,32}$",
+            "title": "Video Id",
+            "type": "string"
+          },
+          "video_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Title"
+          },
+          "views": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Views"
+          }
+        },
+        "required": [
+          "video_id",
+          "video_title",
+          "publish_time",
+          "author_id",
+          "author_name",
+          "product_ids",
+          "detail_status",
+          "evidence_id",
+          "rights_status",
+          "media_reuse_status",
+          "views",
+          "likes",
+          "comments",
+          "shares",
+          "product_impressions",
+          "product_clicks",
+          "sku_orders",
+          "items_sold",
+          "gmv",
+          "indirect_gmv",
+          "attributed_gmv",
+          "gpm",
+          "ctr",
+          "ctor",
+          "video_finish_rate",
+          "engagement_rate",
+          "rank",
+          "value"
+        ],
+        "title": "Ranking",
         "type": "object"
       },
       "RealSlot": {
@@ -7634,6 +8515,99 @@
           "requires_gate"
         ],
         "title": "SkillInfo",
+        "type": "object"
+      },
+      "SnapshotView": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "date_end": {
+            "format": "date",
+            "title": "Date End",
+            "type": "string"
+          },
+          "date_start": {
+            "format": "date",
+            "title": "Date Start",
+            "type": "string"
+          },
+          "detail_status_json": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Detail Status Json",
+            "type": "object"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "loaded_count": {
+            "title": "Loaded Count",
+            "type": "integer"
+          },
+          "market": {
+            "title": "Market",
+            "type": "string"
+          },
+          "raw_sha256": {
+            "title": "Raw Sha256",
+            "type": "string"
+          },
+          "shop_label": {
+            "title": "Shop Label",
+            "type": "string"
+          },
+          "summary_json": {
+            "additionalProperties": true,
+            "title": "Summary Json",
+            "type": "object"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "total_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Count"
+          }
+        },
+        "required": [
+          "id",
+          "shop_label",
+          "market",
+          "currency",
+          "timezone",
+          "date_start",
+          "date_end",
+          "raw_sha256",
+          "total_count",
+          "loaded_count",
+          "has_more",
+          "detail_status_json",
+          "summary_json",
+          "created_at"
+        ],
+        "title": "SnapshotView",
         "type": "object"
       },
       "SorftimeEstimate": {
@@ -11552,6 +12526,524 @@
         "summary": "Status",
         "tags": [
           "agent"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/analytics/tts/import": {
+      "post": {
+        "operationId": "import_snapshot_api_v1_projects__project_id__analytics_tts_import_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportSnapshot"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Import Snapshot",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/analytics/tts/snapshots": {
+      "get": {
+        "operationId": "snapshots_api_v1_projects__project_id__analytics_tts_snapshots_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SnapshotView"
+                  },
+                  "title": "Response Snapshots Api V1 Projects  Project Id  Analytics Tts Snapshots Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Snapshots",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/analytics/tts/snapshots/{snapshot_id}/boards": {
+      "get": {
+        "operationId": "boards_api_v1_projects__project_id__analytics_tts_snapshots__snapshot_id__boards_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9]{1,32}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "creator_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9]{1,32}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Creator Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "published_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Published From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "published_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Published To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_views",
+            "required": false,
+            "schema": {
+              "default": 3000,
+              "minimum": 0,
+              "title": "Min Views",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_clicks",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "minimum": 0,
+              "title": "Min Clicks",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "top",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Top",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Boards",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/analytics/tts/snapshots/{snapshot_id}/export-ids": {
+      "get": {
+        "operationId": "export_ids_api_v1_projects__project_id__analytics_tts_snapshots__snapshot_id__export_ids_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9]{1,32}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "creator_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9]{1,32}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Creator Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "published_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Published From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "published_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Published To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_views",
+            "required": false,
+            "schema": {
+              "default": 3000,
+              "minimum": 0,
+              "title": "Min Views",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_clicks",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "minimum": 0,
+              "title": "Min Clicks",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "top",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Top",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "video_ids",
+            "required": true,
+            "schema": {
+              "items": {
+                "pattern": "^[0-9]{1,32}$",
+                "type": "string"
+              },
+              "maxItems": 20,
+              "minItems": 1,
+              "title": "Video Ids",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export Ids",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/analytics/tts/snapshots/{snapshot_id}/promote": {
+      "post": {
+        "operationId": "promote_api_v1_projects__project_id__analytics_tts_snapshots__snapshot_id__promote_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Promote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "title": "Response Promote Api V1 Projects  Project Id  Analytics Tts Snapshots  Snapshot Id  Promote Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Promote",
+        "tags": [
+          "analytics"
         ]
       }
     },
