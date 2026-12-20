@@ -13,6 +13,7 @@ from pydantic import (
     model_validator,
 )
 
+Market = Literal["US", "MY", "PH", "VN", "TH", "ID", "GB", "JP"]
 SearchMode = Literal["title", "product", "shop", "brand", "creator", "tag"]
 Site = Annotated[str, StringConstraints(pattern=r"^(?:[A-Z]{2}|[0-9]{3})$")]
 Query = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
@@ -68,8 +69,8 @@ class DailyAutomationConfig(PoolPolicy):
     daily_image_quota: int = Field(default=0, ge=0, le=20)
     daily_budget_cap_cents: int = Field(default=500, ge=0, le=10**12)
     sorftime_mode: SearchMode = "title"
-    sorftime_queries: list[Query] = Field(default_factory=list, max_length=10)
-    sorftime_site: Literal["US", "MY", "PH", "VN", "TH", "ID", "GB", "JP"] = "US"
+    sorftime_queries: list[Query] = Field(default_factory=list, max_length=20)
+    sorftime_site: Market = "US"
     sorftime_pages: int = Field(default=1, ge=1, le=5)
     fallback_mode: Literal["existing_pool", "skip_research", "fail"] = "existing_pool"
 

@@ -23,6 +23,7 @@ def collect(
     policy: PoolPolicy,
 ):
     data = []
+    matches: dict[str, list[str]] = {}
     batch = uuid4().hex
     for query in checked_queries(mode, queries):
         for page in range(1, (1 if mode == "video_ids" else pages) + 1):
@@ -34,9 +35,16 @@ def collect(
             stamp = datetime.now(UTC).isoformat()
             for row in rows:
                 data.append(dict(row, observed_at=stamp))
+                terms = matches.setdefault(str(row.get("video_id")), [])
+                if query not in terms:
+                    terms.append(query)
     scored = normalize_and_score(data, day, policy)
     for row in scored:
         row.update(
-            source="sorftime", site=site, mode=mode, evidence_id=f"sf:{batch}:{row['video_id']}"
+            source="sorftime",
+            site=site,
+            mode=mode,
+            search_terms=matches[row["video_id"]],
+            evidence_id=f"sf:{batch}:{row['video_id']}",
         )
     return len(data), scored

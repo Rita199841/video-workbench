@@ -15,6 +15,9 @@ interface Media {
 
 export type Source = Media;
 export interface Plan extends Media {
+  device_key?: string | null;
+  channel_name?: string | null;
+  platform?: string | null;
   id: string;
   root_id: string;
   previous_id: string | null;
@@ -64,7 +67,24 @@ export interface Overview {
   batches: Batch[];
 }
 
-export interface Device { key: string; label: string; project: string; online: boolean | null }
+export interface Device {
+  key: string;
+  label: string;
+  project: string;
+  online: boolean | null;
+  account_handle?: string | null;
+  channel_name?: string | null;
+  platform?: string | null;
+}
+
+export interface BatchSchedule {
+  device_key: string;
+  output_version_ids: string[];
+  candidate_ids: string[];
+  product_url: string;
+  interval_minutes: number;
+  scheduled_at: string;
+}
 export interface Board {
   dates: string[];
   accounts: string[];
@@ -86,6 +106,10 @@ export function publishApi(projectId: string, call: Call) {
     board: (start: string, days: number, signal: AbortSignal) =>
       call<Board>(base+"/schedule?"+new URLSearchParams({start, days:String(days)}), {signal}),
     devices: (probe: boolean, signal?: AbortSignal) => call<Device[]>(base+"/devices?probe="+probe, {signal}),
+    schedule: (request_id: string, data: BatchSchedule) => call<Plan[]>("/publish/plans/batch", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...data, project_id: projectId, request_id }),
+    }),
     push: (key: string, device_key: string, plan_ids: string[]) =>
       post<Batch>("/draftpilot/push",key,{device_key,plan_ids}),
     published: (key: string, id: string, proof: Proof) =>

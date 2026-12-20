@@ -1,0 +1,52 @@
+.ps-page { min-width: 0; }
+.ps-page .v15-muted { font-size: 13px; }
+.pw-wizard { display: grid; gap: 16px; grid-template-columns: minmax(0,1fr); }
+.pw-steps, .pw-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.pw-steps button, .pw-devices button {
+  cursor: pointer; font: inherit; background: transparent; color: var(--vw-text-secondary);
+  border: 1px solid var(--vw-border-subtle); border-radius: 10px;
+}
+.pw-steps button {
+  display: flex; gap: 12px; align-items: center; justify-content: center; padding: 10px 0;
+  font-size: 14px; font-weight: 600;
+}
+.pw-steps button span {
+  display: inline-grid; border-radius: 50%; width: 24px; height: 24px; place-items: center;
+  font-weight: 700; background: var(--vw-bg-elevated); font-size: 12px;
+}
+.pw-steps button:disabled, .pw-devices button:disabled { cursor: not-allowed; color: var(--vw-text-muted); }
+.pw-steps button[aria-current], .pw-devices button[aria-pressed=true] {
+  background: var(--vw-brand-primary-soft); color: var(--vw-brand-highlight);
+  border-color: color-mix(in srgb,var(--vw-brand-primary) 55%,transparent);
+}
+.pw-steps button[aria-current] span { background: var(--vw-brand-primary); color: var(--vw-brand-on); }
+.pw-steps button:enabled:hover, .pw-devices button:enabled:hover { border-color: var(--vw-brand-primary); }
+.pw-list { max-height: 284px; overflow: auto; }
+.pw-row {
+  padding: 14px 12px; border-top: 1px solid var(--vw-border-subtle);
+  display: grid; align-items: center; gap: 18px; font-size: 13px;
+  grid-template-columns: minmax(200px,26%) minmax(0,1fr) auto; overflow-wrap: anywhere;
+}
+.pw-row[data-selected=true] { background: color-mix(in srgb,var(--vw-brand-primary) 6%,transparent); }
+.pw-row .ant-checkbox-wrapper { font-size: 13px; }
+.pw-row b, .pw-footer b, .pw-tags { color: var(--vw-brand-highlight); }
+.pw-title { display: grid; grid-template-columns: minmax(0,1fr); gap: 5px; }
+.pw-tags, .pw-option small { font-size: 12px; }
+.pw-option { white-space: normal; padding: 4px 0; }
+.pw-option small { display: block; color: var(--vw-text-secondary); }
+.pw-footer { border-top: 1px solid var(--vw-border-subtle); padding-top: 14px; font-size: 13px; }
+.pw-footer b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.pw-devices { display: grid; grid-template-columns: repeat(auto-fill,minmax(242px,1fr)); gap: 12px; }
+.pw-devices button { padding: 18px; text-align: left; display: grid; gap: 10px; overflow-wrap: anywhere; }
+.pw-devices button strong { font-size: 19px; color: var(--vw-text-primary); }
+.pw-fields { grid-template-columns: 252px 170px minmax(0,1fr); align-items: start; }
+.pw-fields label { display: grid; gap: 8px; font-size: 13px; }
+.pw-fields .ant-input-number { width: 100%; }
+.pw-preview time { font-variant-numeric: tabular-nums; }
+.pw-review { grid-template-columns: 175px minmax(0,1fr) auto auto; }
+.pw-history { max-height: 68vh; overflow-y: auto; }
+.pw-summary { font-size: 13px; color: var(--vw-text-secondary); }
+.pw-summary span { padding: 0 10px; border-left: 1px solid var(--vw-border-subtle); }
+.pw-summary b { color: var(--vw-text-primary); }
+.pw-fallback summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.pw-fallback > .wb-row { font-size: 13px; color: var(--vw-text-secondary); margin: 18px 0; }

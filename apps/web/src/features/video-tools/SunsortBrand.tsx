@@ -21,13 +21,13 @@ export function SunsortBrand({ className, compact = false }: SunsortBrandProps) 
     >
       <defs>
         <linearGradient id={silkId} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="402" y2="0">
-          <stop offset="0%" stopColor="var(--ss-ink, #ffffff)" stopOpacity="0.92" />
-          <stop offset="52%" stopColor="var(--ss-silk, #d8f5e6)" stopOpacity="1" />
-          <stop offset="100%" stopColor="var(--ss-ink, #ffffff)" stopOpacity="0.92" />
+          <stop offset="0%" stopColor="var(--vw-text-primary)" stopOpacity="0.92" />
+          <stop offset="52%" stopColor="var(--vw-brand-highlight)" stopOpacity="1" />
+          <stop offset="100%" stopColor="var(--vw-text-primary)" stopOpacity="0.92" />
         </linearGradient>
         <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="var(--ss-center, #ecfdf5)" stopOpacity="1" />
-          <stop offset="55%" stopColor="var(--ss-halo, #6ee7b7)" stopOpacity="0.9" />
+          <stop offset="0%" stopColor="var(--vw-brand-highlight)" stopOpacity="1" />
+          <stop offset="55%" stopColor="#10b981" stopOpacity="0.9" />
           <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
         </radialGradient>
       </defs>
@@ -36,15 +36,15 @@ export function SunsortBrand({ className, compact = false }: SunsortBrandProps) 
         <path d="M 72 12 L 72 32 C 72 39.5, 78 44, 86 44 C 94 44, 100 39.5, 100 32 L 100 12" />
         <path d="M 128 44 L 128 13 L 156 43 L 156 12" />
         <path d="M 210 18 C 210 14, 205 12, 198 12 C 190 12, 186 15.5, 186 20 C 186 25, 191 26.5, 198 28 C 205 29.5, 210 31, 210 36.5 C 210 41, 205 44, 197.5 44 C 190 44, 185.5 41, 185.5 37" />
-        <path d="M 240.5 24.5 A 16 16 0 0 1 271.5 24.5" stroke="var(--ss-orbit, #a7f3d0)" />
-        <path d="M 271.5 31.5 A 16 16 0 0 1 240.5 31.5" stroke="var(--ss-orbit, #a7f3d0)" />
+        <path d="M 240.5 24.5 A 16 16 0 0 1 271.5 24.5" stroke="var(--vw-brand-primary)" />
+        <path d="M 271.5 31.5 A 16 16 0 0 1 240.5 31.5" stroke="var(--vw-brand-primary)" />
         <path d="M 300 44 L 300 12 L 316 12 C 323 12, 327 16, 327 21.5 C 327 27, 323 30.5, 316 30.5 L 305 30.5" />
         <path d="M 315 30.5 L 328 44" />
         <path d="M 352 12 L 386 12" />
         <path d="M 369 18.5 L 369 44" />
       </g>
       <circle cx="256" cy="28" r="6.5" fill={`url(#${glowId})`} opacity={compact ? 0.95 : 0.55} />
-      <circle cx="256" cy="28" r={compact ? 3.5 : 2.2} fill="var(--ss-core, #d1fae5)" />
+      <circle cx="256" cy="28" r={compact ? 3.5 : 2.2} fill="var(--vw-brand-highlight)" />
     </svg>
   );
 }

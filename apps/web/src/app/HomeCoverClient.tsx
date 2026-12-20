@@ -195,14 +195,13 @@ function Intro({ onFinish }: { onFinish: () => void }) {
       const beamWidth = (54 + expandProgress * 220) * breathe;
 
       ctx.save();
-      ctx.globalCompositeOperation = "screen";
 
       const outerRadius = Math.max(160, beamHeight * 0.58) * (1 + expandProgress * 0.6);
       const outerGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, outerRadius);
-      outerGrad.addColorStop(0, `rgba(110, 231, 183, ${0.24 * intensity * breathe})`);
+      outerGrad.addColorStop(0, `rgba(16, 185, 129, ${0.24 * intensity * breathe})`);
       outerGrad.addColorStop(0.35, `rgba(52, 211, 153, ${0.12 * intensity * breathe})`);
       outerGrad.addColorStop(0.7, `rgba(16, 185, 129, ${0.04 * intensity})`);
-      outerGrad.addColorStop(1, "rgba(6, 11, 9, 0)");
+      outerGrad.addColorStop(1, "rgba(16, 185, 129, 0)");
       ctx.fillStyle = outerGrad;
       ctx.beginPath();
       ctx.arc(cx, cy, outerRadius, 0, Math.PI * 2);
@@ -212,8 +211,8 @@ function Intro({ onFinish }: { onFinish: () => void }) {
       ctx.translate(cx, cy);
       ctx.scale(1, beamHeight / 2 / beamWidth);
       const beamGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, beamWidth);
-      beamGrad.addColorStop(0, `rgba(220, 252, 238, ${0.46 * intensity * breathe})`);
-      beamGrad.addColorStop(0.28, `rgba(134, 239, 192, ${0.32 * intensity * breathe})`);
+      beamGrad.addColorStop(0, `rgba(5, 150, 105, ${0.46 * intensity * breathe})`);
+      beamGrad.addColorStop(0.28, `rgba(52, 211, 153, ${0.32 * intensity * breathe})`);
       beamGrad.addColorStop(0.62, `rgba(52, 211, 153, ${0.12 * intensity})`);
       beamGrad.addColorStop(1, "rgba(16, 185, 129, 0)");
       ctx.fillStyle = beamGrad;
@@ -224,7 +223,7 @@ function Intro({ onFinish }: { onFinish: () => void }) {
 
       const coreGrad = ctx.createLinearGradient(cx, cy - beamHeight * 0.36, cx, cy + beamHeight * 0.36);
       coreGrad.addColorStop(0, "rgba(209, 250, 229, 0)");
-      coreGrad.addColorStop(0.5, `rgba(224, 253, 240, ${0.36 * intensity * breathe})`);
+      coreGrad.addColorStop(0.5, `rgba(4, 120, 87, ${0.36 * intensity * breathe})`);
       coreGrad.addColorStop(1, "rgba(209, 250, 229, 0)");
       ctx.strokeStyle = coreGrad;
       ctx.lineWidth = (2.4 + expandProgress * 10) * breathe;
@@ -243,7 +242,6 @@ function Intro({ onFinish }: { onFinish: () => void }) {
       const maxR = Math.hypot(width, height) * 0.62;
 
       ctx.save();
-      ctx.globalCompositeOperation = "screen";
 
       for (const rp of ripplesRef.current) {
         const localP = Math.max(0, Math.min(1, (progress - rp.delay) / (1 - rp.delay)));
@@ -263,8 +261,8 @@ function Intro({ onFinish }: { onFinish: () => void }) {
           radius + ringWidth * 0.35,
         );
         grad.addColorStop(0, "rgba(52, 211, 153, 0)");
-        grad.addColorStop(0.55, `rgba(134, 239, 192, ${alpha * 0.45})`);
-        grad.addColorStop(0.78, `rgba(167, 243, 208, ${alpha})`);
+        grad.addColorStop(0.55, `rgba(52, 211, 153, ${alpha * 0.45})`);
+        grad.addColorStop(0.78, `rgba(5, 150, 105, ${alpha})`);
         grad.addColorStop(1, "rgba(16, 185, 129, 0)");
 
         ctx.fillStyle = grad;
@@ -285,7 +283,6 @@ function Intro({ onFinish }: { onFinish: () => void }) {
       const particles = particlesRef.current;
 
       ctx.save();
-      ctx.globalCompositeOperation = "screen";
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
@@ -312,8 +309,8 @@ function Intro({ onFinish }: { onFinish: () => void }) {
         const r = p.size * (1.2 - 0.35 * eased);
         const color =
           p.hueShift < 0.5
-            ? `rgba(167, 243, 208, ${alpha})`
-            : `rgba(110, 231, 183, ${alpha})`;
+            ? `rgba(5, 150, 105, ${alpha})`
+            : `rgba(16, 185, 129, ${alpha})`;
 
         const glowR = r * 4.2;
         const g = ctx.createRadialGradient(x, y, 0, x, y, glowR);

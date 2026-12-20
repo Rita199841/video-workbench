@@ -104,6 +104,8 @@ def items(
     sort_by: hotspots.Sort = "gmv",
     category: str | None = None,
     creator: str | None = None,
+    exact_creator: bool = False,
+    creator_id: Annotated[str, Query(pattern=r"^[0-9]{1,32}$")] | None = None,
     source_channel: hotspots.Channel | None = None,
     asset_version_id: UUID | None = None,
 ) -> list[ItemView]:
@@ -115,7 +117,17 @@ def items(
     rows = db.scalars(query.order_by(ResearchItem.created_at.desc(), ResearchItem.id))
     results = [
         view(row)
-        for row, _ in hotspots.page(rows, sort_by, category, creator, source_channel, offset, limit)
+        for row, _ in hotspots.page(
+            rows,
+            sort_by,
+            category,
+            creator,
+            source_channel,
+            offset,
+            limit,
+            exact_creator=exact_creator,
+            creator_id=creator_id,
+        )
     ]
     hotspots.recommendations(db, member.project_id, results)
     return results

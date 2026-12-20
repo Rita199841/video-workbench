@@ -102,14 +102,14 @@
 .wb-signin { width:min(870px,100%); display:grid; grid-template-columns:1fr 1fr; background:var(--vw-bg-surface); border:1px solid var(--vw-border-subtle);
   box-shadow:0 30px 100px var(--vw-shadow); border-radius:24px; overflow:hidden; }
 .wb-cover { display:flex; flex-direction:column; justify-content:space-between; padding:42px; position:relative;
-  background:radial-gradient(ellipse at 45% 40%,var(--vw-art-top),var(--vw-art-mid) 52%,var(--vw-art-low)); }
-.wb-cover h1 { font-size:27px; font-weight:640; }
-.wb-cover p { color:var(--vw-white); margin-top:8px !important; }
+  background:linear-gradient(145deg,var(--vw-art-mid),var(--vw-art-top) 78%); }
+.wb-cover h1 { color:var(--vw-text-primary); font-size:27px; font-weight:640; }
+.wb-cover p { color:var(--vw-text-secondary); margin-top:8px !important; }
 .wb-film { display:flex; gap:12px; transform:perspective(400px) rotateY(-23deg) rotateZ(-12deg); margin:20px 0; }
 .wb-film span { flex:1; height:140px; border-radius:12px; box-shadow:0 12px 36px var(--vw-shadow),inset 0 0 0 1px var(--vw-art-ring);
   background:linear-gradient(140deg,var(--vw-art-top),var(--vw-art-mid) 52%,var(--vw-art-low)); }
 .wb-film span:nth-child(2) { background:linear-gradient(155deg,var(--vw-art-top),var(--vw-art-mid) 50%,var(--vw-art-low)); display:grid; place-items:center; }
-.wb-film span:nth-child(2)::before { content:""; width:24px; height:30px; background:var(--vw-white); clip-path:polygon(0 0,100% 50%,0 100%); }
+.wb-film span:nth-child(2)::before { content:""; width:24px; height:30px; background:var(--vw-brand-primary); clip-path:polygon(0 0,100% 50%,0 100%); }
 .wb-film span:last-child { background:linear-gradient(140deg,var(--vw-art-top),var(--vw-art-mid) 55%,var(--vw-art-low)); }
 .wb-login-form { padding:58px 48px; }
 .wb-login-form h2 { margin:30px 0 6px; font-size:24px; }
@@ -146,6 +146,4 @@
 .wb-goal, .wb-steps li > div { min-width:0; }
 .wb-stats dd { font-variant-numeric:tabular-nums; }
 .wb-panel { box-shadow: 0 2px 4px color-mix(in srgb,var(--vw-shadow) 16%,transparent); }
-.wb-cover { color:var(--vw-white); }
-.wb-cover .wb-logo { color:var(--vw-white) !important; }
 .wb-body .wb-link.primary:hover { background:var(--vw-brand-highlight); color:var(--vw-brand-on); }

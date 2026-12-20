@@ -1,7 +1,7 @@
 import type { Role } from "../video-tools/types";
 
 export const sites = ["US","MY","PH","VN","TH","ID","GB","JP"];
-export const fallbacks = {existing_pool:"沿用现有爆款池",skip_research:"跳过采集",fail:"停止 B 线采集"};
+export const fallbacks = {existing_pool:"沿用现有爆款池",skip_research:"跳过采集",fail:"停止采集"};
 export const batchStates: Record<string,string> = {
   queued:"排队中", running:"备料中", ready_for_review:"备料完成", degraded_ready:"降级完成", skipped:"已跳过", failed:"失败",
 };
@@ -68,8 +68,8 @@ export function ruleError(r: DailyRules) {
   if(!whole(r.daily_budget_cap_cents,0,1e12))return "预算上限须为非负整数分";
   if(!whole(r.sorftime_pages,1,5)||!sites.includes(r.sorftime_site)||!Object.hasOwn(fallbacks,r.fallback_mode))
     return "请检查站点、页数和降级策略";
-  if(r.sorftime_queries.length>10||r.sorftime_queries.some(s=>!s.trim()||[...s.trim()].length>100||/:\/\/|^\/\/|[\x00-\x1f]/.test(s.trim())))
-    return "最多 10 个关键词，每个 1 至 100 字，不可填写网址";
+  if(r.sorftime_queries.length>20||r.sorftime_queries.some(s=>!s.trim()||[...s.trim()].length>100||/:\/\/|^\/\/|[\x00-\x1f]/.test(s.trim())))
+    return "最多 20 个关键词，每个 1 至 100 字，不可填写网址";
   if(r.sorftime_mode==="product" && r.sorftime_queries.some(q=>!/^[0-9]{1,32}$/.test(q.trim())))
     return "商品 ID 必须是完整数字，禁止科学计数法";
   if(!whole(r.published_within_days??30,1,365)||!whole(r.min_views??3000,0,1e15)||
@@ -91,7 +91,7 @@ export function mixSummary(data:Morning) {
 }
 
 export function mixLink(projectId:string,row:PendingMix) {
-  return "/tools/local-mix?"+new URLSearchParams({projectId, refAssetId:row.ref_asset_id, mixId:row.mix_id});
+  return "/studio?tab=mix&"+new URLSearchParams({projectId, refAssetId:row.ref_asset_id, mixId:row.mix_id});
 }
 
 export function morningView(data:Morning) {

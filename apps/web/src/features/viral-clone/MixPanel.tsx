@@ -7,7 +7,7 @@ import { authorizedAssets, canEdit } from "../video-tools/host-adapter";
 import type { DecodeRun, LiveSession, Mix, MixPage, MixRequest, MixSheet } from "../video-tools/live-host";
 import type { Asset } from "../video-tools/types";
 import { useVideoTools } from "../video-tools/VideoToolsProvider";
-import { MixReview, mixStatus, requiresFix } from "./MixReview";
+import { MixReview, mixStatus, requiresFix, hasMixAudio } from "./MixReview";
 import "./mix-panel.css";
 
 const fps = 30;
@@ -157,7 +157,7 @@ function Editor({ session, run, library, page, saved, onDirty, cancel, revision 
       {selected && <Player key={selected.versionId + (focus < 0 ? "-audio" : "")} session={session}
         source={{ asset: selected }} cue={cue} muted={focus >= 0} />}
       <p className="vt-muted">{selected ? describe(selected) : "请选择可用素材"}</p>
-      <div className="vt-box dark">
+      <div className="vt-box inset">
         <strong>{project.name} · {run.segments.length} 段 · {frames} 帧</strong>
         <p>9:16 · 分辨率按混剪配置 · 30 fps · {(frames / fps).toFixed(2)} 秒</p>
         <p className="vt-muted">回看原素材以核对入点。混剪时按段长截取，短片最低降至 0.75 倍速。</p>
@@ -177,7 +177,7 @@ function Editor({ session, run, library, page, saved, onDirty, cancel, revision 
           if (!target(row.slot)) return null;
           const shot = shots[i], s = run.segments[i];
           const choices = [...library.values()].filter(a => row.candidates.includes(a.versionId));
-          return <section key={row.slot} className={"vt-box " + (focus === i ? "accent" : "dark")}>
+          return <section key={row.slot} className={"vt-box " + (focus === i ? "accent" : "inset")}>
             <div className="vt-row">
               <strong>{s.slot} · {s.role} · {s.start_ms / 1000}–{s.end_ms / 1000}s · {row.frames} 帧</strong>
               <Tag color={s.substitute ? "orange" : "processing"}>{s.substitute ?
@@ -202,7 +202,7 @@ function Editor({ session, run, library, page, saved, onDirty, cancel, revision 
               "无足够时长的可用素材，请返回归因重新预检。" : "入点范围 0–" + limits[i] + " 毫秒"}</small>
           </section>;
         })}
-        <section className={"vt-box " + (focus < 0 ? "accent" : "dark")}>
+        <section className={"vt-box " + (focus < 0 ? "accent" : "inset")}>
           <strong>成片音轨</strong>
           <Select aria-label="成片音轨" disabled={busy} value={audio} onChange={v => {
             changed(); setAudio(v); setRights(""); setFocus(v ? -1 : 0);
@@ -241,7 +241,7 @@ function Preview({ session, run, library, mix, reviewFirst, historical, canRevis
     player.current = video;
     setLoaded(Boolean(video && !video.error && video.readyState >= 2));
     if (!video || video.error) setPlayed(false);
-    else if (!video.paused && ((!mix.audio_version_id && !mix.generated_bed) || (!video.muted && video.volume > 0))) setPlayed(true);
+    else if (!video.paused && (!hasMixAudio(mix) || (!video.muted && video.volume > 0))) setPlayed(true);
   }
   const [cue, setCue] = useState({ ms: 0 });
   const ready = mix.status === "waiting_review";
@@ -257,7 +257,7 @@ function Preview({ session, run, library, mix, reviewFirst, historical, canRevis
           const segment = run.segments[i];
           const frame = mix.shots.slice(0, i).reduce((sum, s) => sum + s.frames, 0);
           const asset = library.get(shot.asset_version_id);
-          return <div key={shot.slot} className="vt-box dark">
+          return <div key={shot.slot} className="vt-box inset">
             <div className="vt-row">
               <strong>{shot.slot} · {segment?.role} · {shot.category_code}{segment?.substitute && "（替代）"}</strong>
               <span>计划 {shot.frames} 帧 · 实测 {mix.actual_frames[i] ?? "—"} 帧</span>
@@ -271,8 +271,8 @@ function Preview({ session, run, library, mix, reviewFirst, historical, canRevis
             </div>
           </div>;
         })}
-        <div className="vt-box dark">
-          <strong>{mix.generated_bed ? "本地 UGC 配乐" : mix.audio_version_id ? "授权原声 · " + (audio ? describe(audio) : mix.audio_version_id) : "静音审核片"}</strong>
+        <div className="vt-box inset">
+          <strong>{mix.generated_bed ? "自动底噪" : mix.audio_version_id ? "授权原声 · " + (audio ? describe(audio) : mix.audio_version_id) : hasMixAudio(mix) ? "参考片原声" : "静音审核片"}</strong>
           {mix.audio_rights && <p>{mix.audio_rights}</p>}
         </div>
       </div>
@@ -289,7 +289,7 @@ function Preview({ session, run, library, mix, reviewFirst, historical, canRevis
         <div className="vt-mix-player" role="status">
           <Spin /><p>渲染期间可离开，重新打开此预检即可查看结果。</p>
         </div>}
-      <p>{(mix.frame_count / fps).toFixed(2)} 秒 · {mix.frame_count} 帧 · {mix.generated_bed ? "本地 UGC 配乐" : mix.audio_version_id ? "有声" : "静音"}</p>
+      <p>{(mix.frame_count / fps).toFixed(2)} 秒 · {mix.frame_count} 帧 · {mix.generated_bed ? "自动底噪" : hasMixAudio(mix) ? "有声" : "静音"}</p>
       <small className="vt-muted">{new Date(mix.created_at).toLocaleString("zh-CN")}
         {mix.output_version_id && " · 成片 " + mix.output_version_id.slice(0, 8)}</small>
     </aside>
@@ -304,7 +304,7 @@ interface Props {
   session: LiveSession;
   run: DecodeRun;
   historical: boolean;
-  previous: () => void;
+  previous?: () => void;
   back: () => void;
   close: () => void;
 }
@@ -384,15 +384,15 @@ export function MixPanel({ session, initialMixId, run, back, close, historical, 
     setReload(n => n + 1);
   }
 
-  return <Modal open centered width={1060} title="A 线 · 本地素材混剪" footer={null}
+  return <Modal open centered width={1060} title="混剪审核" footer={null}
     mask={{ closable: false }} closable={!busy} keyboard={!busy} onCancel={() => leave(close)}>
     <div className="vt-drawer vt-mix vt-stack">
       <div className="vt-row">
         <div className="vt-inline">
-          <Button disabled={busy} onClick={() => leave(back)}>{historical ? "返回最新预检" : "返回归因"}</Button>
+          <Button disabled={busy} onClick={() => leave(back)}>返回预检</Button>
           <span className="vt-muted">预检 v{run.version}{historical && " · 只读"}</span>
           {page?.selected_version && <Tag color="green">已选 v{page.selected_version}</Tag>}
-          {run.previous_a_run_id && <Button disabled={busy} onClick={() => leave(previous)}>更早的预检</Button>}
+          {previous && run.previous_a_run_id && <Button disabled={busy} onClick={() => leave(previous)}>更早的预检</Button>}
         </div>
         <div className="vt-inline">
           {page && current && !editing && <>
@@ -401,7 +401,7 @@ export function MixPanel({ session, initialMixId, run, back, close, historical, 
                 (m.output_version_id && m.output_version_id === page.selected_output_version_id ? "已选定" : mixStatus(m)) }))} />
             {!!offset && <Button onClick={() => leave(() => refresh(offset - pageSize))}>较新</Button>}
             {page.has_more && <Button onClick={() => leave(() => refresh(offset + pageSize))}>更早</Button>}
-            {allowed && !offset && <Button disabled={busy} onClick={() => leave(() => setDraft(true))}>制作新版本</Button>}
+            {allowed && !offset && !initialMixId && <Button disabled={busy} onClick={() => leave(() => setDraft(true))}>制作新版本</Button>}
           </>}
           <Button disabled={busy} onClick={() => leave(() => refresh(0))}>刷新最新</Button>
         </div>

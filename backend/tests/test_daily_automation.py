@@ -92,7 +92,7 @@ def test_scoring_and_mcp(monkeypatch):
         {"sorftime_queries": ["https://localhost/"]},
         {"daily_image_quota": 21},
         {"sorftime_pages": 0},
-        {"sorftime_queries": ["a"] * 11},
+        {"sorftime_queries": ["a"] * 21},
         {"credential": "forbidden"},
         {"sorftime_site": "XX"},
     ],

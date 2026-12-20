@@ -1,3 +1,5 @@
+import { localInput, schedule, secureLink, timeLabel } from "./schedule";
+export { timeLabel } from "./schedule";
 import { Alert, Checkbox, Input, Modal, Select, Spin } from "antd";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Plan, PublishApi, Source } from "./api";
@@ -30,26 +32,6 @@ export function Dialog({ title, ok, ready, children, save, busy, error, cancel, 
       {error && <Alert type="error" showIcon title={error} />}
     </div>
   </Modal>;
-}
-
-function localInput(date:Date) {
-  return new Date(date.getTime()+8*3600_000).toISOString().slice(0,16);
-}
-
-export function timeLabel(value:string) {
-  return localInput(new Date(value)).replace("T"," ")+" 北京时间";
-}
-
-function schedule(value:string) {
-  const result=value+":00+08:00";
-  const date=new Date(result);
-  return Number.isFinite(date.getTime()) && localInput(date)===value && date.getTime()>Date.now() ? result : "";
-}
-
-function secureLink(link: string) {
-  if (!/^https:\/\//i.test(link) || /[\\\s]/.test(link) || !URL.canParse(link)) return false;
-  const url = new URL(link);
-  return !url.username && !url.password && !url.port;
 }
 
 interface EditProps extends DialogProps {
@@ -176,7 +158,7 @@ export function ConfirmPlan({ plan, product, readOnly, ...props }: DialogProps &
           onLoadedData={() => setPlayable(true)} onError={() => setIssue("当前浏览器无法播放，暂不能确认。")} /> :
           !issue && <Spin />}
       </div>
-      <div className="vt-box dark">
+      <div className="vt-box inset">
         <span className="vt-muted">{plan.label} · {product}</span>
         <b>{plan.account} · {timeLabel(plan.scheduled_at)}</b>
         <strong className="pub-copy">{plan.title}</strong>

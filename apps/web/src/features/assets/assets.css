@@ -1,0 +1,114 @@
+.al-page .v15-head { justify-content: flex-start; gap: 24px; }
+.al-toolbar, .al-actions, .al-check, .al-metadata { display: flex; gap: 10px; align-items: center; }
+.al-toolbar { flex-wrap: wrap; }
+.al-actions { justify-content: flex-end; }
+.al-filters, .al-fields, .al-field, .al-caption, .al-script { display: flex; flex-direction: column; gap: 14px; }
+.al-filters .al-toolbar + .al-toolbar { border-top: 1px solid var(--vw-border-subtle); padding-top: 12px; }
+.al-label { min-width: 86px; color: var(--vw-text-secondary); font-size: 13px; font-weight: 550; }
+.al-toolbar .al-product { width: 274px; }
+.al-toolbar .al-source { width: 190px; }
+.al-toolbar .al-search { width: 216px; }
+.al-grow { flex: 1; min-width: 0; }
+.al-chips { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; }
+.al-chips button, .al-badge {
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 8px;
+  padding: 5px 11px;
+  color: var(--vw-text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+}
+.al-chips button span { font-size: 12px; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.al-chips button:hover { background: var(--vw-bg-hover); }
+.al-badge, .al-chips button[aria-pressed="true"] {
+  background: var(--vw-brand-primary-soft);
+  border-color: var(--vw-border-active);
+  color: var(--vw-brand-highlight);
+}
+.al-badge { font-size: 12px; padding: 2px 8px; cursor: default; }
+
+.al-grid, .al-scripts, .al-pair { display: grid; gap: 16px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.al-scripts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  grid-auto-rows: max-content;
+}
+.al-scripts .al-script { min-width: 0; overflow: clip; }
+.al-pair { gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.al-media-card {
+  border: 1px solid var(--vw-border-subtle);
+  border-radius: 14px;
+  background: var(--vw-bg-surface);
+  min-width: 0;
+  overflow: hidden;
+}
+.al-media-card:hover, .al-media-card:focus-within { border-color: var(--vw-border-active); }
+.al-preview {
+  display: grid;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.95;
+  padding: 0;
+  border: 0;
+  place-items: center;
+  background: var(--vw-stage);
+  color: var(--vw-text-primary);
+  cursor: pointer;
+  overflow: hidden;
+}
+.al-preview video { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+.al-play, .al-duration {
+  background: color-mix(in srgb, var(--vw-bg-sidebar) 88%, transparent);
+  color: var(--vw-text-primary);
+  border-radius: 6px;
+  position: absolute;
+}
+.al-play {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--vw-border-strong);
+}
+.al-preview:hover .al-play { background: var(--vw-brand-primary); color: var(--vw-brand-on); }
+.al-duration { right: 9px; bottom: 9px; padding: 2px 7px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.al-player { width: 100%; max-height: 70dvh; background: var(--vw-stage); display: block; border-radius: 10px; }
+.al-caption { padding: 12px 14px 14px; gap: 8px; }
+.al-caption strong, .al-script strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+.al-metadata { color: var(--vw-text-muted); font-size: 12px; flex-wrap: wrap; }
+.al-ref { color: var(--vw-brand-violet); }
+.al-editable { color: var(--vw-brand-highlight); }
+.al-similar { color: var(--vw-status-warning); margin-left: auto; }
+.al-fields { margin-block: 16px; gap: 18px; }
+.al-field { gap: 7px; min-width: 0; }
+.al-field input[type="file"] { color: var(--vw-text-secondary); font-size: 13px; }
+.al-field input[type="file"]::file-selector-button {
+  padding: 7px 13px;
+  border: 1px solid var(--vw-border-strong);
+  color: var(--vw-text-primary);
+  margin-right: 10px;
+  border-radius: 8px;
+  background: var(--vw-bg-surface);
+  cursor: pointer;
+}
+.al-check input { accent-color: var(--vw-brand-primary); }
+.al-sample { background: var(--vw-bg-inset); padding: 8px; font-size: 13px; border-radius: 8px; }
+.al-page .al-script p {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  line-height: 1.65;
+  block-size: 3lh;
+  flex: none;
+  color: var(--vw-text-secondary);
+}
+.al-script .al-actions { margin-top: auto; }
+.al-shot { border-block-start: 1px solid var(--vw-border-subtle); padding-block: 14px; overflow-wrap: anywhere; }
+.al-shot p { margin: 6px 0 0; }
+.al-shot strong { color: var(--vw-brand-highlight); }
+.al-title-panel .vt-titles { max-height: none; overflow: visible; padding: 0; }

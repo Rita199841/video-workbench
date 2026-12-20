@@ -1,0 +1,82 @@
+.tts-controls { flex-wrap: wrap; }
+.tts-controls .ant-select { width: 348px; }
+.tts-market {
+  color: var(--vw-brand-highlight); background: var(--vw-brand-primary-soft);
+  border-radius: 6px; padding: 3px 8px; font-size: 12px; font-weight: 600; letter-spacing: .025em;
+}
+.tts-overview .ant-segmented { background: var(--vw-bg-elevated); padding: 3px; }
+.tts-overview .ant-segmented-item-label { padding-inline: 12px; }
+.tts-overview .ant-segmented-item-selected { color: var(--vw-brand-highlight); font-weight: 600; }
+.v15-dashboard .tts-overview .v15-metrics {
+  grid-template-columns: 1fr 1fr 1fr 1.24fr;
+}
+.tts-overview .v15-metrics > div {
+  min-width: 0; gap: 7px; padding: 17px 18px; background: var(--vw-bg-inset);
+}
+.tts-overview .v15-metrics > div:first-child {
+  background: linear-gradient(115deg, var(--vw-brand-primary-soft), var(--vw-bg-inset));
+}
+.tts-overview .v15-metrics b { overflow-wrap: anywhere; }
+.tts-overview .v15-metrics small { font-size: 12px; color: var(--vw-text-secondary); }
+.tts-overview .v15-metrics strong { font-weight: 600; margin-left: 4px; color: var(--vw-text-primary); overflow-wrap: anywhere; }
+.tts-overview .v15-metrics strong:not(:last-child) { margin-right: 16px; }
+.tts-info {
+  margin-left: 7px; padding: 0; width: 16px; height: 16px; background: transparent;
+  color: inherit; border: 1px solid var(--vw-border-strong); border-radius: 50%;
+  font-size: 11px; line-height: 14px; vertical-align: 1px; cursor: help;
+}
+
+.tts-table { max-height: 288px; overflow: auto; scrollbar-width: thin; margin-block: -6px; }
+.tts-table table {
+  width: 100%; min-width: 860px; table-layout: fixed; border-collapse: separate; border-spacing: 0;
+  text-align: right; font-size: 14px;
+}
+.tts-table :is(th, td) { padding-inline: 12px; text-align: inherit; }
+.tts-table thead th {
+  position: sticky; top: 0; z-index: 1; color: var(--vw-text-secondary);
+  font-size: 13px; font-weight: 500; background: var(--vw-bg-inset); height: 38px;
+}
+.tts-table thead th:first-child { width: 22%; border-radius: 8px 0 0 8px; }
+.tts-table thead th:last-child { border-radius: 0 8px 8px 0; }
+.tts-table .tts-category thead th:nth-child(3) { width: 23%; }
+.tts-table .tts-creator thead th:last-child { width: 19%; }
+.tts-table .tts-creator thead th:nth-child(3) { width: 15%; }
+.tts-table th:first-child { text-align: left; }
+.tts-table tr { position: relative; }
+.tts-table tbody :is(td, th) { border-bottom: 1px solid var(--vw-border-subtle); height: 50px; }
+.tts-table tbody th { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-weight: 550; }
+.tts-table tbody td { overflow-wrap: anywhere; }
+.tts-table tbody th i {
+  display: inline-block; min-width: 30px; font: inherit; font-size: 12px;
+  color: var(--vw-text-muted); padding-right: 8px;
+}
+.tts-table tbody strong { font-weight: 620; }
+.tts-table tbody tr:is(:hover, :focus-within) { background: var(--vw-bg-hover); }
+.tts-category tbody a { color: var(--vw-text-primary); }
+.tts-category tbody a::after { content: ""; position: absolute; inset: 0; }
+.tts-category tbody tr:hover a { color: var(--vw-brand-highlight); text-decoration: underline; }
+.tts-share { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.tts-share span { flex: 1; height: 6px; border-radius: 5px; background: var(--vw-bg-hover); }
+.tts-share i { display: block; height: 100%; border-radius: inherit; background: var(--vw-brand-primary); }
+.tts-share strong { min-width: 82px; max-width: 96%; }
+.tts-actions { display: flex; gap: 14px; justify-content: flex-end; align-items: center; white-space: nowrap; }
+.tts-actions .ant-btn:not(:disabled) { color: var(--vw-brand-highlight); }
+.tts-actions .ant-btn:disabled { color: var(--vw-text-muted); }
+.tts-actions a { font-size: 13px; }
+
+.tts-boards { --rule: 1px solid var(--vw-border-subtle); }
+.tts-boards > .ta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tts-boards .ta-grid h2 { margin: 0; font-size: 16px; font-weight: 630; }
+.tts-boards .ta-grid header small { color: var(--vw-text-secondary); font-size: 12px; }
+.tts-boards .ta-entry > div { min-width: 0; }
+.tts-boards > .ta-grid .ta-rows { max-height: 129px; }
+.tts-boards > .ta-grid .ta-entry:not(.ta-label) { height: 43px; }
+.tts-boards > .v15-head { margin-top: 12px; }
+.tts-boards > .ta-page.wb-body { width: 100%; padding-block: 16px 0; }
+.tts-creator tbody small {
+  display: block; margin-left: 30px; overflow: hidden; text-overflow: ellipsis;
+  color: var(--vw-text-muted); font-size: 11px; font-weight: 400; line-height: 15px;
+}
+.tts-option { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; }
+.tts-option span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tts-option small { flex-shrink: 0; color: var(--vw-text-secondary); font-size: 11px; }

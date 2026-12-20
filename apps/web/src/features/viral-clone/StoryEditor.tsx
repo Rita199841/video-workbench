@@ -7,8 +7,6 @@ import type {
   AnalysisReport, LiveSession, StoryRun, StoryShot, StoryVersion,
 } from "../video-tools/live-host";
 import type { Asset } from "../video-tools/types";
-import { CutEditor } from "./CutEditor";
-import { HypitRender } from "./HypitRender";
 
 const copyFields = {
   purpose: "镜头目的", visual: "画面与动作", voiceover: "原创口播", subtitle: "原创字幕", acceptance_notes: "验收条件",
@@ -141,7 +139,6 @@ export function StoryEditor({
     </div>
     {versionError && <Alert type="warning" title={versionError} />}
     <div className="vt-analysis-fields">
-      {locked && current && <HypitRender key={version.id} session={session} story={run} script={version} />}
       <details className="vt-story-details">
         <summary>{summary}</summary>
         <p>卖点　{run.brief.claims.join(" · ")}</p>
@@ -151,8 +148,6 @@ export function StoryEditor({
         <b>v{version.version} 待处理 · {version.issues.length} 项</b>
         {version.issues.map((issue, i) => <p key={i}>{issue}</p>)}
       </div>}
-      {writable && shots.length>1 && <CutEditor key={version.id+":"+shots.length}
-        shots={shots} disabled={disabled} edit={edit} locate={locate}/>}
       <nav aria-label="原创分镜列表" ref={strip}>
         {shots.map((s, i) => {
           const start = cursor;

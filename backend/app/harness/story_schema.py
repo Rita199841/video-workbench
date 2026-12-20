@@ -163,7 +163,7 @@ def review(plan: Plan, brief: dict, reports: list[dict], pool: list[dict]) -> li
         for i, part in enumerate(parts):
             if not part or len(part) >= 4:
                 continue
-            for following in parts[i + 1:]:
+            for following in parts[i + 1 :]:
                 part += following
                 if len(part) > 4:
                     break

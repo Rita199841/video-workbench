@@ -545,7 +545,7 @@ function fromToken(origin: string, username: string, access_token: string) {
   };
 
   return {
-    host, summary, username,
+    host, summary, username, call,
     agent: (id: string) => agentApi(id, call),
     analytics: (id: string) => analyticsApi(id, call),
     workbench: (id: string) => workbenchApi(id, call),

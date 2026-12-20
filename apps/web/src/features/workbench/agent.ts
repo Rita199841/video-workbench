@@ -5,7 +5,7 @@ export const tools: Record<string,string> = {
   get_project_overview:"项目概览", list_editable_assets:"可剪辑素材", list_viral_pool:"爆款参考池",
   list_active_runs:"活跃编排单", get_schedule_summary:"七日排期", search_project_memories:"项目记忆",
 };
-export const prompts = ["查看项目全景","用爆款池建 B 线任务","检查未来排期空档","记住一条项目偏好"];
+export const prompts = ["查看项目全景","用热点视频创建复刻任务","检查未来排期空档","记住一条项目偏好"];
 export type Brain = "local" | "swanyo";
 export type MemoryInput = { category:keyof typeof categories; title:string; content:string; pinned?:boolean };
 export interface Memory extends MemoryInput {

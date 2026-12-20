@@ -5,7 +5,7 @@ import Link from "next/link";
 import { projectUrl } from "../workbench/api";
 import type { LiveSession } from "../video-tools/live-host";
 import type { Project } from "../video-tools/types";
-import { familyOptions, type Candidate, type GenerationReport, type Kind, type Library } from "./api";
+import { assetLabel, familyOptions, type Candidate, type GenerationReport, type Kind, type Library } from "./api";
 import { CandidateCard, History, Patterns, PointEvidence, Tags } from "./Catalog";
 import { GenerationDialog, GenerationResults, outputLabel, type CreateMode } from "./Generation";
 import { RewriteDialog } from "./RewriteDialog";
@@ -32,7 +32,7 @@ export function TitleLibrary(props: Props) {
   </>;
 }
 
-export function TitleWorkspace({ session, project, outputId, close, execute }: Props & { close: () => void }) {
+export function TitleWorkspace({ session, project, outputId, close, execute, inline }: Props & { close?: () => void; inline?: boolean }) {
   const api = useMemo(() => session.titles(project.id), [session, project.id]);
   const { message } = App.useApp();
   const [data, setData] = useState<Library>();
@@ -52,12 +52,15 @@ export function TitleWorkspace({ session, project, outputId, close, execute }: P
     api.load(controller.signal).then(result => {
       if (controller.signal.aborted) return;
       setData(result);
-      if (!outputId && result.outputs.length === 1) setOutput(prev => prev ?? result.outputs[0].output_version_id);
+      if (!outputId && (inline || result.outputs.length === 1)) {
+        const first = result.outputs.find(row => !row.historical) ?? result.outputs[0];
+        setOutput(prev => prev ?? first?.output_version_id);
+      }
     }).catch(e => {
       if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "标题库加载失败。");
     });
     return () => controller.abort();
-  }, [api, outputId, refresh]);
+  }, [api, outputId, inline, refresh]);
 
   const current = data?.outputs.find(row => row.output_version_id === output);
   const writable = canEdit(project.role) && !current?.historical;
@@ -111,9 +114,7 @@ export function TitleWorkspace({ session, project, outputId, close, execute }: P
     return "";
   }
 
-  return <Modal open centered width={980} title={"标题库 · " + project.name} footer={null}
-    closable={!busy} mask={{ closable: !busy && !action }} keyboard={!busy && !action} onCancel={close}>
-    <div className="vt-drawer vt-stack vt-titles">
+  const content = <div className="vt-drawer vt-stack vt-titles">
       <div className="vt-row">
         <div className="vt-inline">
           <span className="vt-pill">{project.product}</span>
@@ -138,9 +139,9 @@ export function TitleWorkspace({ session, project, outputId, close, execute }: P
             onChange={view} />
           {current && <span className="vt-muted">本版 {active.length} 个候选 · {current.historical ? (selected ? "历史选定" : "历史交付") : (selected ? "已选定标题" : "待选定")}</span>}
           {selected && writable && <Link className="wb-link" href={projectUrl("/publish",project.id)+"&candidateId="+encodeURIComponent(selected.id)}
-            aria-disabled={busy} onClick={event=>{if (busy) event.preventDefault(); else close();}}>用此标题建计划</Link>}
-        </div> : <p className="vt-muted">先在 A 线混剪或 B 线复刻完成审核并选定成片。现在可整理项目参考、句式与标签。</p>}
-        {current?.historical && <Alert type="info" showIcon title="历史交付可回看、导出候选 CSV。已建计划在发布中心保留原成片和文案。" />}
+            aria-disabled={busy} onClick={event=>{if (busy) event.preventDefault(); else close?.();}}>带入发布</Link>}
+        </div> : <p className="vt-muted">先在视频制作中完成审核并选定成片。现在可整理项目参考、句式与标签。</p>}
+        {current?.historical && <Alert type="info" showIcon title="历史交付可回看、导出候选 CSV。已建计划在发布页保留原成片和文案。" />}
         {output && !current && <Alert type="warning" title="原成片已不在当前选片中，请重新选择。旧候选保留为只读记录。" />}
         <Tabs activeKey={tab} onChange={key => { setTab(key as Kind); setError(""); }}
           items={[{ key: "candidates", label: "成片候选" }, { key: "history", label: "历史参考 " + data.stats.history },
@@ -182,7 +183,7 @@ export function TitleWorkspace({ session, project, outputId, close, execute }: P
               {!!current.points.length && <div className="vt-title-grid">
                 {current.points.map((point, index) => <PointEvidence point={point} key={index} />)}
               </div>}
-              {current.evidence.map((text, index) => <p key={index}>{text}</p>)}
+              {current.evidence.map((text, index) => <p key={index}>{assetLabel(text)}</p>)}
             </details>
             {!active.length && <p className="vt-muted">此成片尚无候选文案。</p>}
             {!!active.length && !filtered.length && <p className="vt-muted">没有符合该类型的候选，请调整筛选条件。</p>}
@@ -222,6 +223,10 @@ export function TitleWorkspace({ session, project, outputId, close, execute }: P
           <TitleDialog action={action} api={api} busy={busy} data={data} output={current}
             project={project} selected={selected} submit={submit} cancel={() => open()} error={error} />)}
       </>}
-    </div>
+  </div>;
+  if (inline) return <div className="v15-panel al-title-panel">{content}</div>;
+  return <Modal open centered width={980} title={"标题库 · " + project.name} footer={null}
+    closable={!busy} mask={{ closable: !busy && !action }} keyboard={!busy && !action} onCancel={close}>
+    {content}
   </Modal>;
 }

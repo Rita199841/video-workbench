@@ -1,14 +1,11 @@
 /* Desktop scheduling and handoff. All time labels use the project business zone. */
-.ps-page {
-  width: min(1650px, calc(100% - 48px)); margin: 0 auto; gap: 16px; padding-block: 24px 42px;
-}
 .ps-page .ant-tabs-nav { margin: 0; }
 .ps-page .ant-tabs-content-holder { display: none; }
 .ps-page small, .ps-details small, .ps-details details, .ps-record { font-size: 12px; color: var(--vw-text-secondary); }
 .ps-account { width: 150px; }
 .ps-device { width: 264px; max-width: 100%; }
 .ps-page .ps-search { width: min(450px, 65%); }
-.ps-layout { display: grid; grid-template-columns: minmax(0,1fr) clamp(212px,17vw,290px); align-items: start; gap: 16px; }
+.ps-layout { display: grid; grid-template-columns: minmax(0,1fr); align-items: start; gap: 16px; }
 .ps-calendar {
   border-radius: 14px; background: var(--vw-bg-surface); border: 1px solid var(--vw-border-subtle); overflow: hidden;
 }
@@ -19,7 +16,7 @@
 .ps-summary b { font-variant-numeric: tabular-nums; font-size: 17px; color: var(--vw-text-primary); }
 .ps-summary small { margin-left: auto; }
 .ps-summary .ps-warning b, .ps-warning { color: var(--vw-status-warning); }
-.ps-scroll { overflow-x: auto; max-height: calc(100vh - 355px); min-height: 260px; }
+.ps-scroll { overflow-x: auto; max-height: calc(100vh - 355px);  }
 .ps-matrix { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 12px; }
 .ps-matrix th, .ps-matrix td {
   border-top: 1px solid var(--vw-border-subtle); border-left: 1px solid var(--vw-border-subtle);
@@ -34,7 +31,7 @@
 .ps-matrix th[data-today=true] { box-shadow: inset 0 3px var(--vw-brand-primary); color: var(--vw-brand-highlight); }
 .ps-matrix td[data-today=true] { background: color-mix(in srgb,var(--vw-brand-primary) 4%,transparent); }
 .ps-matrix td { height: 132px; }
-.ps-blank { color: var(--vw-text-muted); opacity: .55; display: inline-block; padding-top: 42px; }
+.ps-blank { color: var(--vw-text-muted); display: inline-block; padding-top: 42px; }
 .ps-card {
   display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 6px;
   width: 100%; padding: 9px 7px; background: var(--vw-bg-elevated); border: 1px solid var(--vw-border-subtle);
@@ -56,16 +53,16 @@
 .ps-tag:is([data-status=failed],[data-status=stale]) { --tag: var(--vw-status-danger); }
 .ps-tag:is([data-status=needs_review],[data-status=draft]) { --tag: var(--vw-status-warning); }
 .ps-tag:is([data-status=idle],[data-status=superseded]) { --tag: var(--vw-text-secondary); }
-.ps-pool.wb-panel { padding: 16px; position: sticky; top: 58px; max-height: calc(100vh - 310px); overflow-y: auto; }
-.ps-pool article { display: grid; gap: 9px; padding-top: 15px; margin-top: 15px; border-top: 1px solid var(--vw-border-subtle); overflow-wrap: anywhere; }
-.ps-pool strong { font-size: 14px; line-height: 1.5; }
-.ps-pool > small { display: block; margin-top: 6px; }
-.ps-pool .pub-tags, .ps-details .pub-tags { color: var(--vw-brand-highlight); font-size: 12px; }
+.ps-details .pub-tags { color: var(--vw-brand-highlight); font-size: 12px; }
 .ps-empty { text-align: center; padding: 32px 8px; color: var(--vw-text-secondary); }
 .ps-eligible { display: grid; max-height: 244px; overflow-y: auto; }
 .ps-eligible label {
-  display: grid; align-items: center; gap: 12px; grid-template-columns: 22px minmax(110px,18%) 218px 1fr;
+  display: flex; align-items: center; gap: 4px;
   padding: 10px; font-size: 13px; border-top: 1px solid var(--vw-border-subtle); cursor: pointer;
+}
+.ps-eligible label > span:last-child {
+  display: grid; flex: 1; min-width: 0; align-items: center; gap: 12px;
+  grid-template-columns: minmax(110px,18%) 218px minmax(0,1fr);
 }
 .ps-eligible label:hover { background: var(--vw-bg-hover); }
 .ps-eligible label :is(b,span) { overflow-wrap: anywhere; }
@@ -84,7 +81,7 @@
 .ps-batch-row > .wb-group { max-width: 200px; justify-content: flex-end; }
 .ps-shot { display: block; max-width: 100%; max-height: 70vh; margin-inline: auto; object-fit: contain; }
 @media (max-width:1360px) {
-  .ps-page { width: calc(100% - 32px); }
+
   .ps-layout { gap: 12px; }
   .ps-matrix td { padding: 4px; }
   .ps-card { padding: 7px 5px; }

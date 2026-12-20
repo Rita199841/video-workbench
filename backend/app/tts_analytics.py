@@ -13,7 +13,7 @@ from app.auth import DB, Access, log_event, require_editor
 from app.cost_report import CostReportView, cost_report
 from app.harness.daily_automation import _lock
 from app.harness.paid import lock_editor
-from app.integrations.tts_analytics.boards import Filters, Id, calculate, export_csv
+from app.integrations.tts_analytics.boards import Filters, Id, calculate, export_csv, observation
 from app.integrations.tts_analytics.snapshot import MAX_BYTES, parse_snapshot
 from app.models import AuditEvent, ResearchItem, TtsSnapshot, TtsVideoObservation
 from app.research import Source, register_source
@@ -200,6 +200,26 @@ def evaluate(db, batch, filters):
         ),
         filters,
     )
+
+
+@router.get("/snapshots/{snapshot_id}/videos")
+def snapshot_videos(
+    snapshot_id: UUID,
+    db: DB,
+    member: Access,
+    limit: Annotated[int, Query(ge=1, le=200)] = 200,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[VideoMetrics]:
+    """Read the full imported sample, including videos below leaderboard thresholds."""
+    batch = snapshot(db, member.project_id, snapshot_id)
+    rows = db.scalars(
+        select(TtsVideoObservation)
+        .filter_by(project_id=member.project_id, snapshot_id=batch.id)
+        .order_by(TtsVideoObservation.video_id)
+        .offset(offset)
+        .limit(limit)
+    )
+    return [VideoMetrics(**observation(row)) for row in rows]
 
 
 @router.get("/snapshots/{snapshot_id}/boards")

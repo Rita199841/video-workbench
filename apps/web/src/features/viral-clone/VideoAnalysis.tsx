@@ -24,7 +24,7 @@ function gate(page: AnalysisPage, editor: boolean) {
     return "AI 未启用，请联系管理员检查服务端模型密钥和单次预留金额。";
   }
   if (page.budget.pending_by_kind.analysis) return "拆解有待核实费用，暂停新增拆解。";
-  if (page.budget.available_cents < page.reserve_cents) return "余额不足，请在「费用台账」调整上限。";
+  if (page.budget.available_cents < page.reserve_cents) return "余额不足，请在「项目与费用」调整上限。";
 }
 
 interface Props {
@@ -33,9 +33,11 @@ interface Props {
   asset: Asset;
   session: LiveSession;
   close: () => void;
+  initialAnalysisId?: string;
+  onLocked?: (id:string) => void;
 }
 
-export function VideoAnalysis({ itemId, asset, session, close, decode }: Props) {
+export function VideoAnalysis({ itemId, asset, session, close, decode, initialAnalysisId, onLocked }: Props) {
   const { project, execute, busy } = useVideoTools();
   const { message, modal } = App.useApp();
   const editor = canEdit(project.role);
@@ -49,7 +51,8 @@ export function VideoAnalysis({ itemId, asset, session, close, decode }: Props) 
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   const [issue, setIssue] = useState("");
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = useState(initialAnalysisId);
+  const locate = useRef(initialAnalysisId);
   const [quote, setQuote] = useState<AnalysisPage>();
   const [consent, setConsent] = useState(false);
   const requestKey = useRef<string | undefined>(undefined);
@@ -85,6 +88,11 @@ export function VideoAnalysis({ itemId, asset, session, close, decode }: Props) 
         if (next.runs.some(r => r.item_id !== itemId || r.asset_version_id !== asset.versionId)) {
           throw new Error("报告与原片版本不一致，请重新打开。");
         }
+        if (locate.current && !next.runs.some(r=>r.id===locate.current)) {
+          if (next.runs.length===pageSize) { setOffset(offset+pageSize); return; }
+          throw new Error("未找到脚本库对应的拆解记录。");
+        }
+        locate.current = undefined;
         // A lost submit response may already have created a chargeable task.
         if (requestKey.current && next.runs.some(r => r.request_key === requestKey.current)) {
           requestKey.current = undefined;
@@ -175,14 +183,14 @@ export function VideoAnalysis({ itemId, asset, session, close, decode }: Props) 
           <div><b>{asset.name}</b><p className="vt-muted">版本 {asset.versionId.slice(0, 8)} · {duration} ms</p></div>
           <Button size="small" disabled={!ready} onClick={() => seek(0)}>定位开场</Button>
         </div>
-        {source ? <section className="vt-box dark">
+        {source ? <section className="vt-box inset">
           <div className="vt-row">
             <strong>已锁定拆解 · {source.shots.length} 镜</strong>
             <Button id="vt-story-back" size="small" disabled={busy}
               onClick={() => storyGuard.current?.leave(() => setStory(false))}>返回拆解</Button>
           </div>
           <p className="vt-muted vt-story-hook">{source.hook}</p>
-        </section> : page && <section className="vt-box dark">
+        </section> : page && <section className="vt-box inset">
           <div className="vt-row">
             <strong>Swanyo</strong>
             <span className="vt-muted">{page.model || "未配置模型"}</span>
@@ -192,13 +200,13 @@ export function VideoAnalysis({ itemId, asset, session, close, decode }: Props) 
             <b>本次预留 {money(page.reserve_cents)}</b>
           </div>
           {page.budget.pending_by_kind.analysis > 0 && <span role="status">
-            请管理员在「费用台账」核实 {page.budget.pending_by_kind.analysis} 笔费用。报告可单独审核。
+            请管理员在「项目与费用」核实 {page.budget.pending_by_kind.analysis} 笔费用。报告可单独审核。
           </span>}
           {block && <span className="vt-muted">{block}</span>}
-          <Button type="primary" disabled={!!block || busy || loading || !!issue || !!offset || !!draft}
-            onClick={() => { setQuote(page); setConsent(false); }}>发起 AI 拆解</Button>
+          {editor && <Button type="primary" disabled={!!block || busy || loading || !!issue || !!offset || !!draft}
+            onClick={() => { setQuote(page); setConsent(false); }}>发起 AI 拆解</Button>}
         </section>}
-        {decode && <details className="vt-box dark" open>
+        {decode && <details className="vt-box inset" open>
           <summary>归因参考 · {decode.segments.length} 段 · 待核对</summary>
           <div className="vt-stack" style={{ maxHeight: "22vh", overflowY: "auto" }}>
             {decode.segments.map(s => <div key={s.slot}>
@@ -212,7 +220,7 @@ export function VideoAnalysis({ itemId, asset, session, close, decode }: Props) 
         </details>}
       </aside>
       {source && run ? <Storyboard key={run.id} ref={storyGuard} session={session} analysisId={run.id}
-        referenceVersionId={asset.versionId} report={source} seek={seek} ready={ready} /> : <div className="vt-stack">
+        onLocked={onLocked} referenceVersionId={asset.versionId} report={source} seek={seek} ready={ready} /> : <div className="vt-stack">
         <div className="vt-inline">
           <Select aria-label="AI 拆解记录" placeholder="暂无拆解记录" disabled={!run || busy || loading}
             style={{ flex: "1 1 220px", minWidth: 0 }} value={run?.id}

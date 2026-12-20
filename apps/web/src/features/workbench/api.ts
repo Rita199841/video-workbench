@@ -4,13 +4,10 @@ import type { Source } from "../video-tools/live-host";
 import type { Project, Role } from "../video-tools/types";
 
 export const routeGroups = [
-  { name: "总控", items: [
-    ["/", "项目总览", "home"], ["/orchestrator", "主 Agent 编排台", "agent"],
-  ] },
-  { name: "内容生产", items: [
-    ["/tools/research", "爆款参考池", "research"],
-    ["/tools/local-mix", "A · 本地素材混剪", "mix"],
-    ["/tools/viral-clone", "B · 爆款视频复刻", "clone"],
+  { name: "工作区", items: [
+    ["/", "总控数据", "home"], ["/hotspots", "热点采集", "research"],
+    ["/studio", "视频制作", "studio"], ["/assets", "资产库", "assets"],
+    ["/publish", "发布", "publish"], ["/orchestrator", "AI 对话", "agent"],
   ] },
 ] as const;
 type Route = typeof routeGroups[number]["items"][number];
@@ -20,7 +17,10 @@ export function activeProject(projects: Project[], id: string | null, hasReferen
   return id || hasReference ? projects.find(p => p.id === id) : projects[0];
 }
 export function projectUrl(path: string, projectId: string) {
-  return path + "?" + new URLSearchParams({ projectId });
+  const [url, query] = path.split("?");
+  const params = new URLSearchParams(query);
+  params.set("projectId", projectId);
+  return url + "?" + params;
 }
 
 export const logoutFailure = "退出登录失败，服务端会话可能仍然有效。请重试。";
@@ -125,7 +125,8 @@ export function workbenchApi(projectId: string, call: Call) {
   const base = "/projects/" + projectId;
   const runs = base + "/orchestrator/runs";
   const daily = base + "/daily-automation";
-  const jsonBody=(method:string,body:object)=>({
+  const jsonBody=(method:string,body:object,signal?:AbortSignal)=>({
+    ...(signal && {signal}),
     method,headers: {"Content-Type":"application/json"},body:JSON.stringify(body),
   });
   // Reuse the key after a lost response. Only one command can be submitted at a time.
@@ -139,9 +140,9 @@ export function workbenchApi(projectId: string, call: Call) {
     return result;
   }
   return {
-    morning: () => call<Morning>(daily + "/brief"),
+    morning: (signal?:AbortSignal) => call<Morning>(daily + "/brief",signal ? {signal}:undefined),
     dailyMix: (mixId: string) => call<PendingMix>(daily + "/mixes/" + encodeURIComponent(mixId)),
-    saveRules: (data: DailyRules) => call<DailyRules>(daily+"/config",jsonBody("PUT",data)),
+    saveRules: (data: DailyRules, signal?:AbortSignal) => call<DailyRules>(daily+"/config",jsonBody("PUT",data,signal)),
     prepare: (request_id: string) => call<Batch>(daily+"/run",jsonBody("POST",{request_id})),
     approveDaily: (request_id:string,items:object[]) =>
       call<Result[]>(daily+"/batch-approve",jsonBody("POST",{request_id,items})),
@@ -153,9 +154,9 @@ export function workbenchApi(projectId: string, call: Call) {
       return call<Report>(base + "/cost-report" + (query.size ? "?" + query : ""));
     },
     skills: () => call<Skill[]>("/harness/skills"),
-    preflight: (plan: Plan) => call<Estimate>(base + "/research/sorftime/preflight", jsonBody("POST", plan)),
-    fetchPool: (plan: Plan, request_id: string) => call<Receipt>(base + "/research/sorftime/fetch",
-      jsonBody("POST", {...plan, request_id, confirm_points: true})),
+    preflight: (plan: Plan, signal?:AbortSignal) => call<Estimate>(base + "/research/sorftime/preflight", jsonBody("POST", plan,signal)),
+    fetchPool: (plan: Plan, request_id: string, signal?:AbortSignal) => call<Receipt>(base + "/research/sorftime/fetch",
+      jsonBody("POST", {...plan, request_id, confirm_points: true},signal)),
     sources: (offset = 0) => call<Source[]>(base + "/research-items?limit=100&offset=" + offset),
     list: (offset = 0, signal?: AbortSignal) => call<Run[]>(runs + "?limit=50&offset=" + offset, signal ? {signal} : undefined),
     detail: (id: string) => call<Detail>(runs + "/" + id),

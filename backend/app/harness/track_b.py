@@ -62,9 +62,7 @@ class Timeline(Input):
 
 
 @router.get("/timeline")
-def timeline(
-    db: DB, member: Access, response: Response, render_id: UUID | None = None
-) -> Timeline:
+def timeline(db: DB, member: Access, response: Response, render_id: UUID | None = None) -> Timeline:
     """Resolve a completed delivery within the current project, including earlier revisions."""
     response.headers["Cache-Control"] = "private, no-store"
     stmt = (

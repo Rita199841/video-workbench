@@ -3,6 +3,7 @@
 import { Button, Select, Spin } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { DeliveryLinks } from "../studio/DeliveryLinks";
 import { canEdit } from "../video-tools/host-adapter";
 import type { LiveSession, RenderFile, RenderPage, RenderRun, Soundtrack, StoryRun, StoryVersion } from "../video-tools/live-host";
 import { useVideoTools } from "../video-tools/VideoToolsProvider";
@@ -89,10 +90,9 @@ function Artifacts({ session, run, editor, story, canRevise, selectRun, update }
     <div className="vt-inline">
       {button("preview", "预览审核片")}
       {button("video", "下载 MP4")}
-      {editor && button("svml", "下载 SVML")}
-      {editor && button("project", "下载工程包供本机 Studio 精修")}
     </div>
-    {editor && <small>本机微调后须作为新版本回传工作台质检审核。</small>}
+    {run.output_version_id && run.selected_output_version_id===run.output_version_id &&
+      <DeliveryLinks outputId={run.output_version_id}/>}
     {error && <span role="alert" className="vt-danger">{error}</span>}
     {preview && <ReviewPanel session={session} run={run} story={story} video={preview}
       title={title(run)} canRevise={canRevise} update={update} selectRun={selectRun}
@@ -208,19 +208,25 @@ export function HypitRender({ session, story, script, initialRenderId }: Props) 
 
   if (!locked) return null;
 
-  return <section className="vt-render" aria-label="Hypit 审核片制作">
-    <div className="vt-inline">
-      <strong className="vt-story-grow">Hypit 审核片 · 分镜 v{script.version}</strong>
-      <Button id="vt-render-refresh" size="small" disabled={busy || (!page && !error)}
-        onClick={() => reload(offset, run?.id)}>刷新</Button>
-      {editor && <Button id="vt-render-start" type="primary" size="small" disabled={!allowed}
-        onClick={() => { setSubmissionError(""); setConfirm(true); }}>生成审核片</Button>}
-    </div>
-    <small>9:16 · 分辨率按渲染配置 · 30 fps · 静音或配音与音乐 · 本机单任务渲染 · 模型费 ¥0</small>
-    {!page && !error && <Spin size="small" />}
-    {error && <span className="vt-danger" role="alert">{error}</span>}
-    {page && !page.enabled && <span>本机渲染未启用，已有审核片仍可查看。</span>}
-    {!editor && <small>仅项目编辑和管理员可生成审核片与下载工程文件。</small>}
+  return <>
+    <section className="v15-panel studio-card">
+      <div className="studio-line">
+        <h2><span>3</span>制作渲染</h2>
+        <div className="studio-actions">
+          <Button id="vt-render-refresh" disabled={busy || (!page && !error)}
+            onClick={() => reload(offset, run?.id)}>刷新</Button>
+          {editor && <Button id="vt-render-start" type="primary" disabled={!allowed}
+            onClick={() => { setSubmissionError(""); setConfirm(true); }}>一键制作渲染</Button>}
+        </div>
+      </div>
+      <small className="v15-muted">9:16 · 30 fps · 可选配音与音乐 · 本机渲染</small>
+      {!page && !error && <Spin size="small" />}
+      {error && <span className="vt-danger" role="alert">{error}</span>}
+      {page && !page.enabled && <span className="studio-warning">本机渲染未启用，已有审核片仍可查看。</span>}
+    </section>
+    <section className="v15-panel studio-card">
+      <h2><span>4</span>成片预览与审核</h2>
+      {!run && !offset && <small className="v15-muted">制作完成后在此预览，通过审核或标记问题并退回重做。</small>}
     {(run || offset > 0) && <div className="vt-inline">
       {run && <Select id="vt-render-history" className="vt-story-grow" size="small"
         aria-label="制作记录" value={run.id} disabled={busy} onChange={setSelected}
@@ -232,7 +238,7 @@ export function HypitRender({ session, story, script, initialRenderId }: Props) 
       {runs.length === pageSize && <Button size="small" disabled={busy} onClick={() => reload(offset + pageSize)}>
         更早记录</Button>}
     </div>}
-    {run && processing(run) && <span role="status"><Spin size="small" /> {labels[run.status]}，可关闭窗口后回来查看。</span>}
+    {run && processing(run) && <span role="status"><Spin size="small" /> {labels[run.status]}，可稍后回来查看。</span>}
     {run?.status === "failed" && <span className="vt-danger" role="alert">{run.error || "制作失败，请检查授权素材。"}</span>}
     {run?.status === "waiting_review" && run.output_version_id && <>
       <div className="vt-inline">
@@ -248,7 +254,8 @@ export function HypitRender({ session, story, script, initialRenderId }: Props) 
     {confirm && <SoundtrackFields title={"生成分镜 v" + script.version + " 的审核片"}
       shots={script.shots} session={session} story={story.id} version={script.id} disabled={!allowed}
       error={submissionError} submit={start} cancel={() => setConfirm(false)}>
-      <p>使用已锁定的 {script.shots.length} 镜分镜和授权实拍素材，生成 {story.brief.duration_sec} 秒竖屏审核片。</p>
+      <p>使用已锁定的 {script.shots.length} 镜分镜和可剪辑素材，生成 {story.brief.duration_sec} 秒竖屏审核片。</p>
     </SoundtrackFields>}
-  </section>;
+    </section>
+  </>;
 }

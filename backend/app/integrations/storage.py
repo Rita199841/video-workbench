@@ -19,9 +19,7 @@ class LocalStorage:
         self.root = root.resolve()
 
     def _path(self, key: str) -> Path:
-        if "\\" in key or "\x00" in key or any(
-            part in {"", ".", ".."} for part in key.split("/")
-        ):
+        if "\\" in key or "\x00" in key or any(part in {"", ".", ".."} for part in key.split("/")):
             raise ValueError("Invalid storage key")
 
         path = (self.root / key).resolve()

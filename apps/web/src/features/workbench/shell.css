@@ -36,12 +36,12 @@
 .ws-project { display: grid; gap: 7px; padding: 0 13px 14px; border-bottom: 1px solid var(--vw-border-subtle); }
 .ws-picker { position: relative; min-width: 0; }
 .ws-picker .ant-select { width: 100%; font-size: 13px; background: var(--vw-bg-inset); }
-.ws-sidebar .ws-new, .ws-sidebar .ws-item, .ws-icon, .ws-modes button {
+.ws-sidebar .ws-item, .ws-icon,  .ws-bar .ws-new {
   display: flex; align-items: center; justify-content: center; gap: 10px;
   border-radius: 8px; text-decoration: none;
 }
 .ws-sidebar .ws-new { border: 1px dashed var(--vw-border-strong); color: var(--vw-text-secondary); height: 31px; gap: 5px; }
-.ws-new svg, .ws-modes svg, .ws-status svg { width: 16px; height: 16px; }
+.ws-new svg, .ws-status svg { width: 16px; height: 16px; }
 .ws-sidebar nav { flex: 1; min-height: 0; overflow: auto; padding: 4px 10px 14px; scrollbar-width: thin; }
 .ws-sidebar h2 { margin: 0; padding: 14px 11px 6px; font-size: 11px; font-weight: 550;
   color: var(--vw-text-muted); letter-spacing: .09em; }
@@ -67,12 +67,6 @@
 .ws-count { color: var(--vw-status-warning); background: var(--vw-status-warning-bg);
   font-size: 11px; font-weight: 700; min-width: 20px; text-align: center; border-radius: 10px; }
 .ws-foot { padding: 12px 12px 0; border-top: 1px solid var(--vw-border-subtle); }
-.ws-modes { display: flex; gap: 3px; padding: 3px; border-radius: 9px; margin-bottom: 6px;
-  background: var(--vw-bg-inset); border: 1px solid var(--vw-border-subtle); }
-.ws-modes button { flex: 1; gap: 6px; height: 27px; font-size: 12px; color: var(--vw-text-secondary); }
-.ws-modes button[aria-pressed=true] { background: var(--vw-bg-hover); color: var(--vw-brand-highlight); font-weight: 650; }
-.ws-account { margin-top: 6px; border-top: 1px solid var(--vw-border-subtle); padding: 11px 0; }
-.ws-sidebar .ws-icon.ws-demo-switch { width: auto; display: flex; gap: 5px; padding: 0 9px; font-size: 12px; color: var(--vw-brand-primary); }
 .ws-user { display: grid; justify-items: start; gap: 2px; min-width: 0; flex: 1; }
 .ws-user strong { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ws-user span { margin-left: 0; color: var(--vw-text-secondary); }
@@ -98,13 +92,6 @@
 [data-compact=true] .ws-sidebar .ws-item { justify-content: center; padding-inline: 0; }
 [data-compact=true] .ws-sidebar section { padding-block: 6px; }
 [data-compact=true] .ws-sidebar section+section { border-top: 1px solid var(--vw-border-subtle); }
-[data-compact=true] .ws-project { padding-inline: 10px; }
-[data-compact=true] .ws-picker .ant-select { opacity: 0; }
-[data-compact=true] .ws-picker { display: grid; place-items: center; border-radius: 7px; background: var(--vw-bg-elevated); }
-[data-compact=true] .ws-picker:focus-within { outline: 2px solid var(--vw-brand-primary); }
-.ws-picker > svg { pointer-events: none; position: absolute; }
-[data-compact=true] .ws-foot, [data-compact=true] .ws-account { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-[data-compact=true] .ws-account { padding: 8px 0; margin: 0; }
 [data-compact=true] .ws-count { position: absolute; top: -2px; right: -1px; line-height: 13px; padding: 1px 4px;
   min-width: 16px; font-size: 10px; background: var(--vw-status-warning); color: var(--vw-bg-sidebar); }
 @media (max-height: 845px) {
@@ -127,3 +114,19 @@
   .ws-drawer .ws-sidebar h2 { padding-block: 6px 2px; }
   .ws-drawer .ws-sidebar nav { padding-block: 0 4px; }
 }
+
+.ws-sidebar nav {padding-top:24px}
+.ws-sidebar nav section {display:grid; gap:7px}
+.ws-sidebar .ws-item {min-height:44px; padding:10px 14px;gap:14px; font-size:14px}
+.ws-sidebar .ws-item svg {width:19px;height:19px}
+.ws-foot {margin:0 10px; padding:12px 0 18px}
+.ws-bar .ws-top-project, .ws-bar .ws-account, .ws-bar .ws-user {display:flex;flex-direction:row;align-items:center;gap:10px}
+.ws-top-project .ws-picker {width:220px}
+.ws-top-project .ws-picker .ant-select {background:transparent;font-weight:550}
+.ws-bar .ws-new {gap:5px; color:var(--vw-text-secondary);font-size:13px;height:32px;padding-inline:9px}
+.ws-bar .ws-account {border-left:1px solid var(--vw-border-subtle);padding-left:15px}
+.ws-bar .ws-user {font-size:13px}
+.ws-user strong {max-width:120px}
+.ws-bar .ws-user span {font-size:11px;color:var(--vw-brand-highlight);background:var(--vw-brand-primary-soft);padding:3px 7px}
+.ws-bar .ws-demo-switch {width:auto;gap:4px}
+.ws-bar :is(.ws-new,.ws-icon):hover {background:var(--vw-bg-hover);color:var(--vw-brand-highlight)}

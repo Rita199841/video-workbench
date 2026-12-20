@@ -154,8 +154,8 @@
   min-width: 0;
 }
 
-.vt-box.dark {
-  background: var(--vw-bg-canvas);
+.vt-box.inset {
+  background: var(--vw-bg-inset);
 }
 
 .vt-box.accent {

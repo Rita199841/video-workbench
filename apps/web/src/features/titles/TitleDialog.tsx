@@ -2,7 +2,7 @@ import { Alert, Checkbox, Input, Modal, Select } from "antd";
 import { useState } from "react";
 import type { Project } from "../video-tools/types";
 import type { Candidate, Decision, Kind, Library, Output, Reference, TitleApi } from "./api";
-import { families, familyOptions } from "./api";
+import { assetLabel, families, familyOptions } from "./api";
 import { CandidateText, productName } from "./Catalog";
 
 export const sources = {
@@ -47,7 +47,7 @@ export function TitleDialog({ action, api, project, data, output, selected, busy
   );
   const [note, setNote] = useState(draft?.note ?? "");
   const product = project.product;
-  const label = output?.label;
+  const label = output && assetLabel(output.label);
   const frame = (heading: string, ok: string, valid: boolean, save: () => Promise<string>, body: React.ReactNode) =>
     <Modal open title={heading} okText={ok} cancelText="取消" confirmLoading={busy} closable={!busy}
       cancelButtonProps={{ disabled: busy }} okButtonProps={{ disabled: !valid }}

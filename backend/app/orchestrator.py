@@ -72,13 +72,15 @@ def detail(run_id: UUID, db: DB, member: Access) -> RunDetail:
     run = db.scalar(select(OrchestratorRun).filter_by(project_id=member.project_id, id=run_id))
     if not run:
         raise HTTPException(404, "找不到此项目的编排记录。")
-    steps = list(db.scalars(
-        select(OrchestratorStep)
-        .filter_by(run_id=run.id)
-        .order_by(OrchestratorStep.created_at, OrchestratorStep.id)
-    ))
+    steps = list(
+        db.scalars(
+            select(OrchestratorStep)
+            .filter_by(run_id=run.id)
+            .order_by(OrchestratorStep.created_at, OrchestratorStep.id)
+        )
+    )
     if run.request_key:
-        order={spec["key"]:i for i,spec in enumerate(run.context_json["plan"])}
+        order = {spec["key"]: i for i, spec in enumerate(run.context_json["plan"])}
         steps.sort(key=lambda step: order[step.step_key])
     return RunDetail(
         **RunView.model_validate(run).model_dump(),
