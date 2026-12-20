@@ -131,7 +131,7 @@ function SwapForm() {
             </div>
           </div>
 
-          <div className="vt-box dark">
+          <div className="vt-box inset">
             <span className="vt-pane-title">商品红线禁词</span>
             <div className="vt-inline" style={{ gap: 6 }}>
               {project.forbidden.map(f => <span key={f} className="vt-pill danger">禁：{f}</span>)}
@@ -208,7 +208,7 @@ function SwapForm() {
             </div>
           </div>
 
-          <div className="vt-box dark">
+          <div className="vt-box inset">
             <div className="vt-row">
               <span className="vt-pane-title">决策 2 · 先验门禁</span>
               <span className="vt-pill primary">{plan.pilot ? "已开启先验" : skip ? "已跳过" : "免暂停"}</span>
@@ -325,7 +325,7 @@ function PilotReview({ run }: { run: Run }) {
             <strong style={{ color: "var(--vw-status-warning)" }}>waiting_review · 待确认</strong>
             <span className="vt-muted">先跑 1 个关键镜头确认商品外观和自然度，再决定是否放行其余镜头。</span>
           </div>
-          <div className="vt-box dark">
+          <div className="vt-box inset">
             <span className="vt-pane-title">先验镜头参数</span>
             <div className="vt-muted">镜头 {pilot.id} · {pilot.startSec}–{pilot.endSec} 秒</div>
             <div className="vt-muted">策略：{strategies[pilot.strategy]}</div>

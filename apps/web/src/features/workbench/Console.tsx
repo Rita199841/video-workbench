@@ -69,7 +69,7 @@ export function Console() {
   const params = useSearchParams();
   const current = agentTab(params);
   const base = projectUrl("/orchestrator",project.id);
-  const views = [["chat","对话编排台"],["runs","运行控制台"],["daily","每日自动化"]];
+  const views = [["chat","AI 对话"],["runs","运行控制台"],["daily","每日自动化"]];
   return <>
     <nav aria-label="编排视图" className="daily-tabs">
       {views.map(([tab,label]) => <Link key={tab} aria-current={current===tab ? "page" : undefined}
@@ -133,7 +133,7 @@ function RunConsole() {
   const initialChoiceMissing = choice.startsWith("r-") && !sources.some(r => r.id === choice.slice(2));
   const current = detail?.steps.find(s => !["completed","skipped"].includes(s.status));
   const ref = project.assets.find(a => a.versionId === ctx?.source?.asset_version_id && a.scope === "reference_only");
-  const production = projectUrl(ctx?.track === "a" ? "/tools/local-mix" : ctx?.track === "b" ? "/tools/viral-clone" : "/tools/research", pid) + (ref ? "&refAssetId=" + ref.id : "");
+  const production = projectUrl(ctx?.track === "a" ? "/studio?tab=mix" : ctx?.track === "b" ? "/studio?tab=clone" : "/hotspots", pid) + (ref ? "&refAssetId=" + ref.id : "");
   const options = project.assets.filter(a => track !== "b" || a.scope === "reference_only");
   function page(next:number) { setOffset(next); setSelected(""); setDetail(undefined); }
   const disabled = busy || loading;
@@ -164,7 +164,7 @@ function RunConsole() {
       {detail && ctx ? <div className="wb-stack">
         <section className="wb-panel">
           <div className="wb-row"><div className="wb-group"><State run={detail}/>
-            <span>{ctx.track?.toUpperCase()} 线</span><span className="wb-muted">{stamp(detail.created_at)}</span></div>
+            <span>{ctx.track==="a"?"混剪":"复刻"}</span><span className="wb-muted">{stamp(detail.created_at)}</span></div>
             <Link href={production}>打开生产工作区 ↗</Link>
           </div>
           <h2 className="wb-goal">{detail.goal}</h2>
@@ -218,7 +218,7 @@ function RunConsole() {
       }}>
         <label>任务目标<textarea name="goal" required maxLength={1500} rows={2} placeholder="说明要完成的工作和交付要求"/></label>
         <label>生产线<select value={track} onChange={e=>{setTrack(e.target.value);setChoice("");}}>
-          <option value="auto">自动选择</option><option value="a">A 线 · 本地素材混剪</option><option value="b">B 线 · 爆款视频复刻</option></select></label>
+          <option value="auto">自动选择</option><option value="a">混剪</option><option value="b">复刻</option></select></label>
         <label>项目来源<select name="choice" value={choice} onChange={e=>setChoice(e.target.value)}>
           <option value="">稍后补充</option>
           <optgroup label="已登记参考">{sources.map(row=><option key={row.id} value={"r-"+row.id}>

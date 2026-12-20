@@ -2,7 +2,7 @@ import { Alert, Button, Checkbox, Modal, Radio, Spin } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { money } from "../video-tools/host-adapter";
 import type { Project } from "../video-tools/types";
-import type { Candidate, Direction, Output, RewritePage, RewriteRun, TitleApi } from "./api";
+import { assetLabel, type Candidate, type Direction, type Output, type RewritePage, type RewriteRun, type TitleApi } from "./api";
 
 const directions = { natural: "自然口语", scene: "使用场景", contrast: "反差开场", story: "故事叙述" };
 const statuses = {
@@ -37,7 +37,7 @@ function gate(page: RewritePage) {
 function History({ runs, readOnly }: { runs: RewriteRun[]; readOnly: boolean }) {
   return <details open={readOnly}>
     <summary>改写记录 · {runs.length} 次</summary>
-    {runs.map(run => <section key={run.id} className="vt-box dark">
+    {runs.map(run => <section key={run.id} className="vt-box inset">
       <div className="vt-row">
         <span>{directions[run.direction]} · {run.model} · {statuses[run.status]}</span>
         <span className="vt-muted">{new Date(run.created_at).toLocaleString("zh-CN")}</span>
@@ -133,12 +133,12 @@ export function RewriteDialog({ item, api, project, output, busy, error, cancel,
     footer={null} closable={!locked} mask={{ closable: false }} keyboard={!locked} onCancel={cancel}>
     <div className="vt-drawer vt-stack vt-title-form">
       <div className="vt-row">
-        <span className="vt-muted">{project.name} · {output?.label ?? "原选片 " + item.output_version_id.slice(0, 8)}
+        <span className="vt-muted">{project.name} · {output ? assetLabel(output.label) : "原选片 " + item.output_version_id.slice(0, 8)}
           {" · 候选 v"}{item.version}{readOnly ? " · 仅查看" : selected && " · 已选定"}</span>
         <Button size="small" disabled={locked} onClick={reload}>刷新记录</Button>
       </div>
       <div className="vt-rewrite-compare">
-        <section className="vt-box dark">
+        <section className="vt-box inset">
           <span className="vt-muted">原稿 · v{item.version}</span>
           <strong className="vt-title-copy">{readOnly ? item.title : context?.title ?? item.title}</strong>
           <span className="vt-title-tags">{(readOnly ? item.hashtags : context?.tags ?? item.hashtags).join(" ")}</span>
@@ -156,13 +156,13 @@ export function RewriteDialog({ item, api, project, output, busy, error, cancel,
       {!page && !issue && <Spin />}
       {(error || issue) && <Alert showIcon type="error" title={error || issue} />}
       {page && context && !readOnly && <>
-        <section className="vt-box dark">
+        <section className="vt-box inset">
           <div className="vt-row">
             <b>{quote ? "外发文本预览" : "成片依据"} · {context.product}</b>
             <span className="vt-muted">{quote ? "含上方原稿和标签，不发送音视频" : "请逐条核对草稿"}</span>
           </div>
           <div className="vt-rewrite-evidence">
-            {context.evidence.map((point, i) => <p key={i}>{point}</p>)}
+            {context.evidence.map((point, i) => <p key={i}>{assetLabel(point)}</p>)}
           </div>
           {!!context.forbidden.length && <p className="vt-title-warning">项目禁用词 · {context.forbidden.join("、")}</p>}
           {quote && <p className="vt-muted">原稿可能含历史标题原文。不会发送整个标题库或历史作品指标。</p>}

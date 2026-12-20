@@ -33,8 +33,9 @@ export interface Receipt {
   items: Source[]; returned_count: number; planned_points: number;
 }
 
-export function planFor(mode: Mode, site: string, text: string, pages: number): Plan {
-  const queries = [...new Set(text.split(/[,，\n]/).map(q => q.trim()).filter(Boolean))];
+export function planFor(mode: Mode, site: string, text: string | string[], pages: number): Plan {
+  const values = Array.isArray(text) ? text : text.split(/[,，\n]/);
+  const queries = [...new Set(values.map(q => q.trim()).filter(Boolean))];
   if (!queries.length || queries.length > 10 || queries.some(q => [...q].length > 100 || /:\/\/|^\/\/|[\x00-\x1f]/.test(q)))
     throw Error("请输入 1–10 个查询值，每个最多 100 字，不可填写网址。");
   if ((mode === "product" || mode === "video_ids") && queries.some(q => !/^[0-9]{1,32}$/.test(q)))

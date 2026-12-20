@@ -33,7 +33,7 @@ interface BriefInput {
 function blocked(page: StoryPage, editor: boolean) {
   if (!editor) return "仅项目编辑和管理员可生成分镜、另存和锁稿。";
   if (page.runs.some(processing)) return "任务已进入队列，关闭后仍会继续。";
-  if (page.budget.pending_by_kind.storyboard) return "请管理员先在「费用台账」核实分镜费用。";
+  if (page.budget.pending_by_kind.storyboard) return "请管理员先在「项目与费用」核实分镜费用。";
   if (!page.configured || page.provider !== "swanyo" || !page.model || page.reserve_cents <= 0) {
     return "AI 分镜未启用，请检查服务端配置和分镜预留金额。";
   }
@@ -48,13 +48,14 @@ interface Props {
   ref: Ref<StoryGuard>;
   session: LiveSession;
   analysisId: string;
+  onLocked?: (id:string) => void;
   referenceVersionId: string;
   report: AnalysisReport;
   seek: (ms: number) => void;
   ready: boolean;
 }
 
-export function Storyboard({ ref, session, analysisId, referenceVersionId, report, seek, ready }: Props) {
+export function Storyboard({ ref, session, analysisId, referenceVersionId, report, seek, ready, onLocked }: Props) {
   const { message, modal } = App.useApp();
   const { project, busy, execute } = useVideoTools();
   const editor = canEdit(project.role);
@@ -199,7 +200,10 @@ export function Storyboard({ ref, session, analysisId, referenceVersionId, repor
       async onOk() {
         const locked = await execute(() => session.confirmStoryboard(run.id, version.id),
           { refreshProject: false });
-        if (locked) message.success("分镜已锁定。");
+        if (locked) {
+          message.success("分镜已锁定。");
+          if (onLocked) return onLocked(locked.id);
+        }
         reload(offset, run.id);
       },
     });
@@ -279,6 +283,8 @@ export function Storyboard({ ref, session, analysisId, referenceVersionId, repor
       {page.budget.pending_by_kind.storyboard > 0 && <span className="vt-muted">有待核实费用，仍可审核分镜。</span>}
       {run.error && <Alert type="warning" title={run.error} />}
       {processing(run) && <Spin tip="等待分镜生成"><div style={{ height: 128 }} /></Spin>}
+      {onLocked && run.status==="confirmed" && run.latest &&
+        <Button type="primary" disabled={busy} onClick={()=>onLocked(run.id)}>选用此分镜</Button>}
       {run.latest && <StoryEditor key={run.latest.id} session={session} run={run} latest={run.latest}
         assets={pool.filter(a => run.asset_version_ids.includes(a.versionId))} report={report}
         summary={briefSummary(run.brief)} ready={ready} seek={seek} leave={leave}

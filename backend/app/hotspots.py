@@ -39,7 +39,18 @@ def fields(row):
     )
 
 
-def page(rows, sort_by, category, creator, channel, offset, limit):
+def page(
+    rows,
+    sort_by,
+    category,
+    creator,
+    channel,
+    offset,
+    limit,
+    *,
+    exact_creator=False,
+    creator_id=None,
+):
     def number(value):
         try:
             n = Decimal(str(value))
@@ -58,12 +69,30 @@ def page(rows, sort_by, category, creator, channel, offset, limit):
     selected = []
     for row in rows:
         f = fields(row)
+        metrics = row.metrics_json or {}
+        public = metrics.get("sorftime") or metrics
+        official = metrics.get("tts") or metrics
         if channel and f["source_channel"] != channel:
-            continue
-        if category and category.casefold() != str(f["category"] or "").casefold():
-            continue
-        if creator and creator.casefold() not in str(f["creator"] or "").casefold():
-            continue
+            if channel != "sorftime" or public.get("source") != "sorftime":
+                continue
+        # A monitored search term is provenance, not an inferred product category.
+        terms = {term.casefold() for term in public.get("search_terms", [])}
+        by_creator = public.get("mode") == "creator"
+        if category and category.casefold() != str(f["category"] or "").strip().casefold():
+            if by_creator or category.casefold() not in terms:
+                continue
+        if creator_id:
+            if creator_id != str(official.get("author_id") or ""):
+                continue
+        elif creator:
+            needle = creator.strip().removeprefix("@").casefold()
+            labels = {str(f["creator"] or "").strip().removeprefix("@").strip().casefold()}
+            if by_creator:
+                labels.update(term.removeprefix("@") for term in terms)
+            if exact_creator and needle not in labels:
+                continue
+            if not exact_creator and not any(needle in label for label in labels):
+                continue
         selected.append((row, f))
     return sorted(selected, key=order, reverse=True)[offset : offset + limit]
 

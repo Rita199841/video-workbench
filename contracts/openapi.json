@@ -2138,7 +2138,7 @@
               "minLength": 1,
               "type": "string"
             },
-            "maxItems": 10,
+            "maxItems": 20,
             "title": "Sorftime Queries",
             "type": "array"
           },
@@ -6047,6 +6047,13 @@
             "maxLength": 128,
             "title": "Tone",
             "type": "string"
+          },
+          "watchlist": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Watchlist",
+            "type": "object"
           }
         },
         "title": "PackConfig",
@@ -11841,6 +11848,418 @@
         "title": "VersionView",
         "type": "object"
       },
+      "VideoMetrics": {
+        "properties": {
+          "attributed_gmv": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attributed Gmv"
+          },
+          "author_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id"
+          },
+          "author_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Name"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "comments": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comments"
+          },
+          "ctor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ctor"
+          },
+          "ctr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ctr"
+          },
+          "detail_status": {
+            "title": "Detail Status",
+            "type": "string"
+          },
+          "engagement_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engagement Rate"
+          },
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "gmv": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gmv"
+          },
+          "gpm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpm"
+          },
+          "indirect_gmv": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indirect Gmv"
+          },
+          "items_sold": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items Sold"
+          },
+          "likes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Likes"
+          },
+          "media_reuse_status": {
+            "title": "Media Reuse Status",
+            "type": "string"
+          },
+          "product_clicks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Clicks"
+          },
+          "product_ids": {
+            "items": {
+              "pattern": "^[0-9]{1,32}$",
+              "type": "string"
+            },
+            "title": "Product Ids",
+            "type": "array"
+          },
+          "product_impressions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Impressions"
+          },
+          "publish_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publish Time"
+          },
+          "rights_status": {
+            "title": "Rights Status",
+            "type": "string"
+          },
+          "shares": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shares"
+          },
+          "sku_orders": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sku Orders"
+          },
+          "video_finish_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Finish Rate"
+          },
+          "video_id": {
+            "pattern": "^[0-9]{1,32}$",
+            "title": "Video Id",
+            "type": "string"
+          },
+          "video_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Title"
+          },
+          "views": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Views"
+          }
+        },
+        "required": [
+          "video_id",
+          "video_title",
+          "publish_time",
+          "author_id",
+          "author_name",
+          "product_ids",
+          "detail_status",
+          "evidence_id",
+          "rights_status",
+          "media_reuse_status",
+          "views",
+          "likes",
+          "comments",
+          "shares",
+          "product_impressions",
+          "product_clicks",
+          "sku_orders",
+          "items_sold",
+          "gmv",
+          "indirect_gmv",
+          "attributed_gmv",
+          "gpm",
+          "ctr",
+          "ctor",
+          "video_finish_rate",
+          "engagement_rate"
+        ],
+        "title": "VideoMetrics",
+        "type": "object"
+      },
+      "WatchedCreator": {
+        "additionalProperties": false,
+        "properties": {
+          "handle": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Handle",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "handle"
+        ],
+        "title": "WatchedCreator",
+        "type": "object"
+      },
+      "Watchlist": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Categories",
+            "type": "array"
+          },
+          "creators": {
+            "items": {
+              "$ref": "#/components/schemas/WatchedCreator"
+            },
+            "maxItems": 30,
+            "title": "Creators",
+            "type": "array"
+          },
+          "site": {
+            "default": "US",
+            "enum": [
+              "US",
+              "MY",
+              "PH",
+              "VN",
+              "TH",
+              "ID",
+              "GB",
+              "JP"
+            ],
+            "title": "Site",
+            "type": "string"
+          }
+        },
+        "title": "Watchlist",
+        "type": "object"
+      },
+      "WatchlistUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Categories",
+            "type": "array"
+          },
+          "creators": {
+            "items": {
+              "$ref": "#/components/schemas/WatchedCreator"
+            },
+            "maxItems": 30,
+            "title": "Creators",
+            "type": "array"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Watchlist"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "site": {
+            "default": "US",
+            "enum": [
+              "US",
+              "MY",
+              "PH",
+              "VN",
+              "TH",
+              "ID",
+              "GB",
+              "JP"
+            ],
+            "title": "Site",
+            "type": "string"
+          }
+        },
+        "title": "WatchlistUpdate",
+        "type": "object"
+      },
       "Weights": {
         "additionalProperties": false,
         "properties": {
@@ -14861,6 +15280,92 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/analytics/tts/snapshots/{snapshot_id}/videos": {
+      "get": {
+        "description": "Read the full imported sample, including videos below leaderboard thresholds.",
+        "operationId": "snapshot_videos_api_v1_projects__project_id__analytics_tts_snapshots__snapshot_id__videos_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VideoMetrics"
+                  },
+                  "title": "Response Snapshot Videos Api V1 Projects  Project Id  Analytics Tts Snapshots  Snapshot Id  Videos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Snapshot Videos",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/asset-catalog": {
       "get": {
         "operationId": "catalog_api_v1_projects__project_id__asset_catalog_get",
@@ -17090,6 +17595,33 @@
           },
           {
             "in": "query",
+            "name": "exact_creator",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Exact Creator",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "creator_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9]{1,32}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Creator Id"
+            }
+          },
+          {
+            "in": "query",
             "name": "source_channel",
             "required": false,
             "schema": {
@@ -18360,6 +18892,110 @@
         "summary": "Validate Track B",
         "tags": [
           "track-b"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/watchlist": {
+      "get": {
+        "operationId": "read_watchlist_api_v1_projects__project_id__watchlist_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watchlist"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Watchlist",
+        "tags": [
+          "projects"
+        ]
+      },
+      "put": {
+        "operationId": "save_watchlist_api_v1_projects__project_id__watchlist_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchlistUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watchlist"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Watchlist",
+        "tags": [
+          "projects"
         ]
       }
     },

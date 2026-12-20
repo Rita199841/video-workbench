@@ -40,6 +40,7 @@ from app.models import (
     TitleRewrite,
     User,
 )
+from app.watchlist import Watchlist, WatchlistUpdate
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 cost_reviews = APIRouter(prefix="/cost-entries", tags=["costs"])
@@ -58,6 +59,7 @@ class PackConfig(TypedDict, total=False):
     banned_words: list[Label]
     conflicting_terms: list[Label]
     governance: dict[str, JsonValue]
+    watchlist: dict[str, JsonValue]
     product_catalog: dict[str, Label]
     category_catalog: dict[str, dict[str, str]]
     category_fallback_map: dict[str, list[str]]
@@ -68,6 +70,8 @@ def checked_pack(pack: PackConfig) -> PackConfig:
     from app.catalog_rules import validate_catalog
     from app.daily_config import rules
 
+    if "watchlist" in pack:
+        pack["watchlist"] = Watchlist.model_validate(pack["watchlist"]).model_dump()
     validate_catalog(pack)
     rules(pack)
     payload = json.dumps(pack, ensure_ascii=False, allow_nan=False)
@@ -193,6 +197,40 @@ def update_project(data: ProjectPatch, db: DB, member: Access) -> ProjectView:
         setattr(project, key, getattr(validated, key))
     log_event(db, member, "project.updated", project.id, fields=sorted(changes))
     return view(project, member.role)
+
+
+@router.get("/{project_id}/watchlist")
+def read_watchlist(db: DB, member: Access) -> Watchlist:
+    project = db.get_one(Project, member.project_id)
+    return Watchlist.model_validate(project.pack_config.get("watchlist", {}))
+
+
+@router.put("/{project_id}/watchlist")
+def save_watchlist(data: WatchlistUpdate, db: DB, member: Access) -> Watchlist:
+    require_editor(member)
+    project = db.get_one(Project, member.project_id, with_for_update={"key_share": True})
+    db.refresh(member, with_for_update={"read": True})
+    require_editor(member)
+    current = Watchlist.model_validate(project.pack_config.get("watchlist", {}))
+    if data.previous is not None and current != data.previous:
+        raise HTTPException(409, "监控池已在其他页面更新。请刷新监控池后重试。")
+    updated = Watchlist.model_validate(data.model_dump(exclude={"previous"}))
+    try:
+        project.pack_config = checked_pack(
+            {**project.pack_config, "watchlist": updated.model_dump()}
+        )
+    except ValueError as exc:
+        raise HTTPException(422, "保存监控池后项目配置超出限制。请精简配置。") from exc
+    log_event(
+        db,
+        member,
+        "watchlist.updated",
+        project.id,
+        site=data.site,
+        categories=len(data.categories),
+        creators=len(data.creators),
+    )
+    return updated
 
 
 @router.put("/{project_id}/members", status_code=204)

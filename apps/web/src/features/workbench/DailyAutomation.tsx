@@ -67,14 +67,14 @@ export function MorningBanner(){
         <span>Sorftime 入池 <b>{m.added}</b></span><span>GO_PILOT <b>{m.pilots}</b></span>
         <span>720p 就绪 <b>{m.ready}</b></span><span>待审批 <b>{m.pending}</b></span>
         {mixes.visible&&<Link className="daily-mix-pill" href={projectUrl("/orchestrator",project.id)+"&tab=daily"}
-          title="今日已渲染与全部待审成片">A 线自动混剪 {mixes.rendered} 就绪 / {mixes.waiting} 待审</Link>}
+          title="今日已渲染与全部待审成片">自动混剪 {mixes.rendered} 就绪 / {mixes.waiting} 待审</Link>}
       </div>
       <div className="wb-group">{trigger("立即试跑")}
         <Link className="wb-link primary" href={projectUrl("/orchestrator",project.id)+"&tab=daily"}>去集中审批 →</Link>
       </div>
     </div>
     {mixes.waiting>0&&<Link className="daily-link daily-g2-link" href={projectUrl("/orchestrator",project.id)+"&tab=daily"}>
-      A 线待审成片（G2） · 共 {mixes.waiting} 条，去审片 →</Link>}
+      混剪待审成片（G2） · 共 {mixes.waiting} 条，去审片 →</Link>}
     {(error||m.warning)&&<div className="daily-warning">{error||m.warning}</div>}
   </section>;
 }
@@ -102,8 +102,8 @@ function Rules({config,editable,busy,save}:{
     </div>
     <div className="daily-safety">🔒 自动混剪必停 G2 · 付费必停 BUDGET · 发布必停 G3</div>
     <div className="daily-fields daily-a-rules">
-      <div className="wb-row daily-wide"><strong>A 线每日自动混剪</strong>
-        <Switch aria-label="启用 A 线每日自动混剪" checked={r.auto_track_a_mix} disabled={disabled}
+      <div className="wb-row daily-wide"><strong>每日自动混剪</strong>
+        <Switch aria-label="启用 每日自动混剪" checked={r.auto_track_a_mix} disabled={disabled}
           checkedChildren="开启" unCheckedChildren="关闭" onChange={auto_track_a_mix=>set({...r,auto_track_a_mix})}/>
       </div>
       {numeric("daily_mix_quota","每日混剪条数",10)}
@@ -117,8 +117,8 @@ function Rules({config,editable,busy,save}:{
       <small className="daily-wide wb-muted">{r.daily_mix_quota===0?"配额为 0，暂停自动混剪。":"仅用已预检模板和授权或自有素材，本地渲染。"}</small>
     </div>
     <div className="daily-fields">
-      <div className="wb-row daily-wide"><strong>B 线定时备料</strong>
-        <Switch aria-label="启用 B 线定时备料" checked={r.enabled} disabled={disabled}
+      <div className="wb-row daily-wide"><strong>复刻定时备料</strong>
+        <Switch aria-label="启用 复刻定时备料" checked={r.enabled} disabled={disabled}
           checkedChildren="开启" unCheckedChildren="关闭" onChange={enabled=>set({...r,enabled})}/>
       </div>
       {numeric("daily_video_quota","每日视频配额",20)}
@@ -128,9 +128,9 @@ function Rules({config,editable,busy,save}:{
           options={Object.entries(searchModes).map(([value,label])=>({value,label}))}
           onChange={sorftime_mode=>set({...r,sorftime_mode})}/>
       </label>
-      <label className="daily-wide">Sorftime 查询词 · 最多 10 个
+      <label className="daily-wide">Sorftime 查询词 · 最多 20 个
         <Select mode="tags" aria-label="Sorftime 查询词" placeholder="输入关键词，按回车添加" disabled={disabled}
-          maxCount={10} value={r.sorftime_queries} tokenSeparators={[",","，"]}
+          maxCount={20} value={r.sorftime_queries} tokenSeparators={[",","，"]}
           onChange={sorftime_queries=>set({...r,sorftime_queries})}/>
       </label>
       <label>站点<Select disabled={disabled} aria-label="站点" options={sites.map(value=>({value,label:value}))}
@@ -167,8 +167,8 @@ function Progress({data}:{data:Morning}) {
   const mixes=mixSummary(data);
   const steps=mixes.visible?[
     ["720p 代理预热",b&&done?b.proxies_ready+" 就绪 · "+b.proxies_queued+" 已投递":"等待处理"],
-    ["A 线自动混剪",b&&done?b.mix_rendered+" 已渲染 / "+b.mix_queued+" 队列中":"等待处理"],
-    ["B 线趋势建单",b&&done?acquisition[b.acquisition_status]+" · "+b.runs_created+" 条":"等待评估"],
+    ["自动混剪",b&&done?b.mix_rendered+" 已渲染 / "+b.mix_queued+" 队列中":"等待处理"],
+    ["复刻趋势建单",b&&done?acquisition[b.acquisition_status]+" · "+b.runs_created+" 条":"等待评估"],
     ["待人批",data.pending.length+" 条 G1 / 预算 · "+mixes.waiting+" 条 G2"],
   ]:[
     ["Sorftime 抓取",b&&done?acquisition[b.acquisition_status]+" · "+b.fetched_count+" 条":"等待采集"],
@@ -204,9 +204,9 @@ function History({data}:{data:Morning}) {
 
 function MixQueue({data,pid,edit}:{data:Morning;pid:string;edit:boolean}) {
   const rows=[...data.pending_mixes,...data.failed_mixes];
-  return <section className="wb-panel daily-queue" aria-label="A 线待审成片（G2）">
-    <div className="wb-row"><h2>A 线待审成片（G2）</h2><span className="wb-tag">{mixSummary(data).waiting} 条待审</span></div>
-    {!rows.length&&<p className="wb-note">{data.latest?.mix_skipped_reason||"暂无待审成片。先到 A 线完成配片预检，再按每日规则混剪。"}</p>}
+  return <section className="wb-panel daily-queue" aria-label="混剪待审成片（G2）">
+    <div className="wb-row"><h2>混剪待审成片（G2）</h2><span className="wb-tag">{mixSummary(data).waiting} 条待审</span></div>
+    {!rows.length&&<p className="wb-note">{data.latest?.mix_skipped_reason||"暂无待审成片。先到 混剪完成配片预检，再按每日规则混剪。"}</p>}
     {rows.map(row=><article key={row.mix_id}>
       <div className="wb-row">
         <strong className="daily-mix-label">{row.label}</strong>
@@ -257,7 +257,7 @@ export function DailyAutomation(){
       <div className="daily-queues">
       <MixQueue data={data} pid={project.id} edit={edit}/>
       <section className="wb-panel daily-queue">
-        <div className="wb-row"><h2>B 线待审批队列（G1 / BUDGET） · {data.pending.length}</h2>
+        <div className="wb-row"><h2>复刻待审批队列（G1 / BUDGET） · {data.pending.length}</h2>
           <span className="wb-muted">今日剩余额度 {money(data.remaining_daily_cents)}</span>
         </div>
         {notice&&<Alert type="warning" title={notice} closable={{onClose:()=>report("")}}/>}

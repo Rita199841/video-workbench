@@ -1,6 +1,6 @@
 import { Alert, Button, Input, Pagination, Select, Spin } from "antd";
 import { useEffect, useState } from "react";
-import { familyOptions, type Candidate, type HistoryPage, type Library, type Point, type Reference, type TitleApi } from "./api";
+import { assetLabel, familyOptions, type Candidate, type HistoryPage, type Library, type Point, type Reference, type TitleApi } from "./api";
 
 export const productName = (id: string) => id || "未标商品编号";
 export const productOptions = (products: string[]) => products.map(value => ({ value, label: productName(value) }));
@@ -78,7 +78,7 @@ export function History({ api, products, write, classify }: Props) {
       </div>
       {!result.total && <p className="vt-muted">没有符合条件的作品。可调整筛选条件或导入 title_index.csv。</p>}
       <div className="vt-title-grid">
-        {result.items.map(row => <article key={row.id} className="vt-box dark">
+        {result.items.map(row => <article key={row.id} className="vt-box inset">
           <div className="vt-row">
             <span className="vt-muted">{[row.hook_family + "型", row.category].filter(Boolean).join(" · ") || "未分类"}</span>
             <div className="vt-inline">
@@ -98,7 +98,7 @@ export function History({ api, products, write, classify }: Props) {
 export function Patterns({ data }: { data: Library }) {
   return <div className="vt-title-grid">
     {!data.patterns.length && <p className="vt-muted">暂无句式，可导入 hook_patterns.csv。</p>}
-    {data.patterns.map(row => <article key={row.id} className="vt-box dark">
+    {data.patterns.map(row => <article key={row.id} className="vt-box inset">
       <span className="vt-muted">{row.hook_family} · {row.pattern_id}</span>
       <strong>{row.template}</strong>
       {row.example_title && <p>{row.example_title}</p>}
@@ -111,7 +111,7 @@ export function Patterns({ data }: { data: Library }) {
 export function Tags({ data }: { data: Library }) {
   return <div className="vt-title-grid">
     {!data.tags.length && <p className="vt-muted">暂无标签，可导入 hashtag_map.csv。</p>}
-    {data.tags.map(row => <div key={row.id} className="vt-box dark">
+    {data.tags.map(row => <div key={row.id} className="vt-box inset">
       <div className="vt-row"><b className="vt-title-tags">{row.tag}</b><span>{row.category_code}</span></div>
       {row.note && <span className="vt-muted">{row.note}</span>}
     </div>)}
@@ -124,7 +124,7 @@ const sources = { import: "CSV 导入", manual: "人工编辑", match: "历史�
 export function PointEvidence({ point }: { point: Point }) {
   return <div className="vt-title-point">
     <p>{point.kind} · {point.text}</p>
-    <p className="vt-muted">{point.source} · {point.quote}</p>
+    <p className="vt-muted">{assetLabel(point.source)} · {point.quote}</p>
     {point.asset_version_id && <small className="vt-muted">素材版本 {point.asset_version_id}</small>}
   </div>;
 }
@@ -146,7 +146,7 @@ export function CandidateCard({ item, historical, children }: {
   const current = item.status === "selected" && !historical;
   const state = historical && item.status === "selected" ? "历史选定" :
     historical && item.status === "active" ? "原选片" : states[item.status];
-  return <article className={"vt-box " + (current ? "success" : "dark")}>
+  return <article className={"vt-box " + (current ? "success" : "inset")}>
     <div className="vt-row">
       <div className="vt-inline">
         <span className="vt-pill primary">{item.hook_family}型</span>
@@ -157,9 +157,9 @@ export function CandidateCard({ item, historical, children }: {
     </div>
     <CandidateText item={item} historical={historical} />
     {item.reason && <p>{item.reason}</p>}
-    {item.source === "ai" && trace && item.evidence && <p className="vt-muted">本次改写依据 · {item.evidence}</p>}
+    {item.source === "ai" && trace && item.evidence && <p className="vt-muted">本次改写依据 · {assetLabel(item.evidence)}</p>}
     {trace ? <>
-      <p className="vt-title-attribution">{item.source === "generated" ? "依据" : "初稿依据"} · {trace.point.source}</p>
+      <p className="vt-title-attribution">{item.source === "generated" ? "依据" : "初稿依据"} · {assetLabel(trace.point.source)}</p>
       <details>
         <summary>句式 {trace.template_id} · 查看原文与片段</summary>
         <p>{trace.template}</p>
@@ -168,7 +168,7 @@ export function CandidateCard({ item, historical, children }: {
         <p className="vt-muted">来源版本 {trace.source_version}</p>
         <p className="vt-muted">生成批次 {trace.batch_id}</p>
       </details>
-    </> : item.evidence && <p className="vt-muted">片段依据 · {item.evidence}</p>}
+    </> : item.evidence && <p className="vt-muted">片段依据 · {assetLabel(item.evidence)}</p>}
     {item.note && <p>备注 · {item.note}</p>}
     {item.reference ? <>
       <p>参考 · {item.reference.title || "无标题"}</p>

@@ -107,7 +107,7 @@ export function ResultPreviewDrawer({ run, onClose }: { run: Run; onClose: () =>
                 </div>
               </div>
             ) : (
-              <div className="vt-box dark">
+              <div className="vt-box inset">
                 {version.revision
                   ? "00:03 返修说明：" + version.revision.feedback
                   : "v1 已完整保留，可切换上方 Segmented 至 v2 查看返修版本。"}
@@ -115,7 +115,7 @@ export function ResultPreviewDrawer({ run, onClose }: { run: Run; onClose: () =>
             )}
           </div>
 
-          <div className="vt-box dark">
+          <div className="vt-box inset">
             <h3>费用与审计记录</h3>
             <div className="vt-row">
               <span className="vt-muted">本版预留费用</span>

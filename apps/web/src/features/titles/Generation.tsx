@@ -1,16 +1,16 @@
 import { Alert, Button, Modal, Select } from "antd";
 import { useState } from "react";
 import type { Project } from "../video-tools/types";
-import { familyOptions, type GenerationReport, type Library, type Mode, type Output, type TitleApi } from "./api";
+import { assetLabel, familyOptions, type GenerationReport, type Library, type Mode, type Output, type TitleApi } from "./api";
 import { productOptions } from "./Catalog";
 
 export type CreateMode = Mode | "match" | "batch";
 
 export function outputLabel(row: Output) {
   const quote = row.points[0]?.quote;
-  if (!quote) return row.label;
+  if (!quote) return assetLabel(row.label);
   const words = Array.from(quote);
-  return row.label + " · " + words.slice(0, 14).join("") + (words.length > 14 ? "…" : "");
+  return assetLabel(row.label) + " · " + words.slice(0, 14).join("") + (words.length > 14 ? "…" : "");
 }
 
 const headings = {
@@ -61,7 +61,7 @@ export function GenerationDialog({ mode, api, project, library, current, busy, e
     onCancel={cancel} onOk={() => valid && submit(save, "candidates")}>
     <div className="vt-drawer vt-stack vt-title-form">
       <p className="vt-muted">{project.name} · {project.product}
-        {!batch && current && " · " + current.label}</p>
+        {!batch && current && " · " + assetLabel(current.label)}</p>
       {batch && <>
         <div className="vt-row">
           <label htmlFor="vt-batch-outputs">已选成片 · {ids.length} / 20</label>

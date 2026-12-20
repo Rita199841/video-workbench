@@ -21,8 +21,14 @@ _LOCAL = ("-protocol_whitelist", "file")
 _MOV = (*_LOCAL, "-f", "mov", "-threads", "2")
 _FFMPEG = ("ffmpeg", "-nostdin", "-xerror", "-filter_threads", "2")
 _OUTPUT = (
-    "-map_metadata", "-1", "-map_chapters", "-1", "-movie_timescale", "30000",
-    "-video_track_timescale", "30000",
+    "-map_metadata",
+    "-1",
+    "-map_chapters",
+    "-1",
+    "-movie_timescale",
+    "30000",
+    "-video_track_timescale",
+    "30000",
 )
 
 
@@ -55,8 +61,15 @@ def _run(program: str, *args: str | Path) -> bytes:
 def _span(path: Path, stream: str) -> int:
     # A container can include an audio track longer than its picture, or vice versa.
     data = _run(
-        "ffprobe", *_MOV, "-select_streams", stream, "-show_entries",
-        "stream=duration,start_time", "-of", "json", path.absolute(),
+        "ffprobe",
+        *_MOV,
+        "-select_streams",
+        stream,
+        "-show_entries",
+        "stream=duration,start_time",
+        "-of",
+        "json",
+        path.absolute(),
     )
     tracks = json.loads(data)["streams"]
     if not tracks or not abs(float(tracks[0]["start_time"])) <= 0.001:
@@ -69,9 +82,15 @@ def _check(path: Path, frames: int, voiced: bool = False) -> int:
         raise ValueError("混剪文件为空或超过大小限制。")
     # Count decoded pictures, not the frame count advertised by the MP4 header.
     data = _run(
-        "ffprobe", *_MOV, "-count_frames", "-show_entries",
+        "ffprobe",
+        *_MOV,
+        "-count_frames",
+        "-show_entries",
         "stream=codec_type,codec_name,width,height,pix_fmt,avg_frame_rate,nb_read_frames,"
-        "duration,start_time", "-of", "json", path,
+        "duration,start_time",
+        "-of",
+        "json",
+        path,
     )
     tracks = json.loads(data)["streams"]
     video = tracks[0]
@@ -96,8 +115,21 @@ def _check(path: Path, frames: int, voiced: bool = False) -> int:
             raise ValueError("混剪音轨异常。")
         # Bounded to 300s of mono PCM. AAC padding does not count toward source coverage.
         pcm = _run(
-            *_FFMPEG, *_MOV, "-i", path, "-map", "0:a:0", "-ac", "1", "-ar", "12000",
-            "-t", f"{frames / FPS:.6f}", "-f", "s16le", "pipe:1",
+            *_FFMPEG,
+            *_MOV,
+            "-i",
+            path,
+            "-map",
+            "0:a:0",
+            "-ac",
+            "1",
+            "-ar",
+            "12000",
+            "-t",
+            f"{frames / FPS:.6f}",
+            "-f",
+            "s16le",
+            "pipe:1",
         )
         samples = array("h", pcm)
         if len(samples) < frames * 400 - 12 or max(samples) - min(samples) < 64:
@@ -122,11 +154,37 @@ def _cut(shot: Shot, path: Path) -> int:
         f"scale={width}:{height},setsar=1"
     )
     _run(
-        *_FFMPEG, "-ss", f"{seek / 1000:.3f}", *_MOV, "-i", shot.source.absolute(),
-        "-map", "0:V:0", "-an", "-vf", filters, "-r", str(FPS), "-frames:v", str(shot.frames),
-        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-threads", "2", "-bf", "0",
-        "-preset", "veryfast", "-crf", "20", *_OUTPUT,
-        "-fs", str(get_settings().output_bytes), path,
+        *_FFMPEG,
+        "-ss",
+        f"{seek / 1000:.3f}",
+        *_MOV,
+        "-i",
+        shot.source.absolute(),
+        "-map",
+        "0:V:0",
+        "-an",
+        "-vf",
+        filters,
+        "-r",
+        str(FPS),
+        "-frames:v",
+        str(shot.frames),
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-threads",
+        "2",
+        "-bf",
+        "0",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "20",
+        *_OUTPUT,
+        "-fs",
+        str(get_settings().output_bytes),
+        path,
     )
     return _check(path, shot.frames)
 
@@ -142,27 +200,68 @@ def _assemble(
         # Bound Python synthesis memory even for a five-minute mix. Only read local PCM.
         bed = generate_ugc_bed(directory / "bed.wav", duration_ms=12000, seed=bed_seed)
         sound = [
-            *_LOCAL, "-stream_loop", "-1", "-f", "wav", "-i", bed,
-            "-map", "0:v:0", "-map", "1:a:0",
-            "-af", f"atrim=end_sample={frames * 1600},loudnorm=I=-20:TP=-2:LRA=7,"
-                   f"aresample=48000,apad,atrim=end_sample={frames * 1600},asetpts=N/SR/TB",
-            "-c:a", "aac", "-b:a", "160k", "-ac", "2",
+            *_LOCAL,
+            "-stream_loop",
+            "-1",
+            "-f",
+            "wav",
+            "-i",
+            bed,
+            "-map",
+            "0:v:0",
+            "-map",
+            "1:a:0",
+            "-af",
+            f"atrim=end_sample={frames * 1600},loudnorm=I=-20:TP=-2:LRA=7,"
+            f"aresample=48000,apad,atrim=end_sample={frames * 1600},asetpts=N/SR/TB",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "160k",
+            "-ac",
+            "2",
         ]
     elif audio is not None:
         if _span(audio, "a:0") * FPS < frames * 1000:
             raise ValueError("原声音轨短于混剪方案。")
         sound = [
-            *_MOV, "-i", audio.absolute(), "-map", "0:v:0", "-map", "1:a:0",
-            "-af", f"aresample=48000,atrim=end_sample={frames * 1600},asetpts=N/SR/TB",
-            "-c:a", "aac", "-b:a", "160k", "-ac", "2",
+            *_MOV,
+            "-i",
+            audio.absolute(),
+            "-map",
+            "0:v:0",
+            "-map",
+            "1:a:0",
+            "-af",
+            f"aresample=48000,atrim=end_sample={frames * 1600},asetpts=N/SR/TB",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "160k",
+            "-ac",
+            "2",
         ]
     else:
         sound = ["-map", "0:v:0", "-an"]
     final = directory / "review.mp4"
     _run(
-        *_FFMPEG, *_LOCAL, "-f", "concat", "-safe", "1", "-i", manifest,
-        *sound, "-c:v", "copy", "-movflags", "+faststart", *_OUTPUT,
-        "-fs", str(get_settings().output_bytes), final,
+        *_FFMPEG,
+        *_LOCAL,
+        "-f",
+        "concat",
+        "-safe",
+        "1",
+        "-i",
+        manifest,
+        *sound,
+        "-c:v",
+        "copy",
+        "-movflags",
+        "+faststart",
+        *_OUTPUT,
+        "-fs",
+        str(get_settings().output_bytes),
+        final,
     )
     _check(final, frames, voiced=audio is not None or bed_seed is not None)
     return final
@@ -190,6 +289,11 @@ def render(
             os.link(final, output)
             return counts
     except (
-        OSError, subprocess.SubprocessError, KeyError, IndexError, TypeError, OverflowError
+        OSError,
+        subprocess.SubprocessError,
+        KeyError,
+        IndexError,
+        TypeError,
+        OverflowError,
     ) as exc:
         raise ValueError("请检查 FFmpeg、素材可解码性、音轨与片段时长。") from exc

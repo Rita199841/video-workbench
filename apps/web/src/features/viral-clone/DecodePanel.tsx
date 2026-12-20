@@ -159,7 +159,7 @@ export function DecodePanel({ session, itemId, asset, video, initial, evidence, 
           <p className="vt-muted">版本 {asset.versionId.slice(0, 8)} · {duration} ms · 仅供参考</p>
           {!ready && clip && <a href={clip} download={asset.name}>下载原片核对</a>}
         </div>
-        <div className="vt-box dark">
+        <div className="vt-box inset">
           <b>本地预检 · 无模型费用</b>
           <p className="vt-muted">按口播切分段落，区分画面事实和效果假设。预检只核对所选素材的分类与时长，仍需人工确认商品、画面和音轨用途。</p>
         </div>
@@ -175,7 +175,7 @@ export function DecodePanel({ session, itemId, asset, video, initial, evidence, 
             run.route === "B" ? "已选 B 线 · 请在复刻流程核对并锁定报告，归因仅供参考。" :
             run.code === 3 ? "补充或调整素材后重检，也可保留拆解转 B 线。" : "请核对每段归因与替代提示后选择生产线。"} />
         <div className="vt-analysis-fields">
-          {run.segments.map(s => <section key={s.slot} className="vt-box dark">
+          {run.segments.map(s => <section key={s.slot} className="vt-box inset">
             <div className="vt-row">
               <b>{s.slot} · {s.role} / {s.category_code}</b>
               <Tag color={!s.mix_ok ? "orange" : s.substitute ? "processing" : "green"}>
@@ -217,7 +217,7 @@ export function DecodePanel({ session, itemId, asset, video, initial, evidence, 
             <small>第一段从 0 开始，后续段落按起点衔接至片尾。已填入的人工观察和假设请逐项核对。</small>
             <Form.List name="segments">
               {(fieldsList, { add, remove }) => <>
-                {fieldsList.map(({ name, key: rowKey }) => <section className="vt-box dark" key={rowKey}>
+                {fieldsList.map(({ name, key: rowKey }) => <section className="vt-box inset" key={rowKey}>
                   <div className="vt-row">
                     <b>第 {name + 1} 段</b>
                     <Button size="small" disabled={!ready || busy}
@@ -251,7 +251,7 @@ export function DecodePanel({ session, itemId, asset, video, initial, evidence, 
             <small>按实际内容填写与上方一致的分类。仅参考文件及其副本已排除。留空可查看缺料清单。</small>
             <Form.List name="inventory">
               {(rows, { add, remove }) => <>
-                {rows.map(({ key: rowKey, name }) => <div className="vt-box dark" key={rowKey}>
+                {rows.map(({ key: rowKey, name }) => <div className="vt-box inset" key={rowKey}>
                   <div className="vt-analysis-shot">
                     <Form.Item label="素材版本" name={[name, "asset_version_id"]} rules={required}>
                       <Select showSearch={{ optionFilterProp: "label" }} placeholder="选择授权素材"

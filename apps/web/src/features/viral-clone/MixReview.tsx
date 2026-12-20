@@ -1,7 +1,7 @@
 import { Alert, Button, Checkbox, Input, InputNumber, Modal, Segmented, Select, Spin, Tag } from "antd";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { TitleLibrary } from "../titles/TitleLibrary";
+import { DeliveryLinks } from "../studio/DeliveryLinks";
 import { canEdit } from "../video-tools/host-adapter";
 import type {
   LiveSession, Mix, MixChecks, MixEvent, MixReviewInput, MixSheet, Severity,
@@ -26,6 +26,10 @@ export function requiresFix(e: MixEvent): e is Comment {
   return e.action === "comment" && (e.severity === "change" || e.severity === "blocker");
 }
 
+export function hasMixAudio(mix: Mix & { voice_source?: string }) {
+  return !!(mix.audio_version_id || mix.generated_bed || mix.voice_source === "reference_audio");
+}
+
 export function mixStatus(mix: Mix) {
   if (mix.review_decision === "approved") return "已通过";
   if (mix.review_decision === "changes_requested") return "已退回";
@@ -33,7 +37,7 @@ export function mixStatus(mix: Mix) {
 }
 
 function Note({ event, seek }: { event: MixEvent; seek: (ms: number) => void }) {
-  return <div className="vt-box dark">
+  return <div className="vt-box inset">
     <div className="vt-row">
       {event.severity && <Tag color={event.severity === "blocker" ? "red" :
         event.severity === "change" ? "orange" : "processing"}>{levels[event.severity]}</Tag>}
@@ -89,7 +93,7 @@ export function MixReview({ session, mix, reviewFirst, historical, canRevise, re
   const pending = comments.filter(requiresFix);
   const previous = sheet?.parent_events.filter(requiresFix) ?? [];
   const mutable = sheet && !sheet.read_only && !historical && !issue;
-  const waiting = mutable && !sheet.mix.review_decision;
+  const waiting = editor && mutable && !sheet.mix.review_decision;
   const blocked = busy || !ready || !mutable;
   const override = decision === "approved" && pending.length > 0;
   const selected = sheet?.selected_output_version_id === mix.output_version_id;
@@ -162,13 +166,21 @@ export function MixReview({ session, mix, reviewFirst, historical, canRevise, re
           ...(override ? { exception_reason: exception.trim(), exception_comment_ids: overrides } : {}) };
       return session.reviewMix(mix.id, input);
     };
-    const data = await execute(send, { refreshProject: false });
+    let data = await execute(send, { refreshProject: false });
     if (!data) return;
     if (data.mix.id !== mix.id || data.mix.output_version_id !== mix.output_version_id ||
       data.mix.project_id !== project.id || data.mix.run_id !== mix.run_id) {
       cancel();
       setIssue("返回的审核版本与当前成片不一致，请刷新最新。");
       return;
+    }
+    if (action === "approved" && data.mix.review_decision === "approved") {
+      // Selection is a separate, optimistic write. Never replace an intervening selection.
+      const selection = {request_key:crypto.randomUUID(), output_version_id:mix.output_version_id,
+        previous_selected_output_version_id:sheet.selected_output_version_id, confirmed:true as const};
+      const picked = await execute(() => session.selectMix(mix.id,selection), { refreshProject:false });
+      if (picked?.mix.id === mix.id && picked.mix.output_version_id === mix.output_version_id
+        && picked.mix.run_id === mix.run_id && picked.mix.project_id === project.id) data = picked;
     }
     cancel();
     retry.current = null;
@@ -250,11 +262,11 @@ export function MixReview({ session, mix, reviewFirst, historical, canRevise, re
         {((waiting && editor) || result?.checks) && <>
           <div className="vt-row">
             <strong>人工复核 · {result?.checks ? fields.length : count}/{fields.length}</strong>
-            {waiting && !played && <span className="vt-muted">请先播放{(mix.audio_version_id || mix.generated_bed) ? "并试听" : ""}本版成片</span>}
+            {waiting && !played && <span className="vt-muted">请先播放{hasMixAudio(mix) ? "并试听" : ""}本版成片</span>}
           </div>
           <div className="vt-mix-checks">
             {fields.map(key => {
-              const title = key === "audio" && !mix.audio_version_id && !mix.generated_bed ? "确认无声为预期效果" : checks[key];
+              const title = key === "audio" && !hasMixAudio(mix) ? "确认无声为预期效果" : checks[key];
               return result?.checks ? <span className="vt-mix-done" key={key}>
                 <b>✓</b> {title}
               </span> : <Checkbox key={key} checked={!!checked[key]}
@@ -269,7 +281,6 @@ export function MixReview({ session, mix, reviewFirst, historical, canRevise, re
             })}
           </div>
         </>}
-        {!editor && waiting && <p className="vt-muted">可在批注页标记问题，由编辑或管理员提交决定。</p>}
         {result?.action === "changes_requested" && sheet.child_mix_id &&
           <p className="vt-muted">已生成返修任务。可在版本列表查看新版进度及复核记录。</p>}
         {result?.action === "approved" &&
@@ -277,7 +288,7 @@ export function MixReview({ session, mix, reviewFirst, historical, canRevise, re
             "本版已通过人工审核。" + (sheet.selected_version ? "当前选片为 v" + sheet.selected_version + "。" : "待选定交付版本。")}</p>}
       </div>
       {waiting && editor && <div className="vt-row">
-        <span className="vt-muted">{comment.trim() ? "请先提交或清空编辑中的批注" : "审核通过后单独选片"}</span>
+        <span className="vt-muted">{comment.trim() ? "请先提交或清空编辑中的批注" : "通过并选定后可在发布页排期"}</span>
         <div className="vt-inline">
           {!!pending.length && <Button disabled={!canReturn} onClick={() => setDecision("changes_requested")}>退回返修</Button>}
           <Button type="primary" disabled={!canApprove} onClick={() => setDecision("approved")}>
@@ -285,8 +296,7 @@ export function MixReview({ session, mix, reviewFirst, historical, canRevise, re
           </Button>
         </div>
       </div>}
-      {selected && !historical && !sheet.read_only && mix.output_version_id &&
-        <TitleLibrary project={project} session={session} disabled={busy} outputId={mix.output_version_id} execute={execute} />}
+      {selected && mix.output_version_id && <DeliveryLinks outputId={mix.output_version_id}/>}
       {editor && mutable && result?.action === "approved" && !selected &&
         <Button type="primary" disabled={!canSelect} onClick={() => setDecision("select")}>
           {sheet.selected_version ? "更换选片" : "选定此版"}
@@ -295,14 +305,15 @@ export function MixReview({ session, mix, reviewFirst, historical, canRevise, re
         <Button type="primary" disabled={busy || !canRevise} onClick={() => revise(sheet)}>按批注返修</Button>}
     </>}
     {decision && <Modal open centered title={label + " · v" + mix.version}
-      okText={"确认" + label} cancelText="取消" okButtonProps={{ disabled: !enabled }}
+      okText={decision === "approved" ? "确认通过并选定" : "确认" + label} cancelText="取消" okButtonProps={{ disabled: !enabled }}
       confirmLoading={busy} closable={!busy} keyboard={!busy} mask={{ closable: false }}
       onCancel={() => !busy && cancel()} onOk={() => enabled && submit(decision)}>
       <div className="vt-drawer vt-stack">
         {decision === "select" ? <p>{sheet?.selected_version ? "将从 v" + sheet.selected_version + " 换为 v" + mix.version :
           "选定 v" + mix.version + " 为本次预检的交付版本"}。保留其他版本和审核记录，不会自动发布。</p> : <>
-          <p>{decision === "approved" ? "请确认已完整看听本版成片。审核结论提交后锁定，选片需另行确认。" :
+          <p>{decision === "approved" ? "请确认已完整看听本版成片。通过后锁定审核结论，并选定此版用于发布排期。" :
             "退回后可按批注调整镜头并生成新版，本版意见将保留。"}</p>
+          {decision==="approved" && sheet?.selected_version && <p>当前选片 v{sheet.selected_version} 将被替换，已确认的发布计划不变。</p>}
           <label htmlFor="mix-reason">{decision === "approved" ? "审核说明" : "退回原因及修改要求"}</label>
           <Input.TextArea id="mix-reason" maxLength={500} value={reason} disabled={busy}
             onChange={e => setReason(e.target.value)} />

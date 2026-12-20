@@ -4,7 +4,7 @@ import { Alert, App, Button, ConfigProvider, Skeleton, theme } from "antd";
 import { HomeCoverClient } from "../../app/HomeCoverClient";
 import { WorkspaceShell } from "../workbench/WorkspaceShell";
 import { designTokens, palette } from "../workbench/palette";
-import { canConfigure, readPreference, remember, themeKey, themeValue, type Mode, type Panel } from "../workbench/shell";
+import { canConfigure, type Panel } from "../workbench/shell";
 import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -18,6 +18,7 @@ import { activeProject, projectUrl, signOut } from "../workbench/api";
 import type { Project, Run, VideoToolsHost, WorkspaceData } from "./types";
 
 interface Context {
+  openPanel: (panel: Panel) => void;
   project: Project;
   host: VideoToolsHost;
   live: boolean;
@@ -62,31 +63,15 @@ export function VideoToolsProvider(props: Props) {
     setSession(undefined);
   }
   const pathname = usePathname();
-  const [mode, setMode] = useState<Mode>("dark");
-  useEffect(() => {
-    const sync = () => {
-      const value = themeValue(readPreference(themeKey));
-      document.documentElement.dataset.theme = value;
-      setMode(value);
-    };
-    sync();
-    const listen = (e: StorageEvent) => { if (!e.key || e.key === themeKey) sync(); };
-    window.addEventListener("storage", listen);
-    return () => window.removeEventListener("storage", listen);
-  }, []);
-  function changeMode(value: Mode) {
-    document.documentElement.dataset.theme = value;
-    remember(themeKey, value);
-    setMode(value);
-  }
   if (pathname === "/tools/element-swap") return props.children;
   return (
     <ConfigProvider theme={{
-      algorithm: mode === "dark" ? theme.darkAlgorithm : theme.defaultAlgorithm,
-      token: designTokens(mode),
+      algorithm: theme.defaultAlgorithm,
+      token: designTokens,
       components: {
-        Button: { primaryColor: palette[mode]["brand-on"], primaryShadow: "none" },
-        Select: { optionSelectedBg: palette[mode]["brand-primary-soft"] },
+        Button: { primaryColor: palette["brand-on"], primaryShadow: "none" },
+        Select: { optionSelectedBg: palette["brand-primary-soft"] },
+        Tooltip: { colorBgSpotlight: palette["bg-surface"], colorTextLightSolid: palette["text-primary"] },
       },
     }}>
       <App>
@@ -99,7 +84,7 @@ export function VideoToolsProvider(props: Props) {
                       action={<Button onClick={() => setRetry(v => v + 1)}>重试</Button>} /> : <Skeleton active />}
                   </main>
                 : <SignIn origin={props.apiOrigin} online={props.online} onLogin={setSession} />
-              : <ToolsShell {...props} mode={mode} changeMode={changeMode} session={session} clearSession={clearSession} />}
+              : <ToolsShell {...props} session={session} clearSession={clearSession} />}
           </HomeCoverClient>
         </Suspense>
       </App>
@@ -107,8 +92,7 @@ export function VideoToolsProvider(props: Props) {
   );
 }
 
-function ToolsShell({ localDemo, online, children, session, clearSession, mode, changeMode }: Props & {
-  mode: Mode; changeMode: (value: Mode) => void;
+function ToolsShell({ localDemo, online, children, session, clearSession }: Props & {
   session: LiveSession; clearSession: () => void;
 }) {
   const pathname = usePathname();
@@ -179,7 +163,7 @@ function ToolsShell({ localDemo, online, children, session, clearSession, mode, 
 
   return (
     <WorkspaceShell localDemo={localDemo} project={project} projects={data?.projects} pathname={pathname} session={session}
-      busy={busy} online={online} mode={mode} changeMode={changeMode} choose={choose} open={open} logout={logout}>
+      busy={busy} online={online} choose={choose} open={open} logout={logout}>
       {logoutError && <Alert type="error" role="alert" title={logoutError} showIcon
         action={<Button size="small" disabled={busy} onClick={logout}>{localDemo ? "重试切换" : "重试退出"}</Button>} />}
       {panel === "create" && <QuickCreateProjectModal live busy={busy} close={close} create={async input => {
@@ -194,7 +178,7 @@ function ToolsShell({ localDemo, online, children, session, clearSession, mode, 
         <main className="vt-empty-wrap"><Skeleton active /></main>
       ) : project ? (
         <ToolsContext.Provider key={tool + project.id} value={{
-          project, host, live: !!session, session, execute, busy, pending, results, preview: run => setPreviewId(run.id),
+          openPanel: open, project, host, live: !!session, session, execute, busy, pending, results, preview: run => setPreviewId(run.id),
         }}>
           <main className="vt-workspace">{children}</main>
           {current && <ResultPreviewDrawer key={current.id} run={current} onClose={() => setPreviewId(undefined)} />}
@@ -202,7 +186,7 @@ function ToolsShell({ localDemo, online, children, session, clearSession, mode, 
       ) : (
         <main className="vt-empty-wrap">
           <h2>{data.projects.length ? "请选择所属项目" : "创建第一个项目"}</h2>
-          <p className="vt-muted">{data.projects.length ? "当前项目不可用，请打开侧栏重新选择。" : "在侧栏选择「新建项目」，或联系管理员加入已有项目。"}</p>
+          <p className="vt-muted">{data.projects.length ? "当前项目不可用，请打开顶栏重新选择。" : "在顶栏选择「新建项目」，或联系管理员加入已有项目。"}</p>
         </main>
       )}
     </WorkspaceShell>

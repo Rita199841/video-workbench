@@ -21,7 +21,7 @@ test("daily rules accept a zero cap and reject invalid times, quotas, URLs and e
   assert.equal(ruleError({...config,daily_budget_cap_cents:0}),"");
   for(const patch of [{run_time_local:"7:0"},{run_time_local:"24:00"},{daily_image_quota:21},
     {daily_video_quota:1.5},{daily_budget_cap_cents:-1},{sorftime_queries:["https://example.org"]},
-    {sorftime_queries:Array(11).fill("test")},{sorftime_pages:6},{sorftime_site:"bad"}])
+    {sorftime_queries:Array(21).fill("test")},{sorftime_pages:6},{sorftime_site:"bad"}])
     assert.ok(ruleError({...config,...patch}));
 });
 
@@ -67,7 +67,7 @@ test("A overview counts today's renders across slots and pending G2 across days 
 
 test("G2 link and read-only locator preserve project, source and exact version",async()=>{
   const row={ref_asset_id:"r",mix_id:"m"};
-  assert.equal(mixLink("p",row),"/tools/local-mix?projectId=p&refAssetId=r&mixId=m");
+  assert.equal(mixLink("p",row),"/studio?tab=mix&projectId=p&refAssetId=r&mixId=m");
   const api=workbenchApi("p",async path=>path);
   assert.equal(await api.dailyMix("m"),"/projects/p/daily-automation/mixes/m");
   assert.equal(await api.dailyMix("a/b"),"/projects/p/daily-automation/mixes/a%2Fb");

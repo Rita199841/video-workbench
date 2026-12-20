@@ -1,6 +1,7 @@
 const icons = {
   home: "M3 4h7v7H3z M14 4h7v4h-7z M3 15h7v5H3z M14 12h7v8h-7z",
-  agent: "M5 5h6v6H5z M14 14h6v6h-6z M8 11v4q0 2 2 2h4 M17 3v6 M14 6h6",
+  studio: "M3 5h18v14H3z M3 9h18 M7 5l-2 4 M12 5l-2 4 M17 5l-2 4 M11 12l3 2-3 2z",
+  agent: "M13 4H6a3 3 0 0 0-3 3v13l5-3h10a3 3 0 0 0 3-3v-3 M8 10h4 M17 2l1.3 3.7L22 7l-3.7 1.3L17 12l-1.3-3.7L12 7l3.7-1.3z",
   research: "M12 3a8 8 0 1 0 .1 0 M18 17l4 4 M9 13l3-4 2 2 3-4",
   mix: "M5 5a3 3 0 1 0 .1 0 M5 14a3 3 0 1 0 .1 0 M7.5 10L20 20 M7.5 15L20 4",
   clone: "M8 7h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2 M3 16V5a2 2 0 0 1 2-2h11 M12 11l4 3-4 3z",
@@ -18,8 +19,6 @@ const icons = {
   close: "M6 6l12 12 M18 6L6 18", plus: "M5 12h14 M12 5v14",
   switchView: "M3 8h17l-4-4M21 16H4l4 4",
   logout: "M10 4H4v16h6 M9 12h12 M17 8l4 4-4 4",
-  moon: "M21 14a9 9 0 0 1-11-11 9.2 9.2 0 1 0 11 11z",
-  sun: "M12 7a5 5 0 1 0 .1 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
   project: "M3 7l9-4 9 4-9 4z M3 12l9 4 9-4 M3 17l9 4 9-4",
 };
 

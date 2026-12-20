@@ -33,9 +33,7 @@ def clip(path, color="red", *, video_seconds=1, audio=None):
 
 
 def pixels(path):
-    raw = ffmpeg(
-        "-i", path, "-vf", "scale=1:1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"
-    )
+    raw = ffmpeg("-i", path, "-vf", "scale=1:1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1")
     return list(zip(raw[::3], raw[1::3], raw[2::3], strict=True))
 
 
@@ -55,8 +53,16 @@ def test_real_cuts_have_exact_boundaries_and_never_inherit_audio(tmp_path):
     assert all(b > 220 and r < 20 for r, _, b in colors[17:47])
     audio = subprocess.check_output(
         [
-            "ffprobe", "-v", "error", "-select_streams", "a", "-show_entries",
-            "stream=codec_name", "-of", "csv", output,
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "a",
+            "-show_entries",
+            "stream=codec_name",
+            "-of",
+            "csv",
+            output,
         ],
         timeout=15,
     )
@@ -70,10 +76,21 @@ def test_real_cuts_have_exact_boundaries_and_never_inherit_audio(tmp_path):
 def test_real_in_point_and_independently_selected_sound(tmp_path):
     source = tmp_path / "two-colors.mp4"
     ffmpeg(
-        "-f", "lavfi", "-i", "color=red:s=64x64:r=25:d=2",
-        "-f", "lavfi", "-i", "sine=f=300:d=2",
-        "-vf", "drawbox=color=blue:t=fill:enable='gte(t,1.6)'",
-        "-c:v", "mpeg4", "-c:a", "aac", source,
+        "-f",
+        "lavfi",
+        "-i",
+        "color=red:s=64x64:r=25:d=2",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=f=300:d=2",
+        "-vf",
+        "drawbox=color=blue:t=fill:enable='gte(t,1.6)'",
+        "-c:v",
+        "mpeg4",
+        "-c:a",
+        "aac",
+        source,
     )
     sound = clip(tmp_path / "authorized.mp4", "lime", audio="sine=f=1000:d=1")
     output = tmp_path / "review.mp4"

@@ -10,12 +10,12 @@ export function Status({plan,item}:{plan:Plan;item?:Attempt|null}) {
 }
 
 type Props = {
-  board:Board; start:string; days:number; account:string; editor:boolean; busy:boolean;
+  board:Board; start:string; days:number; account:string;
   change:(date:string,span:number)=>void; filter:(account:string)=>void;
-  show:(plan:Plan)=>void; write:(id?:string)=>void;
+  show:(plan:Plan)=>void;
 };
 
-export function ScheduleBoard({board,start,days,account,editor,busy,change,filter,show,write}:Props) {
+export function ScheduleBoard({board,start,days,account,change,filter,show}:Props) {
   const today=dayOf(Date.now());
   const {rows,conflicts,gap}=summary(board,account);
   const accounts=account?[account]:board.accounts;
@@ -30,7 +30,6 @@ export function ScheduleBoard({board,start,days,account,editor,busy,change,filte
         <Select aria-label="筛选排期账号" className="ps-account" value={account} onChange={filter}
           options={["",...board.accounts].map(id=>({value:id,label:id||"全部账号"}))}/>
       </div>
-      {editor&&<Button type="primary" disabled={busy} onClick={()=>write()}>＋ 新建计划</Button>}
     </div>
     <div className="ps-layout">
       <section className="ps-calendar">
@@ -68,19 +67,8 @@ export function ScheduleBoard({board,start,days,account,editor,busy,change,filte
             </tbody>
           </table>
         </div>
-        {!accounts.length&&<div className="ps-empty">还没有发布计划，请从待排期成片开始。</div>}
+        {!accounts.length&&<div className="ps-empty">本期暂无发布计划。</div>}
       </section>
-      <aside className="wb-panel ps-pool">
-        <div className="wb-row"><h2>待排期合格成片</h2><span className="wb-tag">{board.unscheduled.length}</span></div>
-        <small>已通过 G2 且已选定标题</small>
-        {board.unscheduled.map(s=><article key={s.candidate_id}>
-          <small>{s.label}</small>
-          <strong>{s.title}</strong>
-          <p className="pub-tags">{s.hashtags.join(" ")}</p>
-          {editor&&<Button block disabled={busy} onClick={()=>write(s.candidate_id)}>排入排期</Button>}
-        </article>)}
-        {!board.unscheduled.length&&<p className="ps-empty">暂无待排成片</p>}
-      </aside>
     </div>
   </>;
 }

@@ -1,0 +1,132 @@
+.studio-title, .studio-line, .studio-actions, .studio-card h2, .studio-field label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.studio-title { gap: 24px; }
+.studio-line { justify-content: space-between; }
+.studio-actions { gap: 12px; }
+.studio-actions label { font-weight: 550; }
+.studio-actions .ant-input-number { width: 82px; }
+.studio-grow { flex: 1 1 0; min-width: 0; }
+
+.studio-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.studio-card h2 {
+  margin: 0;
+  color: var(--vw-text-primary);
+  font-size: 17px;
+  font-weight: 620;
+  line-height: 26px;
+}
+.studio-card h2 > span {
+  display: inline-grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  background: var(--vw-brand-primary-soft);
+  border-radius: 8px;
+  color: var(--vw-brand-highlight);
+  font-size: 14px;
+  font-weight: 680;
+}
+.studio-card small, .studio-match, .studio-summary, .studio-link {
+  font-size: 13px;
+  font-weight: 450;
+}
+.studio-card h2 small, .studio-summary { color: var(--vw-text-secondary); }
+.studio-card h2 small { margin-left: 5px; }
+.studio-card > .vt-inline { display: flex; align-items: center; gap: 12px; }
+.studio-card .vt-story-grow { flex: 1; min-width: 0; }
+.studio-hint, .studio-flag, .studio-link { color: var(--vw-brand-highlight); }
+.studio-warning { color: var(--vw-status-warning); }
+.studio-flag, .studio-match { display: inline-flex; align-items: center; gap: 7px; }
+.studio-flag::before, .studio-match::before {
+  content: "";
+  display: block;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 100%;
+}
+.studio-link { text-decoration: none; }
+.studio-link:hover { text-decoration: underline; }
+.studio-sources, .studio-settings, .studio-outputs {
+  display: grid;
+  gap: 16px;
+}
+.studio-sources { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 36px; }
+.studio-settings { grid-template-columns: minmax(300px,1.6fr) repeat(3,minmax(0,1fr)); }
+.studio-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  align-content: end;
+}
+.studio-field label {
+  gap: 7px;
+  color: var(--vw-text-secondary);
+  font-size: 13px;
+  font-weight: 530;
+}
+.studio-field svg { vertical-align: -4px; width: 16px; height: 16px; }
+.studio-field .ant-segmented { min-height: 34px; }
+.studio-field .ant-segmented-item-selected { color: var(--vw-brand-highlight); font-weight: 580; }
+.studio-empty {
+  padding: 26px 12px;
+  text-align: center;
+  background: var(--vw-bg-inset);
+  border: 1px dashed var(--vw-border-strong);
+  border-radius: 10px;
+  color: var(--vw-text-muted);
+}
+.studio-table {
+  max-height: 275px;
+  overflow: auto;
+  border: 1px solid var(--vw-border-subtle);
+  border-radius: 10px;
+}
+.studio-table table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  text-align: left;
+}
+.studio-table th, .studio-table td { padding: 8px 12px; }
+.studio-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--vw-bg-inset);
+  color: var(--vw-text-secondary);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.studio-table td { border-top: 1px solid var(--vw-border-subtle); }
+.studio-table tr:hover td { background: var(--vw-bg-hover); }
+.studio-table td:nth-child(3), .studio-match { white-space: nowrap; }
+.studio-table td:nth-child(4) { width: 30%; min-width: 135px; }
+.studio-table td:last-child { width: 22%; color: var(--vw-text-secondary); }
+.studio-table .ant-select { width: 100%; min-width: 118px; }
+.studio-table .ant-input-number { width: 88px; }
+.studio-match[data-match=exact] { color: var(--vw-status-success); }
+.studio-match[data-match=fallback] { color: var(--vw-status-warning); }
+.studio-match[data-match=missing] { color: var(--vw-status-danger); }
+.studio-outputs { grid-template-columns: repeat(auto-fill,minmax(210px,1fr)); gap: 12px; }
+.studio-outputs article {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  border: 1px solid var(--vw-border-subtle);
+  background: var(--vw-bg-inset);
+  border-radius: 12px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}

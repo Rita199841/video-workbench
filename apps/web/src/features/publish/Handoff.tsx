@@ -4,8 +4,8 @@ import type { Attempt, Outcome, Plan, Resolution } from "./api";
 import { Dialog, timeLabel, type DialogProps } from "./PlanDialog";
 
 export const stages = {
-  confirmed_sent: "已公开发布", retry_allowed: "核实未发",
-  push_queued:"推送排队中", pushing:"推送中", draft_saved:"已存草稿",
+  confirmed_sent: "已确认发出", retry_allowed: "核实未发",
+  push_queued:"推送排队中", pushing:"推送中", draft_saved:"已落草稿箱",
   exported: "已导出", simulated: "模拟成功", failed: "交接失败", needs_review: "需核实",
 };
 const outcomes = { success: "模拟成功", failed: "模拟失败", timeout: "模拟超时" };
@@ -19,14 +19,14 @@ export function ExportDialog({ plans, ...props }: DialogProps & { plans: Plan[] 
       // Large export preparation may outlast the user gesture needed by the disk picker.
       const large = plans.reduce((total, plan) => total + plan.video_size, 0) >= 256 * 1024 ** 2;
       if (large && "showSaveFilePicker" in window && !navigator.userActivation?.isActive) {
-        return "交接包已生成。请在「交接批次」点击下载，选择磁盘保存位置。";
+        return "交接包已生成。请在「推送与回执」点击下载，选择磁盘保存位置。";
       }
       try {
         await api.download(batch, large);
       } catch (e) {
         throw new DownloadError(e instanceof Error ? e.message : "下载失败。");
       }
-      return "交接包已生成。可在「交接批次」查看每行的尝试编号。";
+      return "交接包已生成。可在「推送与回执」查看每行的尝试编号。";
     });
   }
   return <Dialog {...props} title={"导出本地交接包 · " + plans.length + " 条"} ok="确认导出 ZIP" save={save}
@@ -34,7 +34,7 @@ export function ExportDialog({ plans, ...props }: DialogProps & { plans: Plan[] 
     <p>ZIP 含 DraftPilot.csv、manifest.json 和视频。账号、链接及排期留在工作台。解压后请保持目录结构不变。</p>
     {new Set(plans.map(p => p.account)).size > 1 &&
       <Alert type="warning" showIcon title="此批包含多个账号。请在工作台按行号和尝试编号核对归属。" />}
-    {plans.map((p, i) => <section key={p.id} className="vt-box dark">
+    {plans.map((p, i) => <section key={p.id} className="vt-box inset">
       <b>{i + 1} · {p.account} · {timeLabel(p.scheduled_at)}</b>
       <span className="vt-muted">{p.label} · 计划 v{p.version}</span>
       <p>{p.title}</p>
@@ -58,7 +58,7 @@ function ResolutionDialog({ item, plan, ...props }: DialogProps & { item: Attemp
     });
   }
   return <Dialog {...props} title="人工核实交接" ok="确认结案" save={save} ready={!!outcome && !!reason.trim()}>
-    <section className="vt-box dark">
+    <section className="vt-box inset">
       <strong>{item.account} · 计划 v{plan.version}</strong>
       <span>{plan.title}</span>
       <small>尝试 {item.attempt_id}</small>
@@ -88,7 +88,7 @@ function SimulateDialog({ item, plan, ...props }: DialogProps & { item: Attempt;
     });
   }
   return <Dialog {...props} title="记录模拟回执" ok="确认记录模拟回执" save={save} ready={!!outcome}>
-    <section className="vt-box dark">
+    <section className="vt-box inset">
       <strong>第 {item.row} 行 · {item.account} · 计划 v{plan.version}</strong>
       <span>{plan.title}</span>
       <span className="pub-tags">{plan.hashtags.join(" ")}</span>

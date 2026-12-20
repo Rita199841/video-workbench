@@ -26,7 +26,7 @@ function RunPanel({run,pid,edit}:{run?:Detail|null;pid:string;edit:boolean}) {
   if (!run) return <p className="ag-muted ag-pad">此会话尚未绑定任务。确认建单后，在这里查看进度和门禁。</p>;
   const wait = run.context_json.waiting;
   return <div className="ag-scroll ag-pad ag-task">
-    <small>{run.context_json.track?.toUpperCase()} 线 · {run.id.slice(0,8)}</small>
+    <small>{run.context_json.track==="a" ? "混剪" : "复刻"} · {run.id.slice(0,8)}</small>
     <h3>{run.goal}</h3>
     <div className="ag-state">{statuses[run.status]} {run.current_gate && " · "+run.current_gate}
       {wait?.reason && <p>{wait.reason}</p>}</div>

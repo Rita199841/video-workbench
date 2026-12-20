@@ -10,9 +10,9 @@ export function Slot({devices,selected,choose,busy}:{
 }) {
   const current=devices.find(d=>d.key===selected);
   return <div className="wb-group">
-    <Select aria-label="手机槽位" disabled={busy} value={current?.key} className="ps-device"
-      placeholder="未配置手机槽位" onChange={choose}
-      options={devices.map(d=>({label:d.label+" · "+d.key,value:d.key}))}/>
+    <Select aria-label="手机渠道" disabled={busy} value={current?.key} className="ps-device"
+      placeholder="未配置手机渠道" onChange={choose}
+      options={devices.map(d=>({label:d.label+" · "+(d.account_handle||"未绑定账号"),value:d.key}))}/>
     <span className="ps-tag" data-status={current?.online===false?"failed":current?.online?"confirmed":"idle"}>
       {!current?"未配置":current.online===null?"未检测":current.online?"在线":"离线"}
     </span>
@@ -23,6 +23,7 @@ export function SendDialog({plans,devices,selected,choose,...dialog}: DialogProp
   plans:Plan[];devices:Device[];selected:string;choose:(v:string)=>void;
 }) {
   const ids=plans.map(p=>p.id);
+  const phone=devices.find(d=>d.key===selected);
   function send(){
     dialog.submit({device_key:selected,plan_ids:ids},async key=>{
       await dialog.api.push(key,selected,ids);
@@ -30,11 +31,11 @@ export function SendDialog({plans,devices,selected,choose,...dialog}: DialogProp
     });
   }
   return <Dialog {...dialog} title="确认推送至手机草稿箱" ok="确认推送" save={send}
-    ready={!!devices.find(d=>d.key===selected)&&!!ids.length&&ids.length<=10}>
-    <Slot devices={devices} selected={selected} choose={choose} busy={dialog.busy}/>
+    ready={!!phone&&!!ids.length&&ids.length<=10}>
+    {plans.some(p=>p.device_key)?
+      <strong>{phone?.label} · {phone?.account_handle} {phone?.channel_name}</strong>:
+      <Slot devices={devices} selected={selected} choose={choose} busy={dialog.busy}/>}
     <Alert type="warning" title="请核对手机当前登录账号。按列表顺序立即存草稿，不自动公开发布。"/>
-    {new Set(plans.map(p=>p.account.toLowerCase())).size>1&&
-      <Alert type="warning" showIcon title="这批计划涉及多个账号。手机不会自动切换账号，请按登录账号分批推送。"/>}
     {plans.map((p,i)=><div className="vt-box" key={p.id}><b>{i+1} · {p.account} · {p.label}</b>
       <span>{p.title}</span><small>{timeLabel(p.scheduled_at)} · 计划 v{p.version}</small></div>)}
     <p>结果未知时该设备暂停后续交接，请先在手机端核实。</p>

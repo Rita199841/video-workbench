@@ -1,6 +1,12 @@
 export const families = ["反差否定", "体验赞叹", "自述故事", "促销行动", "人群场景", "直述描述"];
 export const familyOptions = families.map(value => ({ value, label: value + "型" }));
 
+// Only relabel the legacy pipeline prefixes in system-generated labels and evidence.
+export function assetLabel(value: string) {
+  return value.replace(/^(历史交付 · )?[AB] 线 · /, "$1")
+    .replace(/^A 线(?=第|配片)/, "混剪").replace(/^B 线(?=分镜)/, "复刻");
+}
+
 export interface Point {
   kind: string;
   text: string;

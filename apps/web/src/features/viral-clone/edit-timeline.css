@@ -1,12 +1,12 @@
 .tl-stage { position:absolute; inset:0; background:var(--vw-video); display:grid; place-items:center; container-type:size; }
-.tl-stage > span { text-align:center; color:var(--vw-white); padding:0 15px; }
+.tl-stage > span { text-align:center; color:var(--vw-text-secondary); padding:0 15px; }
 .p5 .tl-source { position:absolute; inset:0; object-fit:cover; }
 .p5 .tl-source[hidden] { display:none; }
 .p5 .tl-caption {
   position:absolute; transform:translate(-50%,-50%); width:max-content; max-width:80.55%;
   font-family:Arial,"Hiragino Sans GB",sans-serif; font-weight:700; line-height:1.1; text-align:center;
   color:var(--vw-white); white-space:pre-wrap; overflow-wrap:anywhere; text-wrap:balance;
-  text-shadow:0 .12em .14em var(--vw-video); -webkit-text-stroke:.115em var(--vw-video); paint-order:stroke fill;
+  text-shadow:0 .12em .14em var(--vw-caption-shadow); -webkit-text-stroke:.115em var(--vw-caption-shadow); paint-order:stroke fill;
 }
 .tl-caption > span { display:block; min-width:6cqw; user-select:none; pointer-events:none; }
 .tl-caption[data-editing=true] > span { visibility:hidden; }
@@ -25,12 +25,11 @@
 .p5 .tl-caption[data-editing=true] .tl-drag {
   height:24px;width:28px; top:calc(100% + 5px); left:calc(50% - 14px);
   border-radius:0 0 6px 6px; background:var(--vw-brand-primary); }
-.tl-size { color:var(--vw-white); display:flex; align-items:center; gap:3px; position:absolute; bottom:calc(100% + 11px); left:50%;
+.tl-size { color:var(--vw-text-primary); text-shadow:none; display:flex; align-items:center; gap:3px; position:absolute; bottom:calc(100% + 11px); left:50%;
   transform:translateX(-50%); padding:3px; background:var(--vw-overlay); border:1px solid var(--vw-border-active); border-radius:8px;
   font:600 12px/1 system-ui; -webkit-text-stroke:0; white-space:nowrap; box-shadow:0 4px 14px var(--vw-shadow); }
 .tl-size[data-below=true] { top:calc(100% + 34px); bottom:auto; }
 .p5 .tl-size button { width:26px; height:24px; font-size:16px; }
-.p5 .tl-size button:last-child { color:var(--vw-white); }
 
 
 .p5 { display:grid; gap:12px; max-height:80dvh; overflow:auto; scrollbar-width:thin; padding:4px; }

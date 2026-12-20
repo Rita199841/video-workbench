@@ -12,13 +12,14 @@ import { formatValue, modes, planFor, publicMetrics, poolRows, pools,
   type Estimate, type Mode, type Plan, type Pool, type Receipt } from "../workbench/sorftime";
 import "./sorftime.css";
 
-function Capture({api, close, done}: {
+export function Capture({api, close, done, initialMode="title", initialText=""}: {
+  initialMode?: Mode; initialText?: string;
   api: ReturnType<typeof workbenchApi>; close: () => void; done: (receipt: Receipt) => void;
 }) {
-  const [mode, setMode] = useState<Mode>("title");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [site, setSite] = useState("US");
   const [pages, setPages] = useState(1);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText);
   const [estimate, setEstimate] = useState<{plan: Plan; info: Estimate; id: string}>();
   const [confirmed, confirm] = useState(false);
   const [error, fail] = useState("");

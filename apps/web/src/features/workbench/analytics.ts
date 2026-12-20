@@ -14,9 +14,11 @@ export interface Snapshot {
 }
 export interface ResultRow {
   video_id:string; video_title:string|null; author_name:string|null; author_id:string|null;
-  views:number; product_clicks:number|null; evidence_id:string;
+  category:string|null; publish_time:string|null; gmv:string|null; sku_orders:number|null; engagement_rate:string|null;
+  views:number|null; product_clicks:number|null; evidence_id:string;
+  ctor:string|null; video_finish_rate:string|null; attributed_gmv:string|null; product_ids:string[];
 }
-export type Candidate = ResultRow & { hits:number; reason:string; product_ids:string[] };
+export type Candidate = ResultRow & { hits:number; reason:string };
 export type Ranking = ResultRow & { rank:number; value:string };
 export interface Results {
   summary:{ matched_count:number; scope:string; detail_status:Record<string,number> };
@@ -51,6 +53,18 @@ export function analyticsApi(projectId:string,call:Call) {
     list:()=>call<Snapshot[]>(path+"/snapshots"),
     importSnapshot:(shop_label:string,market:string,snapshot_json:string)=>
       post<Snapshot>(path+"/import",{shop_label,market:market||undefined,snapshot_json}),
+    async videos(snapshot: Snapshot, signal?: AbortSignal): Promise<ResultRow[]> {
+      const rows: ResultRow[] = [];
+      while (rows.length < snapshot.loaded_count) {
+        signal?.throwIfAborted();
+        const page = await call<ResultRow[]>(item(snapshot.id)+"/videos?limit=200&offset="+rows.length,{signal});
+        if (!page.length) throw Error("快照数据未加载完整，请重试。");
+        rows.push(...page);
+      }
+      if (new Set(rows.map(row=>row.video_id)).size !== snapshot.loaded_count)
+        throw Error("快照视频数量不一致，请重试。");
+      return rows;
+    },
     load:(id:string,input:Criteria,signal?:AbortSignal)=>call<Results>(item(id)+"/boards?"+
       new URLSearchParams(filters(input)),{signal}),
     promote:(id:string,input:Criteria,video_ids:string[])=>

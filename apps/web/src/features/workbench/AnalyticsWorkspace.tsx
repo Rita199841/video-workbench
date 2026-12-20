@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { money } from "../video-tools/host-adapter";
 import { useVideoTools } from "../video-tools/VideoToolsProvider";
-import { boards, count, defaults, percent, type Criteria, type Results, type Snapshot } from "./analytics";
+import { boards, count, defaults, percent, type Criteria, type Metric, type Ranking, type Results, type Snapshot } from "./analytics";
 import { costView, projectUrl, type Report } from "./api";
 import { canConfigure } from "./shell";
 
@@ -24,11 +24,16 @@ function Rankings({result}:{result:Results}) {
       <span>{summary.scope} · 匹配 {summary.matched_count} 条</span>
       <span>详情有效 {status.ok??0}/{summary.matched_count}　空 {status.empty??0}　失败 {status.failed??0}　未请求 {status.not_requested??0}　未知 {status.unknown??0}</span>
     </div>
-    <div className="ta-grid">{boards.map(([key,title,name])=>{
-      const rows = result.boards[key];
+    <RankingGrid getRows={key=>result.boards[key]} currency={snapshot.currency}/>
+  </>;
+}
+
+export function RankingGrid({getRows,currency}:{getRows:(key:Metric)=>Ranking[];currency:string}) {
+  return <div className="ta-grid">{boards.map(([key,title,name])=>{
+      const rows = getRows(key);
       const max = Number(rows[0]?.value);
       return <section className="ta-card" key={key}>
-        <header><h2>{title}</h2><small>{name}{key==="attributed_gmv" ? " · "+snapshot.currency : ""}</small></header>
+        <header><h2>{title}</h2><small>{name}{key==="attributed_gmv" ? " · "+currency : ""}</small></header>
         <div className="ta-entry ta-label"><span>#</span><span>视频 / 证据编号</span><span>播放</span><span>点击</span><span>{key==="attributed_gmv"?"归因金额":name}</span></div>
         <div className="ta-rows">{rows.map(r=>
           <div key={r.video_id} className="ta-entry">
@@ -42,11 +47,10 @@ function Rankings({result}:{result:Results}) {
           {!rows.length && <p>暂无达到门槛且指标完整的视频</p>}
         </div>
       </section>;
-    })}</div>
-  </>;
+    })}</div>;
 }
 
-function ImportForm({close,save}:{close:()=>void;save:(label:string,market:string,raw:string)=>Promise<void>}) {
+export function ImportForm({close,save}:{close:()=>void;save:(label:string,market:string,raw:string)=>Promise<void>}) {
   const [content,setContent]=useState("");
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
@@ -82,12 +86,12 @@ function ImportForm({close,save}:{close:()=>void;save:(label:string,market:strin
   </Modal>;
 }
 
-export function Analytics() {
+export function Analytics({initialSnapshot}:{initialSnapshot?:string}) {
   const {project}=useVideoTools();
-  return <Workspace key={project.id}/>;
+  return <Workspace key={project.id} initialSnapshot={initialSnapshot}/>;
 }
 
-function Workspace() {
+function Workspace({initialSnapshot}:{initialSnapshot?:string}) {
   const {project,session}=useVideoTools();
   const pid=project.id, writable=canConfigure(project.role);
   const api=useMemo(()=>session.analytics(pid),[session,pid]);
@@ -107,11 +111,11 @@ function Workspace() {
     let live=true;
     void Promise.all([api.list(),session.workbench(pid).report()]).then(([list,r])=>{
       if(!live)return;
-      setSnapshots(list);setCost(r);switchTo(list[0]?.id??"");
+      setSnapshots(list);setCost(r);switchTo(list.find(s=>s.id===initialSnapshot)?.id??list[0]?.id??"");
       if(!list.length)setLoading(false);
     }).catch(e=>{if(live){setError(message(e));setLoading(false);}});
     return ()=>{live=false;};
-  },[api,session,pid]);
+  },[api,session,pid,initialSnapshot]);
 
   function change(next:Criteria,id=batch) {
     switchTo(id);setCriteria(next);setSelection([]);setLinks([]);setError("");setResult(undefined);setLoading(true);
@@ -145,7 +149,7 @@ function Workspace() {
 
   const current=snapshots.find(s=>s.id===batch);
   return <div className="wb-inner wb-body ta-page">
-    <div className="ta-top">
+    {!initialSnapshot && <div className="ta-top">
       <h1>数据复盘</h1>
       <div className="ta-cost">
         <div>合格单条成本<b>{cost?costView(cost).unit:"—"}</b></div>
@@ -153,7 +157,7 @@ function Workspace() {
         <div>项目净成本{cost&&costView(cost).provisional?"（暂计）":""}<b>{cost?money(cost.net_cost_cents):"—"}</b></div>
       </div>
       {writable && <Button type="primary" disabled={working||!cost} onClick={()=>setModal(true)}>＋ 导入 TTS 离线快照</Button>}
-    </div>
+    </div>}
     {modal && writable && <ImportForm close={()=>setModal(false)} save={async(label,market,raw)=>{
       const s=await api.importSnapshot(label,market,raw);
       setSnapshots([s,...snapshots.filter(old=>old.id!==s.id)]);change(defaults,s.id);
@@ -181,13 +185,13 @@ function Workspace() {
           {writable && <div className="wb-group">
             <small>已选 {selection.length} / 20</small>
             <Button disabled={working||!selection.length} onClick={()=>perform("csv")}>导出待核权 ID 清单 CSV</Button>
-            <Button type="primary" disabled={working||!selection.length} onClick={()=>perform("promote")}>送入爆款参考池（带商业证据）</Button>
+            <Button type="primary" disabled={working||!selection.length} onClick={()=>perform("promote")}>送入热点采集（带商业证据）</Button>
           </div>}
         </div>
-        {writable && !criteria.product_id && <p className="wb-note">按目标商品 ID 筛选后送入，可核对同品达人覆盖。未指定商品时需在 B 线补充匹配依据。</p>}
+        {writable && !criteria.product_id && <p className="wb-note">按目标商品 ID 筛选后送入，可核对同品达人覆盖。未指定商品时需在复刻补充匹配依据。</p>}
         {links.length>0 && <div className="ta-success">已关联 {links.length} 条参考 · 素材待核权
-          <Link href={projectUrl("/tools/research",pid)}>查看爆款参考池 →</Link>
-          <Link href={projectUrl("/orchestrator",pid)+"&source="+links[0]}>为首条创建 B 线编排 →</Link>
+          <Link href={projectUrl("/hotspots",pid)}>查看热点采集 →</Link>
+          <Link href={projectUrl("/orchestrator",pid)+"&source="+links[0]}>为首条创建复刻编排 →</Link>
         </div>}
         <table><thead><tr>{writable&&<th>选择</th>}<th>视频 / 商品 ID</th><th>达人 / ID</th><th>上榜理由</th><th>证据编号</th></tr></thead>
         <tbody>{result.candidates.map(r=><tr key={r.video_id}>
