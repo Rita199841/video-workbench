@@ -146,6 +146,9 @@ class Source(BaseModel):
 
 
 class Plan(Source):
+    device_key: str | None = None
+    channel_name: str | None = None
+    platform: str | None = None
     id: UUID
     root_id: UUID
     previous_id: UUID | None

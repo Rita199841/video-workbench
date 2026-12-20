@@ -15,7 +15,7 @@ from sqlalchemy.schema import CreateSchema, DropSchema
 
 from app.core import database
 from app.core.config import get_settings
-from app.models import AnalysisRun, Asset, Reservation, Upload, now
+from app.models import AnalysisRun, Reservation, now
 from app.research import source_key
 
 PREVIOUS = "0015_publishing"
@@ -137,10 +137,17 @@ def check_settlement_roundtrip(cfg, local, params):
             scope="reference_only",
             reference_url=params["url"],
         )
-        asset = Asset(**common)
-        ticket = Upload(**common, size_bytes=1, expires_at=now())
+        from sqlalchemy import MetaData, Table
+
+        aid, tid = uuid4(), uuid4()
+        for name, values in [
+            ("assets", dict(id=aid)),
+            ("uploads", dict(id=tid, size_bytes=1, expires_at=now())),
+        ]:
+            table = Table(name, MetaData(), autoload_with=db.connection())
+            db.execute(table.insert().values(**common, **values))
         hold = Reservation(project_id=pid, request_key=f"analysis:{rid}", amount_cents=50)
-        db.add_all([asset, ticket, hold])
+        db.add(hold)
         db.flush()
         # Insert against the actual 0016 columns, before 0019 introduces proxy_720.
         vid = uuid4()
@@ -150,7 +157,7 @@ def check_settlement_roundtrip(cfg, local, params):
                 "(id,asset_id,upload_id,storage_key,sha256,size_bytes,duration_ms,created_at) "
                 "VALUES (:v,:a,:u,'sample',:sha,1,1000,now())"
             ),
-            {"v": vid, "a": asset.id, "u": ticket.id, "sha": "0" * 64},
+            {"v": vid, "a": aid, "u": tid, "sha": "0" * 64},
         )
         db.add(
             AnalysisRun(

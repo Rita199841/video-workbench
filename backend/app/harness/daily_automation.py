@@ -52,7 +52,7 @@ def _lock(db, pid):
     ).one()
 
 
-def claim(db: Session, member: Member, day, *, request_id=None, extra=False):
+def claim(db: Session, member: Member, day, *, request_id=None, extra=False, task=None):
     require_editor(member)
     pid = member.project_id
     _lock(db, pid)
@@ -61,7 +61,11 @@ def claim(db: Session, member: Member, day, *, request_id=None, extra=False):
     if request_id:
         previous = db.scalar(select(AuditEvent).filter_by(**lookup))
         if previous:
-            if previous.actor_id != member.user_id or previous.details["extra"] != extra:
+            if (
+                previous.actor_id != member.user_id
+                or previous.details["extra"] != extra
+                or previous.details.get("task") != task
+            ):
                 raise HTTPException(409, "该请求编号已用于其他操作。")
             return db.get_one(Batch, UUID(previous.details["batch_id"])), False
     slot = 1
@@ -70,6 +74,8 @@ def claim(db: Session, member: Member, day, *, request_id=None, extra=False):
             db.scalar(select(func.max(Batch.slot_index)).filter_by(project_id=pid, batch_date=day))
             or 0
         )
+    if task:
+        slot = max(2, slot)
     key = dict(project_id=pid, batch_date=day, slot_index=slot)
     insert = postgres if db.get_bind().dialect.name == "postgresql" else sqlite
     bid = db.scalar(
@@ -78,6 +84,7 @@ def claim(db: Session, member: Member, day, *, request_id=None, extra=False):
             **key,
             id=uuid4(),
             actor_id=member.user_id if request_id else None,
+            summary_json={"task": task} if task else {},
             trigger_mode="manual" if request_id else "scheduled",
         )
         .on_conflict_do_nothing(index_elements=["project_id", "batch_date", "slot_index"])
@@ -95,6 +102,7 @@ def claim(db: Session, member: Member, day, *, request_id=None, extra=False):
             request_key=request_id,
             batch_id=str(row.id),
             extra=extra,
+            task=task,
         )
     return row, bool(bid)
 
@@ -453,6 +461,8 @@ def _finish(db, member, row, cfg, scored, warning, store):
     row.proxies_queued = len(tickets)
     row.runs_created = len(runs)
     row.summary_json = {
+        **({"task": row.summary_json["task"]} if row.summary_json.get("task") else {}),
+        "tasks": (["collection"] if research else []) + (["track_a_mix"] if active else []),
         "warnings": warnings,
         "mix_queued": len(ids),
         "mix_ids": [str(mid) for mid in ids],
@@ -484,6 +494,8 @@ def execute(db: Session, store, bid: UUID, client: SorftimeClient | None = None)
     with db.begin():
         lease, stamp = str(uuid4()), now()
         # A single compare-and-set claims the lease even on SQLite.
+        task = (db.scalar(select(Batch.summary_json).where(Batch.id == bid)) or {}).get("task")
+        scope = {"task": task} if task else {}
         previous = db.scalar(select(Batch.status).where(Batch.id == bid))
         row = db.scalar(
             update(Batch)
@@ -494,7 +506,7 @@ def execute(db: Session, store, bid: UUID, client: SorftimeClient | None = None)
                     (Batch.status == "running") & (Batch.updated_at < stamp - timedelta(minutes=10))
                 ),
             )
-            .values(status="running", summary_json={"lease": lease}, updated_at=stamp)
+            .values(status="running", summary_json={"lease": lease, **scope}, updated_at=stamp)
             .returning(Batch)
             .execution_options(synchronize_session=False, populate_existing=True)
         )
@@ -503,19 +515,23 @@ def execute(db: Session, store, bid: UUID, client: SorftimeClient | None = None)
         pid, day = row.project_id, row.batch_date
         p = db.get_one(Project, pid)
         uid = row.actor_id or p.owner_id
-        cfg = rules(p.pack_config)
+        original = cfg = rules(p.pack_config)
+        if task == "collection":
+            cfg = cfg.model_copy(update={"auto_track_a_mix": False})
+        if task == "track_a_mix":
+            cfg = cfg.model_copy(update={"auto_track_a_mix": True, "enabled": False})
         actor = Member(project_id=pid, user_id=uid)
         log_event(db, actor, "daily.started", bid)
         try:
             _operator(db, row, p)
         except HTTPException:
             row.status = "failed"
-            row.summary_json = {"warnings": ["操作者已停用或无编辑权限。"]}
+            row.summary_json = {**scope, "warnings": ["操作者已停用或无编辑权限。"]}
             log_event(db, actor, "daily.failed", bid, reason="permission")
             return
         if day != today() or (row.trigger_mode == "scheduled" and not _scheduled(cfg)):
             row.status = "skipped"
-            row.summary_json = {"warnings": ["日期已变更或规则已停用。"]}
+            row.summary_json = {**scope, "warnings": ["日期已变更或规则已停用。"]}
             log_event(db, actor, "daily.skipped", bid)
             return
     scored, warning = [], None
@@ -537,9 +553,9 @@ def execute(db: Session, store, bid: UUID, client: SorftimeClient | None = None)
             if row.status != "running" or row.summary_json.get("lease") != lease:
                 return
             member = _operator(db, row, project)
-            if day != today() or cfg != rules(project.pack_config):
+            if day != today() or original != rules(project.pack_config):
                 row.status = "skipped"
-                row.summary_json = {"warnings": ["规则或日期已变更。请人工重试。"]}
+                row.summary_json = {**scope, "warnings": ["规则或日期已变更。请人工重试。"]}
                 log_event(db, member, "daily.skipped", bid)
                 return
             tickets, mix_ids = _finish(db, member, row, cfg, scored, warning, store)
@@ -548,7 +564,7 @@ def execute(db: Session, store, bid: UUID, client: SorftimeClient | None = None)
             row = db.scalar(select(Batch).filter_by(id=bid).with_for_update())
             if row.status == "running" and row.summary_json.get("lease") == lease:
                 row.status = "failed"
-                row.summary_json = {"warnings": ["本地备料未完成。已回滚入池与建单。"]}
+                row.summary_json = {**scope, "warnings": ["本地备料未完成。已回滚入池与建单。"]}
                 log_event(db, Member(project_id=pid, user_id=uid), "daily.failed", bid)
         raise
     daily_mix.dispatch(db, bid, mix_ids)

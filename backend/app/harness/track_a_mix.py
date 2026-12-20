@@ -21,6 +21,7 @@ from app.integrations.storage import StorageAdapter
 from app.integrations.track_a import mix
 from app.media_response import PRIVATE, checked_copy, media_response
 from app.models import (
+    Asset,
     AssetVersion,
     DailyAutomationBatch,
     Member,
@@ -83,6 +84,9 @@ class MixView(BaseModel):
     review_decision: Literal["approved", "changes_requested"] | None
     parent_mix_id: UUID | None
     generated_bed: bool = False
+    product_code: str | None = None
+    synthesis_mode: str | None = None
+    voice_source: str | None = None
     status: Literal["queued", "running", "waiting_review", "failed"]
     error: str | None
     created_at: datetime
@@ -140,6 +144,18 @@ def _plan(db: Session, item: ResearchItem, run: TrackARun, *, allow_unrouted=Fal
         raise HTTPException(409, "产线或预检状态已改变。")
     clips = track_a.checked_stock(db, item, run)
     categories = {UUID(s["asset_version_id"]): s["category_code"] for s in run.inventory}
+    policy = run.mix_policy or {}
+    if policy:
+        current = {
+            str(vid): [product, category]
+            for vid, product, category in db.execute(
+                select(AssetVersion.id, Asset.product_code, Asset.category_code)
+                .join(Asset)
+                .where(AssetVersion.id.in_(clips))
+            )
+        }
+        if current != policy["stock"]:
+            raise HTTPException(409, "产品或分类已更改。请重新预检。")
     used = set()
     segments = []
     previous = 0
@@ -157,10 +173,14 @@ def _plan(db: Session, item: ResearchItem, run: TrackARun, *, allow_unrouted=Fal
         candidates = [
             k for k, clip in clips.items() if categories[k] == category and clip.duration_ms >= need
         ]
+        if policy:
+            eligible_ids = policy["choices"][len(segments)]
+            candidates = [UUID(vid) for vid in eligible_ids if UUID(vid) in candidates]
         if not candidates:
             raise HTTPException(409, f"第 {line['slot']} 段需要 {need} 毫秒可用画面。请补料重检。")
         # v0.4 prefers unused assets. Break ties deterministically for reproducible previews.
-        candidates.sort(key=lambda key: (key in used, str(key)))
+        if not policy:
+            candidates.sort(key=lambda key: (key in used, str(key)))
         used.add(candidates[0])
         segments.append(
             SegmentOptions(
@@ -180,6 +200,10 @@ def _lock_shots(
 ) -> list[dict]:
     if len(picks) != len(options):
         raise HTTPException(422, "请逐段配片。每段选择一个画面。")
+    if len(
+        {clips[p.asset_version_id].asset_id for p in picks if p.asset_version_id in clips}
+    ) != len(picks):
+        raise HTTPException(422, "每段必须选择不同的可剪辑原素材。")
     locked = []
     for pick, segment, line in zip(picks, options, run.segments, strict=True):
         if pick.slot != segment.slot or pick.asset_version_id not in segment.candidates:
@@ -278,11 +302,15 @@ def submit(
     *,
     daily_batch_id: UUID | None = None,
     combo_fingerprint: str | None = None,
+    batch_request: UUID | None = None,
+    voice_source: str | None = None,
 ) -> MixView:
     """Both callers hold the same reference lock before checking the version and enqueueing."""
     run_id = run.id
     automatic = daily_batch_id is not None
-    if automatic != bool(combo_fingerprint) or (not automatic and background is None):
+    if (automatic or batch_request is not None) != bool(combo_fingerprint) or (
+        not automatic and batch_request is None and background is None
+    ):
         raise ValueError("混剪调度参数不完整。")
     if not automatic and not data.confirmed:
         raise HTTPException(422, "请先确认逐段配片、商品与音频用途。")
@@ -307,6 +335,7 @@ def submit(
         latest
         and latest.status in PENDING
         and not (automatic and latest.daily_batch_id == daily_batch_id)
+        and batch_request is None
     ):
         raise HTTPException(409, "已有混剪在排队或处理中。")
     if data.previous_mix_id != (latest.id if latest else None):
@@ -314,7 +343,11 @@ def submit(
     options, clips = _plan(db, item, run)
     shots = _lock_shots(run, options, clips, data.shots, data.audio_version_id, data.audio_rights)
     paid.lock_editor(db, item.project_id, member.user_id)
+    policy = run.mix_policy or {}
     row = TrackAMix(
+        synthesis_mode=policy.get("synthesis_mode", "voiceover_first"),
+        product_code=policy.get("product_code", "common"),
+        voice_source=voice_source or ("own_audio" if data.audio_version_id else "muted"),
         run_id=run.id,
         parent_mix_id=parent_mix_id,
         daily_batch_id=daily_batch_id,
@@ -341,7 +374,8 @@ def submit(
         run_id=str(run.id),
         version=row.version,
         parent_mix_id=str(parent_mix_id) if parent_mix_id else None,
-        voiced=bool(row.audio_version_id),
+        voiced=bool(row.audio_version_id) or row.voice_source == "reference_audio",
+        voice_source=row.voice_source,
         **(
             {"generated_bed": row.generated_bed, "daily_batch_id": str(daily_batch_id)}
             if automatic
@@ -405,6 +439,13 @@ def _verify(db: Session, row: TrackAMix) -> dict[UUID, AssetVersion]:
     selected = {pick.asset_version_id for pick in picks}
     if row.audio_version_id:
         selected.add(row.audio_version_id)
+    if row.voice_source == "reference_audio":
+        # Keep the reference outside the entire eligible picture pool.
+        _, source = assets.preview_version(db, run.asset_version_id)
+        if source.id in inventory or row.audio_version_id:
+            raise ValueError("原声音源与画面池冲突。")
+        inventory[source.id] = source
+        selected.add(source.id)
     return {key: inventory[key] for key in selected}
 
 
@@ -468,6 +509,8 @@ def execute(db: Session, store: StorageAdapter, mix_id: UUID) -> None:
     for clip in clips.values():
         db.expunge(clip)
     project, shots, audio_id = row.project_id, row.shots, row.audio_version_id
+    if row.voice_source == "reference_audio":
+        audio_id = db.get_one(TrackARun, row.run_id).asset_version_id
     bed_seed = row.id.int if row.generated_bed else None
     row.status, row.started_at = "running", now()
     log_event(db, _actor(row), "track_a.mix_started", mix_id)

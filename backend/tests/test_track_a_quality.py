@@ -23,7 +23,7 @@ def plan(categories=("SCN", "SET"), starts=(0, 350), *, duration=700, pool=None)
         for start, category in zip(starts, categories, strict=True)
     ]
     stock = pool or [(category, 1000) for category in categories]
-    rows = preflight("sample", duration, lines, stock).segments
+    rows = preflight("sample", duration, lines, stock, {"CTA": ["STP"]}).segments
     shots = []
     durations = {}
     last = 0

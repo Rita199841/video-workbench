@@ -115,6 +115,8 @@ class CostEntry(Identity, Base):
 
 class Upload(Identity, Base):
     __tablename__ = "uploads"
+    product_code: Mapped[str] = mapped_column(String(64), default="common", server_default="common")
+    category_code: Mapped[str | None] = mapped_column(String(64))
     project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"))
     creator_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     name: Mapped[str]
@@ -127,6 +129,8 @@ class Upload(Identity, Base):
 
 class Asset(Identity, Base):
     __tablename__ = "assets"
+    product_code: Mapped[str] = mapped_column(String(64), default="common", server_default="common")
+    category_code: Mapped[str | None] = mapped_column(String(64))
     project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
     name: Mapped[str]
     creator_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
@@ -188,6 +192,7 @@ class TrackARun(Identity, Base):
     """One immutable preflight. The optional handoff is recorded once and audited separately."""
 
     __tablename__ = "track_a_runs"
+    mix_policy: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     __table_args__ = (
         UniqueConstraint("item_id", "request_key"),
         UniqueConstraint("item_id", "version"),
@@ -213,6 +218,9 @@ class TrackAMix(Identity, Base):
     """A confirmed cut and its independent preview. Versions never overwrite earlier cuts."""
 
     __tablename__ = "track_a_mixes"
+    synthesis_mode: Mapped[str | None] = mapped_column(String(32))
+    voice_source: Mapped[str | None] = mapped_column(String(32))
+    product_code: Mapped[str | None] = mapped_column(String(64))
     __table_args__ = (
         UniqueConstraint("run_id", "version"),
         UniqueConstraint("id", "output_version_id", name="uq_mix_output_pair"),
@@ -247,7 +255,7 @@ class TrackAMix(Identity, Base):
 
     @property
     def generated_bed(self) -> bool:
-        return bool(
+        return self.voice_source == "ugc_bed" or bool(
             self.daily_batch_id
             and self.daily_batch
             and self.daily_batch.summary_json.get("mix_audio_mode") == "ugc_bed"
@@ -881,6 +889,7 @@ class TtsVideoObservation(Identity, Base):
     publish_time: Mapped[str | None]
     author_id: Mapped[str | None]
     author_name: Mapped[str | None]
+    category: Mapped[str | None] = mapped_column(String(128))
     product_ids_json: Mapped[list] = mapped_column(JSON)
     duration: Mapped[int | None]
     views: Mapped[int | None] = mapped_column(BigInteger)
@@ -903,3 +912,25 @@ class TtsVideoObservation(Identity, Base):
     evidence_id: Mapped[str]
     rights_status: Mapped[str] = mapped_column(default="UNKNOWN", server_default="UNKNOWN")
     media_reuse_status: Mapped[str] = mapped_column(default="UNKNOWN", server_default="UNKNOWN")
+
+
+class ResearchDownload(Identity, Base):
+    __tablename__ = "research_downloads"
+    __table_args__ = (
+        UniqueConstraint("project_id", "request_id", name="uq_download_request"),
+        CheckConstraint(
+            "status in ('queued','running','succeeded','failed')", name="ck_download_status"
+        ),
+    )
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    request_id: Mapped[UUID]
+    requested_item_id: Mapped[UUID | None] = mapped_column(ForeignKey("research_items.id"))
+    source_url: Mapped[str]
+    status: Mapped[str] = mapped_column(default="queued")
+    asset_id: Mapped[UUID | None] = mapped_column(ForeignKey("assets.id"))
+    research_item_id: Mapped[UUID | None] = mapped_column(ForeignKey("research_items.id"))
+    metadata_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    error: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)

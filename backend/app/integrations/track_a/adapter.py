@@ -32,6 +32,7 @@ class Line(BaseModel):
 
 
 class Check(Line):
+    match_source: Literal["exact", "fallback", "missing"] | None = None
     slot: int
     end_ms: int
     need_ms: int
@@ -52,6 +53,7 @@ def preflight(
     duration_ms: int,
     lines: list[Line],
     inventory: list[tuple[str, int]],
+    fallback_map: dict[str, list[str]] | None = None,
 ) -> Outcome:
     """Use trusted media durations and only the calling project's eligible inventory.
 
@@ -93,6 +95,8 @@ def preflight(
     output = []
     for line, segment in zip(lines, draft["segments"], strict=True):
         end = round(segment["end"] * 1000)
-        check = build_tables.check_inventory(segment["category_code"], end - line.start_ms, pool)
+        check = build_tables.check_inventory(
+            segment["category_code"], end - line.start_ms, pool, alt=fallback_map
+        )
         output.append(Check(**line.model_dump(), slot=segment["slot"], end_ms=end, **check))
     return Outcome(code=0 if all(row.mix_ok for row in output) else 3, segments=output)

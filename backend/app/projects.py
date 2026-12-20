@@ -58,12 +58,17 @@ class PackConfig(TypedDict, total=False):
     banned_words: list[Label]
     conflicting_terms: list[Label]
     governance: dict[str, JsonValue]
+    product_catalog: dict[str, Label]
+    category_catalog: dict[str, dict[str, str]]
+    category_fallback_map: dict[str, list[str]]
     extensions: dict[str, JsonValue]
 
 
 def checked_pack(pack: PackConfig) -> PackConfig:
+    from app.catalog_rules import validate_catalog
     from app.daily_config import rules
 
+    validate_catalog(pack)
     rules(pack)
     payload = json.dumps(pack, ensure_ascii=False, allow_nan=False)
     if len(payload.encode()) > 32768 or "\\u0000" in payload:

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.daily_config import DailyAutomationConfig
 from app.harness import track_a, track_a_mix
+from app.integrations.track_a.assignment import assignment, feasible
 from app.models import DailyAutomationBatch as Batch
 from app.models import Member, ResearchItem, TrackAMix, TrackARun, now
 
@@ -72,6 +73,9 @@ class History:
             low[i] = low[i + 1] + int(not pools[i][0])
             high[i] = high[i + 1] + int(bool(pools[i][1]))
         path = []
+        sets = [s.candidates for s in options]
+        if not feasible(sets, set()):
+            return None
 
         def visit(i, remaining):
             if i == len(pools):
@@ -88,6 +92,8 @@ class History:
                 for key in sorted(
                     pool, key=lambda k: (self.counts[k] + path.count(k), k in path, k)
                 ):
+                    if key in path or not feasible(sets[i + 1 :], set(path) | {key}):
+                        continue
                     path.append(key)
                     result = visit(i + 1, left)
                     path.pop()
@@ -95,6 +101,11 @@ class History:
                         return result
             return None
 
+        if self.cold:
+            # Distinct assignment constrains the cooldown count across all slots.
+            keys = list(dict.fromkeys(v for pool in sets for v in pool))
+            best = assignment([{v: int(v in self.cold) for v in pool} for pool in sets], keys)
+            low[0] = sum(v in self.cold for v in best)
         for cooled in range(low[0], high[0] + 1):
             if result := visit(0, cooled):
                 return *result, bool(cooled)
@@ -157,7 +168,15 @@ def _one(db, member, batch, run, history, index):
         confirmed=False,
     )
     version = track_a_mix.submit(
-        db, run, item, member, data, None, daily_batch_id=batch.id, combo_fingerprint=digest
+        db,
+        run,
+        item,
+        member,
+        data,
+        None,
+        daily_batch_id=batch.id,
+        combo_fingerprint=digest,
+        voice_source=batch.summary_json.get("mix_audio_mode", "muted"),
     )
     return version.id, shots, digest, cooled
 

@@ -32,7 +32,9 @@ class ViralDecodeTests(unittest.TestCase):
         self.result = load(self.src / "viral_segments.json")
         self.index = self.src / "asset_index.csv"
 
-    def cli(self, action, *, src=None, out=None, seconds=4, expected=0, inventory=False):
+    def cli(
+        self, action, *, src=None, out=None, seconds=4, expected=0, inventory=False, fallback=None
+    ):
         args = [
             sys.executable,
             "-B",
@@ -52,6 +54,9 @@ class ViralDecodeTests(unittest.TestCase):
         if action == "build":
             write(self.base / "raw.json", self.result)
             args += ["--input", str(self.base / "raw.json")]
+        if fallback:
+            write(self.base / "fallback.json", fallback)
+            args += ["--fallback-map", str(self.base / "fallback.json")]
         run = subprocess.run(args, capture_output=True, text=True, timeout=15)
         self.assertEqual(run.returncode, expected, run.stdout + run.stderr)
         self.assertNotIn("Traceback", run.stderr)
@@ -188,7 +193,7 @@ class ViralDecodeTests(unittest.TestCase):
 
     def test_existing_cta_fallback_is_preserved(self):
         self.index.write_text("category_code,duration_seconds\nSCN,3\nCTA,0.1\n")
-        self.cli("build")
+        self.cli("build", fallback={"CTA": ["SCN"]})
         self.assertIn("用 SCN 替代", (self.out / "mix_check.csv").read_text(encoding="utf-8-sig"))
 
     def test_inventory_never_rounds_short_footage_up(self):

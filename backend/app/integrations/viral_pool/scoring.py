@@ -70,6 +70,19 @@ def _describe(row, item, day, observed, policy):
     stamp = _time(item.get("publish_time") or item.get("published_at"))
     published = stamp.astimezone(SHANGHAI).date() if stamp else None
     row["published_at"] = published.isoformat() if published else None
+    for key, names in {
+        "category": ("category", "category_name"),
+        "creator": ("author_name", "creator", "author_id"),
+    }.items():
+        value = next((item[k] for k in names if item.get(k)), None)
+        if (
+            isinstance(value, str)
+            and value.isprintable()
+            and len(value) <= 128
+            and "://" not in value
+            and "key=" not in value.lower()
+        ):
+            row[key] = value
     counts = {"views": "播放量", "likes": "点赞数", "comments": "评论数", "shares": "分享数"}
     missing = []
     for name, label in counts.items():

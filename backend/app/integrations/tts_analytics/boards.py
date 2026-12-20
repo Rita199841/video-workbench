@@ -61,6 +61,7 @@ def observation(row):
         product_ids=row.product_ids_json,
         author_id=row.author_id,
         author_name=row.author_name,
+        category=getattr(row, "category", None),
         detail_status=row.detail_status,
         evidence_id=row.evidence_id,
         rights_status=row.rights_status,
