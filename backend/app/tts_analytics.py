@@ -50,6 +50,7 @@ class SnapshotView(BaseModel):
 
 
 class VideoMetrics(BaseModel):
+    category: str | None = None
     video_id: Id
     video_title: str | None
     publish_time: str | None

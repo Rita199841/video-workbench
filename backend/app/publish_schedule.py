@@ -35,6 +35,9 @@ router = APIRouter(prefix="/projects/{project_id}/publishing", tags=["publishing
 
 
 class DeviceSlot(BaseModel):
+    account_handle: str | None = None
+    channel_name: str | None = None
+    platform: str | None = None
     key: str
     label: str
     project: str
@@ -48,11 +51,14 @@ def _slots():
         raise HTTPException(503, "请管理员检查手机槽位配置。") from None
 
 
-@router.get("/devices")
+@router.get("/devices", response_model_exclude_unset=True)
 def slots(member: Access, response: Response, probe: bool = False) -> list[DeviceSlot]:
     response.headers.update(PRIVATE)
     return [
-        DeviceSlot(**s.model_dump(), online=AScriptDraftPilotClient(s).probe() if probe else None)
+        DeviceSlot(
+            **s.model_dump(exclude_none=True),
+            online=AScriptDraftPilotClient(s).probe() if probe else None,
+        )
         for s in _slots().values()
     ]
 
@@ -159,11 +165,14 @@ def push(data: DraftPush, db: DB, member: Access, background: BackgroundTasks) -
     project, prior, record = center._command(db, member, data, "draftpilot.push")
     if prior:
         return center._batches(db, project.id, prior)[0]
-    if data.device_key not in _slots():
+    device = _slots().get(data.device_key)
+    if not device:
         raise HTTPException(422, "设备槽位未配置。")
     for pid in data.plan_ids:
         plan = center._plan(db, project.id, pid)
         center._verify(project, plan, approved=True)
+        if not device.matches(plan):
+            raise HTTPException(409, "渠道账号或设备已变更。请核实并重新排期。")
         if not plan.confirmed_by or not all(
             (plan.checks or {}).get(k) is True
             for k in ("video", "account", "copy", "tags", "product", "schedule")

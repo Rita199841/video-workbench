@@ -15,6 +15,7 @@ from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
 from app.auth import DB, Account, active_session, log_event, membership, require_editor
+from app.catalog_rules import Classification
 from app.core.config import get_settings
 from app.integrations.storage import LocalStorage
 from app.integrations.tts_analytics.similarity import fingerprint, mark_similar
@@ -33,7 +34,7 @@ def storage() -> LocalStorage:
 Store = Annotated[LocalStorage, Depends(storage)]
 
 
-class StartUpload(BaseModel):
+class StartUpload(Classification):
     model_config = ConfigDict(extra="forbid")
     project_id: UUID
     name: str = Field(min_length=5, max_length=180, pattern=r"(?i)^[^/\\\x00-\x1f]+\.mp4$")
@@ -46,7 +47,7 @@ class Ticket(BaseModel):
     id: UUID
 
 
-class AssetView(BaseModel):
+class AssetView(Classification):
     id: UUID
     project_id: UUID
     version_id: UUID
@@ -65,6 +66,8 @@ def asset_view(asset: Asset, version: AssetVersion) -> AssetView:
         id=asset.id,
         project_id=asset.project_id,
         version_id=version.id,
+        product_code=asset.product_code,
+        category_code=asset.category_code,
         name=asset.name,
         scope=asset.scope,
         reference_url=asset.reference_url,
@@ -92,6 +95,8 @@ def start(data: StartUpload, db: DB, account: Account) -> Ticket:
     upload = Upload(
         project_id=data.project_id,
         creator_id=account.user_id,
+        product_code=data.product_code,
+        category_code=data.category_code,
         name=data.name,
         scope=data.scope,
         size_bytes=data.size_bytes,
@@ -253,6 +258,8 @@ def complete(
         project_id=upload.project_id,
         creator_id=account.user_id,
         scope=upload.scope,
+        product_code=upload.product_code,
+        category_code=upload.category_code,
         name=upload.name,
         reference_url=upload.reference_url,
     )
@@ -304,12 +311,22 @@ def complete(
 
 
 @router.get("/assets")
-def list_assets(project_id: UUID, db: DB, account: Account) -> list[AssetView]:
+def list_assets(
+    project_id: UUID,
+    db: DB,
+    account: Account,
+    product_code: str | None = None,
+    category_code: str | None = None,
+) -> list[AssetView]:
     membership(project_id, db, account)
     rows = db.execute(
         select(Asset, AssetVersion)
         .join(AssetVersion)
-        .where(Asset.project_id == project_id)
+        .where(
+            Asset.project_id == project_id,
+            True if product_code is None else Asset.product_code == product_code,
+            True if category_code is None else Asset.category_code == category_code,
+        )
         .order_by(AssetVersion.created_at.desc())
     )
     return mark_similar([asset_view(asset, version) for asset, version in rows])

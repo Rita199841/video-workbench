@@ -12,9 +12,11 @@ from sqlalchemy.orm import Session
 
 from app import assets
 from app.auth import DB, Account, log_event, require_editor
+from app.catalog_rules import Product
 from app.core.config import get_settings
 from app.integrations.track_a.adapter import ENGINE, Category, Line, Outcome, preflight
-from app.models import Asset, AssetVersion, ResearchItem, TrackAMix, TrackARun
+from app.integrations.track_a.assignment import Clip, allocate
+from app.models import Asset, AssetVersion, Project, ResearchItem, TrackAMix, TrackARun
 from app.research import StrictInput, accessible_item
 
 router = APIRouter(prefix="/research-items/{item_id}/track-a", tags=["track-a"])
@@ -27,11 +29,13 @@ class Stock(StrictInput):
 
 
 class DecodeRequest(StrictInput):
+    product_code: Product | None = None
+    synthesis_mode: Literal["visual_first", "voiceover_first"] = "voiceover_first"
     request_key: UUID
     asset_version_id: UUID
     previous_run_id: UUID | None
     segments: list[Line] = Field(min_length=1, max_length=60)
-    inventory: list[Stock] = Field(max_length=100)
+    inventory: list[Stock] | None = Field(default=None, max_length=100)
 
 
 class Handoff(StrictInput):
@@ -39,6 +43,8 @@ class Handoff(StrictInput):
 
 
 class DecodeView(Outcome):
+    product_code: str | None = None
+    synthesis_mode: str = "voiceover_first"
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     item_id: UUID
@@ -133,6 +139,8 @@ def checked_stock(db: Session, item: ResearchItem, row: TrackARun) -> dict[UUID,
 
 def _view(db: Session, row: TrackARun) -> DecodeView:
     result = DecodeView.model_validate(row)
+    result.product_code = (row.mix_policy or {}).get("product_code")
+    result.synthesis_mode = (row.mix_policy or {}).get("synthesis_mode", "voiceover_first")
     # Skip earlier checks with no production record, even when the latest route is B.
     result.previous_a_run_id = db.scalar(
         select(TrackARun.id)
@@ -184,7 +192,7 @@ def check(item_id: UUID, data: DecodeRequest, db: DB, account: Account) -> Decod
             TrackARun.item_id == item_id, TrackARun.request_key == data.request_key
         )
     )
-    fingerprint = sha256(data.model_dump_json().encode()).hexdigest()
+    fingerprint = sha256(data.model_dump_json(exclude_unset=True).encode()).hexdigest()
     if prior:
         if prior.actor_id != member.user_id or prior.input_hash != fingerprint:
             raise HTTPException(409, "请求编号已用于其他输入。请重新核对。")
@@ -194,13 +202,67 @@ def check(item_id: UUID, data: DecodeRequest, db: DB, account: Account) -> Decod
     if data.previous_run_id != (latest_run.id if latest_run else None):
         raise HTTPException(409, "拆解已更新。请重新打开后核对。")
 
-    duration, pool, media_hash, _ = _media(db, item, data.asset_version_id, data.inventory)
+    stock = data.inventory
+    query = (
+        select(AssetVersion, Asset)
+        .join(Asset, Asset.id == AssetVersion.asset_id)
+        .where(
+            Asset.project_id == item.project_id,
+            Asset.scope.in_(("internal_original", "licensed_editable")),
+        )
+    )
+    if stock is None:
+        if data.product_code:
+            query = query.where(Asset.product_code.in_([data.product_code, "common"]))
+        _, reference = assets.preview_version(db, data.asset_version_id)
+        seen_hashes = {reference.sha256}
+        seen_assets = set()
+        rows = []
+        for version, asset in db.execute(
+            query.where(Asset.category_code.is_not(None)).order_by(
+                AssetVersion.created_at.desc(), AssetVersion.id
+            )
+        ):
+            if version.sha256 in seen_hashes or asset.id in seen_assets:
+                continue
+            seen_hashes.add(version.sha256)
+            seen_assets.add(asset.id)
+            rows.append((version, asset))
+        stock = [Stock(asset_version_id=v.id, category_code=a.category_code) for v, a in rows]
+    else:
+        rows = db.execute(
+            query.where(AssetVersion.id.in_([s.asset_version_id for s in stock]))
+        ).all()
+    duration, pool, media_hash, _ = _media(db, item, data.asset_version_id, stock)
+    pack = db.get_one(Project, item.project_id).pack_config
+    declared = {s.asset_version_id: s.category_code for s in stock}
+    if any(a.category_code and a.category_code != declared[v.id] for v, a in rows):
+        raise HTTPException(422, "素材分类与项目素材库不一致。")
+    clips = [Clip(v.id, a.id, a.product_code, declared[v.id], v.duration_ms) for v, a in rows]
+    products = {c.product for c in clips} - {"common"}
+    if not data.product_code and len(products) > 1:
+        raise HTTPException(422, "素材涉及多个产品。请限定产品分组。")
+    product = data.product_code or next(iter(products), "common")
+    fallbacks = pack.get("category_fallback_map", {})
+    common = {
+        k for k, v in pack.get("category_catalog", {}).items() if v.get("scope") == "common"
+    } | {"COMMON"}
     try:
         result = preflight(str(data.asset_version_id), duration, data.segments, pool)
     except ValueError as exc:
         raise HTTPException(422, "证据错误。请检查起点、口播与参考片时长。") from exc
 
+    choices = allocate(result.segments, clips, product, fallbacks, common)
+    result.code = 0 if all(choices) else 3
     row = TrackARun(
+        mix_policy=dict(
+            product_code=product,
+            synthesis_mode=data.synthesis_mode,
+            choices=choices,
+            fallback_map=fallbacks,
+            common_codes=sorted(common),
+            stock={str(v.id): [a.product_code, a.category_code] for v, a in rows},
+        ),
         item_id=item.id,
         actor_id=member.user_id,
         asset_version_id=data.asset_version_id,
@@ -209,7 +271,7 @@ def check(item_id: UUID, data: DecodeRequest, db: DB, account: Account) -> Decod
         engine=ENGINE,
         input_hash=fingerprint,
         media_hash=media_hash,
-        inventory=[stock.model_dump(mode="json") for stock in data.inventory],
+        inventory=[entry.model_dump(mode="json") for entry in stock],
         segments=[s.model_dump() for s in result.segments],
         code=result.code,
     )

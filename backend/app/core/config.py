@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     sorftime_mcp_authorization: SecretStr = Field(default=SecretStr(""), repr=False, exclude=True)
     storage_root: Path = Path(".run/storage")
 
+    tokfetch_max_mb: int = Field(default=500, ge=1, le=2048)
+    tokfetch_max_seconds: int = Field(default=900, ge=1, le=3600)
     max_upload_mb: int = Field(default=2048, gt=0, le=1048576)
     max_mix_output_mb: int = Field(default=2048, gt=0, le=1048576)
     mix_output_width: Literal["1080", "2160"] = "1080"

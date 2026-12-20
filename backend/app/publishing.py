@@ -342,7 +342,13 @@ def center(db: DB, member: Access, response: Response) -> schema.Center:
 
 @router.post("/plans", status_code=201)
 def save(db: DB, member: Access, data: schema.Save) -> schema.Plan:
-    project, prior, record = _command(db, member, data, "save")
+    return save_plan(db, member, data)
+
+
+def save_plan(db, member, data, device=None):
+    project, prior, record = _command(
+        db, member, data, "save" if not device else "channel." + device.key
+    )
     if prior:
         return _view(project, _plan(db, project.id, prior))
     row, source = _current(db, project, data.candidate_id)
@@ -400,6 +406,12 @@ def save(db: DB, member: Access, data: schema.Save) -> schema.Plan:
             scheduled_at=data.scheduled_at.isoformat(),
         ),
     )
+    if device:
+        plan.snapshot.update(
+            device_key=device.key,
+            channel_name=device.channel_name or device.label,
+            platform=device.platform,
+        )
     plan.digest = _signature(plan)
     db.add(plan)
     record(plan.id, version=plan.version, digest=plan.digest)

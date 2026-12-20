@@ -22,6 +22,7 @@ celery_app.conf.update(
         for q in ("video-workbench", "track_a_mix", "hypit_render", "draftpilot_push")
     ),
     task_routes={
+        "video_workbench.research.download": {"queue": "track_a_mix"},
         "video_workbench.draftpilot.push": {"queue": "draftpilot_push"},
         "video_workbench.daily.scan": {"queue": "video-workbench"},
         "video_workbench.daily.prepare": {"queue": "video-workbench"},

@@ -4,11 +4,23 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from app import assets, auth, daily_automation, orchestrator, projects, publishing, titles
+from app import (
+    assets,
+    auth,
+    daily_automation,
+    downloads,
+    library,
+    operations,
+    orchestrator,
+    projects,
+    publishing,
+    titles,
+)
 from app.agent import router as agent_router
 from app.asset_access import router as asset_access_router
 from app.core.config import get_settings
 from app.cost_report import router as report_router
+from app.harness import mix_batch
 from app.harness.media_proxy import router as media_proxy_router
 from app.harness.registry import router as registry_router
 from app.harness.render_audio import router as render_audio_router
@@ -40,7 +52,16 @@ if origin := get_settings().web_origin:
         expose_headers=["Accept-Ranges", "Content-Range"],
     )
 
-for api in (auth.router, projects.router, projects.cost_reviews, assets.router, titles.router):
+for api in (
+    operations.router,
+    downloads.router,
+    library.router,
+    auth.router,
+    projects.router,
+    projects.cost_reviews,
+    assets.router,
+    titles.router,
+):
     app.include_router(api, prefix="/api/v1")
 
 app.include_router(agent_router, prefix="/api/v1")
@@ -56,6 +77,7 @@ app.include_router(research_router, prefix="/api/v1")
 app.include_router(sorftime_router, prefix="/api/v1")
 app.include_router(tts_router, prefix="/api/v1")
 app.include_router(track_b_router, prefix="/api/v1")
+app.include_router(mix_batch.router, prefix="/api/v1")
 app.include_router(track_a_router, prefix="/api/v1")
 app.include_router(track_a_mix_router, prefix="/api/v1")
 app.include_router(track_a_review_router, prefix="/api/v1")

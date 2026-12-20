@@ -12,7 +12,6 @@ from pathlib import Path
 ROLES = ["钩子", "铺垫", "背书", "对比", "使用", "CTA"]
 EVIDENCE = ["视觉", "台词", "数据"]
 LINES = ["mix_cut", "ai_replica", "image_text", "element_swap", "none"]
-CTA_FALLBACK = {"CTA": ["STP", "BBY", "SET", "SCN"]}
 
 
 def check_inventory(
@@ -34,7 +33,7 @@ def check_inventory(
     reason = ""
     substitute = None
     if not candidates:
-        replacements = CTA_FALLBACK if alt is None else alt
+        replacements = alt or {}
         for other in replacements.get(category, []):
             if any(ms >= need for ms in pool_ms.get(other, [])):
                 substitute = other

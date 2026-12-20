@@ -157,6 +157,7 @@ def _normalize(data, market, digest):
             publish_time=posted,
             author_id=identifier(author) if author is not None else None,
             author_name=label(creator.get("nick_name"), 256),
+            category=label(raw.get("category") or raw.get("category_name"), 128),
             product_ids_json=list(
                 dict.fromkeys(identifier(x["id"]) for x in raw.get("products") or [])
             ),

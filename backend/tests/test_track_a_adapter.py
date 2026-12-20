@@ -42,7 +42,9 @@ def test_empty_eligible_pool_does_not_discard_attribution():
 
 def test_substitution_is_explicit():
     line = sentence(role="CTA", category_code="CTA")
-    checked = preflight("demo", 1000, [line], [("SCN", 1000), ("SET", 800)])
+    checked = preflight(
+        "demo", 1000, [line], [("SCN", 1000), ("SET", 800)], {"CTA": ["SET", "SCN"]}
+    )
     assert checked.code == 0
     assert checked.segments[0].substitute == "SET"
     assert checked.segments[0].reason

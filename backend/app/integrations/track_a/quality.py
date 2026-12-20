@@ -5,7 +5,6 @@ from uuid import UUID
 from pydantic import ValidationError
 
 from .adapter import Check
-from .build_tables import CTA_FALLBACK
 from .mix import FPS
 
 _WIDE = {"SCN", "SET"}
@@ -72,7 +71,7 @@ def assess(
 
         category = line.category_code
         if line.substitute is not None:
-            if line.substitute not in CTA_FALLBACK.get(category, ()):
+            if line.match_source == "exact" or (line.match_source is None and not line.reason):
                 return False, [f"第 {slot} 段未使用允许的替代分类。"]
             category = line.substitute
             substitutions.append(slot)

@@ -224,7 +224,11 @@ def execute(
                 caption(snap["title"], snap["hashtags"]),
                 meta.duration_ms / 1000,
             )
-            client = client or dp.AScriptDraftPilotClient(dp.devices()[key])
+            if client is None or snap.get("device_key"):
+                device = dp.devices()[key]
+                if not device.matches(plan):
+                    raise ValueError("渠道已变更")
+                client = client or dp.AScriptDraftPilotClient(device)
             with db.begin():
                 job = db.get_one(Job, jid, with_for_update=True)
                 if job.status != "running":

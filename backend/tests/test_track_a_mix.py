@@ -17,7 +17,13 @@ from app.models import AssetVersion, TrackAMix, now
 
 @pytest.fixture
 def plan(workspace, track, upload, monkeypatch):
-    c, owner, _, _, _, session = workspace
+    c, owner, _, _, pid, session = workspace
+    config = c.get(f"projects/{pid}", headers=owner).json()["pack_config"]
+    c.patch(
+        f"projects/{pid}",
+        headers=owner,
+        json={"pack_config": config | {"category_fallback_map": {"CTA": ["SET"]}}},
+    ).raise_for_status()
     check, data = track
     red = upload("red", scope="internal_original", url=None)["version_id"]
     blue = upload("blue", scope="licensed_editable", url=None)["version_id"]

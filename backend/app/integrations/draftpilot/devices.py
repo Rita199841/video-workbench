@@ -16,9 +16,29 @@ class Device(BaseModel):
     base_url: str = Field(repr=False, exclude=True)
     project: str = Field(default="DraftPilotRunner", pattern=r"^[\w-]{1,64}$")
 
-    @field_validator("label")
+    account_handle: str | None = Field(default=None, pattern=r"^@?[a-zA-Z0-9_.-]{1,64}$")
+    channel_name: str | None = Field(default=None, min_length=1, max_length=64)
+    platform: str | None = Field(default=None, min_length=1, max_length=32)
+
+    def matches(self, plan):
+        snapshot = plan.snapshot
+        if snapshot.get("device_key"):
+            if (
+                snapshot["device_key"] != self.key
+                or self.platform != snapshot.get("platform")
+                or not self.account_handle
+            ):
+                return False
+        return (
+            not self.account_handle
+            or self.account_handle.removeprefix("@").lower() == plan.account_key
+        )
+
+    @field_validator("label", "account_handle", "channel_name", "platform")
     @classmethod
     def label_only(cls, s):
+        if s is None:
+            return None
         if (
             not s.strip()
             or not s.isprintable()

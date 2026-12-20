@@ -20,6 +20,7 @@ from pydantic import (
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import hotspots
 from app.auth import DB, Access, Account, log_event, membership, require_editor
 from app.models import Asset, AssetVersion, Member, Project, ResearchItem, ResearchVersion
 
@@ -59,6 +60,17 @@ class Source(StrictInput):
 
 
 class ItemView(Source):
+    source_channel: hotspots.Channel = "manual"
+    category: str | None = None
+    creator: str | None = None
+    gmv: str | float | None = None
+    orders: int | None = None
+    views: int | None = None
+    er: float | None = None
+    published_at: str | None = None
+    recommended_mode: Literal["mix", "clone"] = "clone"
+    recommended_reason: str = "尚无可靠分段。无法核实素材覆盖度。建议先复刻拆解。"
+
     source_key: str
     metrics_json: dict | None = None
     evidence_id: str | None = None
@@ -69,6 +81,7 @@ class ItemView(Source):
 
 def view(row: ResearchItem) -> ItemView:
     return ItemView(
+        **hotspots.fields(row),
         id=row.id,
         project_id=row.project_id,
         source_url=row.source_url,
@@ -88,6 +101,10 @@ def items(
     limit: Limit = 50,
     offset: Offset = 0,
     waiting_only: bool = False,
+    sort_by: hotspots.Sort = "gmv",
+    category: str | None = None,
+    creator: str | None = None,
+    source_channel: hotspots.Channel | None = None,
     asset_version_id: UUID | None = None,
 ) -> list[ItemView]:
     query = select(ResearchItem).where(ResearchItem.project_id == member.project_id)
@@ -95,10 +112,13 @@ def items(
         query = query.where(ResearchItem.asset_version_id == asset_version_id)
     if waiting_only:
         query = query.where(ResearchItem.asset_version_id.is_(None))
-    rows = db.scalars(
-        query.order_by(ResearchItem.created_at.desc(), ResearchItem.id).limit(limit).offset(offset)
-    )
-    return [view(row) for row in rows]
+    rows = db.scalars(query.order_by(ResearchItem.created_at.desc(), ResearchItem.id))
+    results = [
+        view(row)
+        for row, _ in hotspots.page(rows, sort_by, category, creator, source_channel, offset, limit)
+    ]
+    hotspots.recommendations(db, member.project_id, results)
+    return results
 
 
 @router.post("/projects/{project_id}/research-items")

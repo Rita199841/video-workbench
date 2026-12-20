@@ -297,7 +297,9 @@ def _build(args: argparse.Namespace, req: dict, pool: dict[str, list[float]]) ->
     if out.exists() or out.is_symlink():
         raise ValueError("输出位置已存在。请另选试验目录")
     draft = to_draft(_read_json(args.input), req)
-    checks = tables.mix_check(draft["segments"], pool, 0.75, tables.CTA_FALLBACK)
+    checks = tables.mix_check(
+        draft["segments"], pool, 0.75, _read_json(args.fallback_map) if args.fallback_map else {}
+    )
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent, prefix=".viral-") as tmp:
         stage = Path(tmp)
@@ -322,6 +324,7 @@ def main() -> int:
     parser.add_argument("--input", type=Path, help="分析结果 JSON")
     parser.add_argument("--asset-index", type=Path, help="库存索引。build 必填")
     parser.add_argument("--out", type=Path, required=True, help="request 新文件或 build 新目录")
+    parser.add_argument("--fallback-map", type=Path)
     args = parser.parse_args()
     if args.action == "build" and not (args.input and args.asset_index):
         parser.error("build 需要 --input 和 --asset-index")

@@ -23,7 +23,7 @@ from test_track_a_review import approval, selection, url
 from app.daily_config import DailyAutomationConfig
 from app.harness import daily_automation as daily
 from app.harness import daily_mix, track_a_mix
-from app.models import Asset, AssetVersion, TrackAMix, TrackARun, Upload
+from app.models import Asset, AssetVersion, TrackAMix, TrackARun
 from app.models import DailyAutomationBatch as Batch
 from app.workers.tasks import render_mix
 
@@ -139,13 +139,14 @@ def test_cooldown_and_next_available_combination(
     monkeypatch.setattr(track_a_mix, "enqueue", queue.append)
     morning[0]("config", AUTO | {"daily_mix_quota": 6})
     brief = trial(morning)
-    assert len(queue) == 4, brief
+    assert len(queue) == 2, brief
     assert daily_mix.COOLDOWN in brief["latest"]["warnings"]
     assert daily_mix.EXHAUSTED in brief["latest"]["warnings"]
     with session() as db:
         versions = [db.get_one(TrackAMix, key) for key in queue]
-        assert len({v.combo_fingerprint for v in versions}) == 4
+        assert len({v.combo_fingerprint for v in versions}) == 2
         for v in versions:
+            assert len({s["asset_version_id"] for s in v.shots}) == 2
             assert all(s["asset_version_id"] != data["asset_version_id"] for s in v.shots)
             assert v.combo_fingerprint == daily_mix.fingerprint(reversed(v.shots))
         hist = daily_mix.History(db, UUID(pid), 7)
@@ -207,8 +208,17 @@ def test_roundtrip_legacy_mix_and_protected_downgrade(isolated, field):
     bid, rid, vid, aid, upload_id = (uuid4() for _ in range(5))
     with Session(isolated) as db, db.begin():
         common = dict(name="sample", project_id=pid, creator_id=uid, scope="reference_only")
-        db.add(Upload(id=upload_id, **common, size_bytes=1, expires_at=datetime.now(UTC)))
-        db.add(Asset(id=aid, **common))
+        from sqlalchemy import MetaData, Table, update
+
+        def historical(name):
+            return Table(name, MetaData(), autoload_with=db.connection())
+
+        db.execute(
+            historical("uploads")
+            .insert()
+            .values(id=upload_id, **common, size_bytes=1, expires_at=datetime.now(UTC))
+        )
+        db.execute(historical("assets").insert().values(id=aid, **common))
         db.add(Batch(id=bid, project_id=pid, batch_date=date.today(), trigger_mode="manual"))
         db.flush()
         db.add(
@@ -223,8 +233,11 @@ def test_roundtrip_legacy_mix_and_protected_downgrade(isolated, field):
             )
         )
         db.flush()
-        db.add(
-            TrackARun(
+        db.execute(
+            historical("track_a_runs")
+            .insert()
+            .values(
+                created_at=datetime.now(UTC),
                 id=rid,
                 actor_id=uid,
                 item_id=iid,
@@ -259,11 +272,11 @@ def test_roundtrip_legacy_mix_and_protected_downgrade(isolated, field):
     command.upgrade(cfg, head)
     value = bid if field == "daily_batch_id" else "1" * 64
     with Session(isolated) as db, db.begin():
-        setattr(db.scalars(select(TrackAMix)).one(), field, value)
+        db.execute(update(TrackAMix).values({field: value}))
     with pytest.raises(DBAPIError, match="refused"):
         command.downgrade(cfg, base)
     with Session(isolated) as db:
-        assert getattr(db.scalars(select(TrackAMix)).one(), field) == value
+        assert db.scalars(select(getattr(TrackAMix, field))).one() == value
 
 
 def test_b_acquisition_failure_does_not_cancel_local_mix(plan, morning, monkeypatch):

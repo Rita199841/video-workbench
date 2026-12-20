@@ -183,6 +183,10 @@ def inspect_scenes(run_id: str, step_id: str, actor_id: str) -> None:
 
 @celery_app.task(name="video_workbench.daily.scan", ignore_result=True)
 def daily_scan():
+    from app.downloads import expire
+
+    with Session(engine()) as db, db.begin():
+        expire(db)
     from app.harness.daily_automation import scan
 
     with Session(engine()) as db:
@@ -230,3 +234,13 @@ def _draft_timer(sender, **kwargs):
 
 
 worker_ready.connect(_draft_timer, weak=False)
+
+
+@celery_app.task(
+    name="video_workbench.research.download", ignore_result=True, max_retries=0, time_limit=1500
+)
+def download_reference(job_id: str):
+    from app.downloads import execute
+
+    with Session(engine()) as db:
+        execute(db, storage(), UUID(job_id))
